@@ -1,0 +1,2 @@
+import {API_URL, apiHeaders, incident, required, readResponse, print} from './shared.js';
+try { const response = await fetch(`${API_URL}/diagnose`, {method:'POST', headers:{...apiHeaders(required('FISC_API_KEY')), 'Content-Type':'application/json'}, body:JSON.stringify(incident())}); print('diagnóstico síncrono', await readResponse(response)); } catch (error) { console.error(`Falha no REST síncrono: ${String(error)}`); process.exitCode = 1; }

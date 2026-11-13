@@ -1,0 +1,7 @@
+{
+  "name": "@fisc/examples-typescript",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "tsc -p tsconfig.json", "check": "tsc --noEmit -p tsconfig.json"},
+  "devDependencies": {"typescript": "~6.0.2"}
+}

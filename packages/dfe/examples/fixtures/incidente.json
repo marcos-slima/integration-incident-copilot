@@ -1,0 +1,12 @@
+{
+  "description": "NF-e sintética rejeitada por cStat 204 após timeout no envio",
+  "payload_file": "nfe_valida.xml",
+  "domain_context": {
+    "family": "nfe", "model": "55", "layout_version": "4.00",
+    "environment": "homologation", "jurisdiction": "SP",
+    "events": [
+      {"evidence_id": "EV-001", "document_ref": "35261111222333000181550010000000011000000015", "at": "2026-11-13T10:00:00-03:00", "event": "sent"},
+      {"evidence_id": "EV-002", "document_ref": "35261111222333000181550010000000011000000015", "at": "2026-11-13T10:01:00-03:00", "event": "timeout"}
+    ]
+  }
+}

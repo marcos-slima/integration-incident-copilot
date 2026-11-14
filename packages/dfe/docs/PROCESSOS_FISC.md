@@ -114,3 +114,33 @@ Em suspeita de credencial exposta:
 3. não copiar o segredo para tickets ou documentação;
 4. avaliar exposição de XML e PII;
 5. registrar o incidente no processo corporativo de segurança.
+
+## 8. Catálogo BPMN e cartões Turbo EA
+
+Os processos abaixo estão agrupados nos três arquivos BPMN editáveis em
+`diagramas/bpmn/`. O cartão indicado é um identificador de trabalho; seu
+cadastro real no Turbo EA ainda precisa ser executado.
+
+| ID | Processo | Participantes/lanes | BPMN | Cartão |
+|---|---|---|---|---|
+| BP-01 | Solicitação manual | Analista / FISC | request + diagnosis | `FISC-BP-01` |
+| BP-02 | REST síncrono | Sistema cliente / API FISC | request | `FISC-BP-02` |
+| BP-03 | REST assíncrono | Sistema / API / worker | request | `FISC-BP-03` |
+| BP-04 | MCP | Agente / MCP FISC | request | `FISC-BP-04` |
+| BP-05 | A2A | Agente / A2A FISC | request | `FISC-BP-05` |
+| BP-06 | CloudEvent | Monitor / webhook / worker | request | `FISC-BP-06` |
+| BP-07 | AMQP | Broker / consumidor / FISC | request | `FISC-BP-07` |
+| BP-08 | Triagem de evidências | Analista / ferramentas | diagnosis | `FISC-BP-08` |
+| BP-09 | XML inválido | FISC / analista | diagnosis | `FISC-BP-09` |
+| BP-10 | Diagnóstico com base fiscal | FISC / Qdrant / fonte | diagnosis | `FISC-BP-10` |
+| BP-11 | Revisão humana | Revisor / checkpoint | diagnosis | `FISC-BP-11` |
+| BP-12 | Escalonamento | Analista / especialista | diagnosis | `FISC-BP-12` |
+| BP-13 | Encerramento | Analista / governança | diagnosis | `FISC-BP-13` |
+| BP-14 | Indisponibilidade | Operação / dependência | governance | `FISC-BP-14` |
+| BP-15 | Mudança de regra | Fiscal / engenharia / governança | governance | `FISC-BP-15` |
+| BP-16 | Fontes e vigência | Curador fiscal / governança | governance | `FISC-BP-16` |
+| BP-17 | Incidente de segurança | Security / operação / FISC | governance | `FISC-BP-17` |
+
+Os pools representam organizações/sistemas; as lanes distinguem cliente,
+FISC, operação e responsável fiscal. Os arquivos são modelos BPMN 2.0 sem
+pretensão de provar execução operacional.

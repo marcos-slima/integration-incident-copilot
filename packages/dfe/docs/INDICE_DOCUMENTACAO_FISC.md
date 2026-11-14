@@ -10,7 +10,17 @@ ações fiscais.
 | [Processos](PROCESSOS_FISC.md) | Operação, suporte e governança | Padronizar entrada, diagnóstico, revisão e evidência |
 | [Arquitetura de solução](ARQUITETURA_FISC.md) | Arquitetos e gestores | Explicar fronteiras, integrações e deployment |
 | [Arquitetura de software](ARQUITETURA_SOFTWARE_FISC.md) | Desenvolvimento | Explicar módulos, contratos e testes |
+| [Governança de IA](GOVERNANCA_IA_FISC.md) | Produto, IA e auditoria | Prompt, RAG, avaliação, soberania e rollback |
+| [Segurança e conformidade](SEGURANCA_CONFORMIDADE_FISC.md) | Segurança e operação | Autenticação, dados, controles e riscos |
 | [Dossiê do produto](DOSSIER_PRODUTO_FISC.md) | Apresentação e decisão | Apresentar problema, valor, escopo, riscos e roadmap |
+
+## Fontes editáveis e matrizes
+
+- [Diagramas DrawIO/BPMN](diagramas/README.md)
+- [Matriz de interfaces](matriz/MATRIZ_INTERFACES.md)
+- [Matriz de requisitos e evidências](matriz/MATRIZ_REQUISITOS_EVIDENCIAS.md)
+- [Matriz de riscos](matriz/MATRIZ_RISCOS.md)
+- [Matriz de cartões Turbo EA](matriz/MATRIZ_CARTOES_TURBO_EA.md)
 
 ## Estado de evidência
 

@@ -60,7 +60,7 @@ services:
   api:
     # DA-24: o "command:" que sobrescrevia o CMD do Dockerfile para
     # contornar o bug do "uv run" ressincronizando no startup (ver
-    # docs/DEPLOY.md secao 4) nao e mais necessario - o Dockerfile ja
+    # docs/DEPLOYMENT.md secao C.2) nao e mais necessario - o Dockerfile ja
     # chama ".venv/bin/uvicorn" diretamente na origem.
     extra_hosts:
       - "host.docker.internal:host-gateway"

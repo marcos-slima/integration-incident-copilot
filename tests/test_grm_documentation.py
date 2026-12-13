@@ -1,9 +1,9 @@
 """DA-90: Testes de documentação GRC (ISO 27001, SOC2).
 
 Arquivos criados:
-- docs/GRM_MAPPING.md (mapeamento ISO 27001 + SOC2)
-- docs/GRM_AUDIT.md (guia de auditoria)
-- docs/GRM_CHECKLIST.md (checklist)
+- docs/governance/GRM_MAPPING.md (mapeamento ISO 27001 + SOC2)
+- docs/governance/GRM_AUDIT.md (guia de auditoria)
+- docs/governance/GRM_CHECKLIST.md (checklist)
 """
 
 import os
@@ -13,23 +13,23 @@ class TestGRMDocumentationFiles:
     """Testes de existência e estrutura dos documentos GRC (DA-90)."""
 
     def test_grm_mapping_exists(self):
-        """Verifica que docs/GRM_MAPPING.md existe."""
-        mapping_path = "docs/GRM_MAPPING.md"
+        """Verifica que docs/governance/GRM_MAPPING.md existe."""
+        mapping_path = "docs/governance/GRM_MAPPING.md"
         assert os.path.exists(mapping_path), f"{mapping_path} não encontrado"
 
     def test_grm_audit_exists(self):
-        """Verifica que docs/GRM_AUDIT.md existe."""
-        audit_path = "docs/GRM_AUDIT.md"
+        """Verifica que docs/governance/GRM_AUDIT.md existe."""
+        audit_path = "docs/governance/GRM_AUDIT.md"
         assert os.path.exists(audit_path), f"{audit_path} não encontrado"
 
     def test_grm_checklist_exists(self):
-        """Verifica que docs/GRM_CHECKLIST.md existe."""
-        checklist_path = "docs/GRM_CHECKLIST.md"
+        """Verifica que docs/governance/GRM_CHECKLIST.md existe."""
+        checklist_path = "docs/governance/GRM_CHECKLIST.md"
         assert os.path.exists(checklist_path), f"{checklist_path} não encontrado"
 
     def test_grm_mapping_has_iso27001_mapping(self):
         """GRM_MAPPING.md deve conter mapeamento para ISO 27001."""
-        with open("docs/GRM_MAPPING.md") as f:
+        with open("docs/governance/GRM_MAPPING.md") as f:
             content = f.read()
 
         assert "ISO 27001" in content or "ISO27001" in content
@@ -37,7 +37,7 @@ class TestGRMDocumentationFiles:
 
     def test_grm_mapping_has_soc2_mapping(self):
         """GRM_MAPPING.md deve conter mapeamento para SOC2."""
-        with open("docs/GRM_MAPPING.md") as f:
+        with open("docs/governance/GRM_MAPPING.md") as f:
             content = f.read()
 
         assert "SOC2" in content or "SOC 2" in content
@@ -45,7 +45,7 @@ class TestGRMDocumentationFiles:
 
     def test_grm_audit_has_audience_section(self):
         """GRM_AUDIT.md deve descrever o público-alvo da auditoria."""
-        with open("docs/GRM_AUDIT.md") as f:
+        with open("docs/governance/GRM_AUDIT.md") as f:
             content = f.read()
 
         assert "auditor" in content.lower() or "audience" in content.lower()
@@ -53,7 +53,7 @@ class TestGRMDocumentationFiles:
 
     def test_grm_audit_has_procedure_section(self):
         """GRM_AUDIT.md deve descrever procedimentos de auditoria."""
-        with open("docs/GRM_AUDIT.md") as f:
+        with open("docs/governance/GRM_AUDIT.md") as f:
             content = f.read()
 
         assert "procedure" in content.lower() or "passo" in content.lower()
@@ -61,7 +61,7 @@ class TestGRMDocumentationFiles:
 
     def test_grm_checklist_has_controls(self):
         """GRM_CHECKLIST.md deve conter lista de controles."""
-        with open("docs/GRM_CHECKLIST.md") as f:
+        with open("docs/governance/GRM_CHECKLIST.md") as f:
             content = f.read()
 
         assert "control" in content.lower() or "controle" in content.lower()
@@ -69,7 +69,7 @@ class TestGRMDocumentationFiles:
 
     def test_grm_checklist_has_yes_no_format(self):
         """GRM_CHECKLIST.md deve usar formato Sim/Não para cada item."""
-        with open("docs/GRM_CHECKLIST.md") as f:
+        with open("docs/governance/GRM_CHECKLIST.md") as f:
             content = f.read()
 
         # Deve ter linhas com [ ] ou [x] (checkboxes)
@@ -77,7 +77,7 @@ class TestGRMDocumentationFiles:
 
     def test_grm_mapping_documents_sources(self):
         """GRM_MAPPING.md deve referenciar fontes documentadas."""
-        with open("docs/GRM_MAPPING.md") as f:
+        with open("docs/governance/GRM_MAPPING.md") as f:
             content = f.read()
 
         # Deve referenciar documentos do projeto ou frameworks
@@ -85,7 +85,11 @@ class TestGRMDocumentationFiles:
 
     def test_all_grm_docs_have_front_matter(self):
         """Todos os documentos GRC devem ter cabeçalho (front matter)."""
-        docs = ["docs/GRM_MAPPING.md", "docs/GRM_AUDIT.md", "docs/GRM_CHECKLIST.md"]
+        docs = [
+            "docs/governance/GRM_MAPPING.md",
+            "docs/governance/GRM_AUDIT.md",
+            "docs/governance/GRM_CHECKLIST.md",
+        ]
 
         for doc in docs:
             with open(doc) as f:
@@ -102,7 +106,7 @@ class TestGRMDocumentationContent:
 
     def test_grm_mapping_has_mapping_table(self):
         """GRM_MAPPING.md deve conter tabela de mapeamento."""
-        with open("docs/GRM_MAPPING.md") as f:
+        with open("docs/governance/GRM_MAPPING.md") as f:
             content = f.read()
 
         # Deve ter tabela Markdown (|)
@@ -110,7 +114,7 @@ class TestGRMDocumentationContent:
 
     def test_grm_audit_has_timeline(self):
         """GRM_AUDIT.md deve conter cronograma estimado."""
-        with open("docs/GRM_AUDIT.md") as f:
+        with open("docs/governance/GRM_AUDIT.md") as f:
             content = f.read()
 
         assert "semana" in content.lower() or "week" in content.lower()
@@ -118,7 +122,7 @@ class TestGRMDocumentationContent:
 
     def test_grm_checklist_is_actionable(self):
         """GRM_CHECKLIST.md deve ser passível de ação (verificável)."""
-        with open("docs/GRM_CHECKLIST.md") as f:
+        with open("docs/governance/GRM_CHECKLIST.md") as f:
             content = f.read()
 
         # Deve ter instruções claras
@@ -127,21 +131,21 @@ class TestGRMDocumentationContent:
 
     def test_grm_mapping_covers_confidentiality(self):
         """GRM_MAPPING.md deve mapear controles de confidencialidade."""
-        with open("docs/GRM_MAPPING.md") as f:
+        with open("docs/governance/GRM_MAPPING.md") as f:
             content = f.read()
 
         assert "confidencialidade" in content.lower() or "confidentiality" in content.lower()
 
     def test_grm_mapping_covers_integrity(self):
         """GRM_MAPPING.md deve mapear controles de integridade."""
-        with open("docs/GRM_MAPPING.md") as f:
+        with open("docs/governance/GRM_MAPPING.md") as f:
             content = f.read()
 
         assert "integridade" in content.lower() or "integrity" in content.lower()
 
     def test_grm_mapping_covers_availability(self):
         """GRM_MAPPING.md deve mapear controles de disponibilidade."""
-        with open("docs/GRM_MAPPING.md") as f:
+        with open("docs/governance/GRM_MAPPING.md") as f:
             content = f.read()
 
         assert "disponibilidade" in content.lower() or "availability" in content.lower()
@@ -152,9 +156,9 @@ class TestGRMDocumentationIntegration:
 
     def test_grm_docs_are_consistent_on_controls(self):
         """Todos os documentos devem referenciar os mesmos controles principais."""
-        with open("docs/GRM_MAPPING.md") as f:
+        with open("docs/governance/GRM_MAPPING.md") as f:
             mapping = f.read()
-        with open("docs/GRM_CHECKLIST.md") as f:
+        with open("docs/governance/GRM_CHECKLIST.md") as f:
             checklist = f.read()
 
         # Se GRM_MAPPING.md tem controles ISO 27001, GRM_CHECKLIST.md deve refleti-los
@@ -165,7 +169,11 @@ class TestGRMDocumentationIntegration:
 
     def test_all_grm_docs_reference_project_name(self):
         """Todos os documentos devem referenciar o nome do projeto."""
-        docs = ["docs/GRM_MAPPING.md", "docs/GRM_AUDIT.md", "docs/GRM_CHECKLIST.md"]
+        docs = [
+            "docs/governance/GRM_MAPPING.md",
+            "docs/governance/GRM_AUDIT.md",
+            "docs/governance/GRM_CHECKLIST.md",
+        ]
 
         project_name_variants = [
             "Integration Incident Copilot",

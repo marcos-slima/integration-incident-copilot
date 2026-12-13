@@ -60,7 +60,7 @@ em [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md#implantacao).
   ConfigMap, mesma decisão de arquitetura #9 do README) - ligar em
   Kyma exigiria implantar um Neo4j separadamente, fora deste bundle.
 - **Indexação da base de conhecimento**: rodar o script de indexação
-  do Qdrant (ver seção 6 de `docs/DEPLOY.md`) contra o Qdrant do
+  do Qdrant (ver seção 6 de `docs/DEPLOYMENT.md`) contra o Qdrant do
   cluster, uma vez, após ele estar de pé.
 
 ## Validação em Kubernetes real (2026-10-18)

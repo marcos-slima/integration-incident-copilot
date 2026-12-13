@@ -648,11 +648,10 @@ a real tenant available, which stopped being true when the matrix
 validations were done.) "Has connector" should never be read as "was
 validated."
 
-Why RFC (not just OData) matters for product positioning:
-customers still on ECC on-premise, without BTP/Integration Suite, typically
-only have RFC/BAPI as their automation channel—and this is the base of
-customers who cannot adopt SAP AI Core (which requires HANA Cloud). See
-[TCO_SAP_AI_CORE_VS_SELF_HOSTED.md](../TCO_SAP_AI_CORE_VS_SELF_HOSTED.md).
+Customers on ECC on-premise may need RFC/BAPI for integration automation.
+The choice of an AI platform depends on the customer's requirements and
+infrastructure. The earlier commercial study is archived pending review;
+it does not establish current technical prerequisites.
 
 ---
 
@@ -1037,7 +1036,7 @@ applied throughout the session):
 - non-root user (`appuser`, uid 1000)—security best practice
   for clusters with restrictive PodSecurityStandards
 - `CMD` calls `.venv/bin/uvicorn` directly—corrects at the source the bug
-  documented in `docs/DEPLOY.md` (`uv run` resyncing dev dependencies
+  documented in `docs/DEPLOYMENT.md` (`uv run` resyncing dev dependencies
   at each start, bringing down the container in restricted networks);
   `docker-compose.yml` no longer needs the `command:` override that
   circumvented this
@@ -1077,7 +1076,7 @@ Secret template).
 **Follow-up post-DA-24 - multi-stage build of frontend in `Dockerfile`:**
 DA-24 touched the `Dockerfile` twice (reproducibility and non-root user)
 but let pass a debt already self-acknowledged in
-`docs/DEPLOY.md` ("Pending improvement: move this to a multi-stage
+`docs/DEPLOYMENT.md` ("Pending improvement: move this to a multi-stage
 build in Dockerfile"): the image copied `static/` ready (`COPY static/
 static/`), but `static/dist/` (the React/Vite frontend build) is in
 `.gitignore` and only existed if someone manually ran `npm run build`
@@ -1087,7 +1086,7 @@ would fail or generate an image without frontend. Corrected with a second
 stage (`node:22-slim AS frontend-build`) that runs `npm ci && npm run
 build` from the source code in `frontend/`, and the final stage copies
 `frontend/dist` to `static/dist` via `COPY --from=frontend-build`.
-`docs/DEPLOY.md` section 2 updated to reflect that there is no longer a manual step;
+`docs/DEPLOYMENT.md` section 2 updated to reflect that there is no longer a manual step;
 `.dockerignore` added (didn't exist) to avoid sending
 `frontend/node_modules/`, `.venv/` and `.git/` to the build context.
 Validated by running `npm ci && npm run build` in isolation (produces the

@@ -1,5 +1,8 @@
 # Avaliação empírica dos modelos locais e do ambiente OpenCode
 
+> BENCHMARK HISTÓRICO — avaliação de OpenCode e do harness local em 11/10/2026.
+> Não mede a precisão de diagnóstico do IIC. Versões e resultados não foram reexecutados nesta organização.
+
 **Data:** 2026-10-11 · **Status:** concluída, com uma pendência de runtime
 (§7.2) e uma revisão de DA pendente (§6).
 

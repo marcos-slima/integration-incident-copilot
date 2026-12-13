@@ -1,7 +1,7 @@
 # DA-24: Deployment da API. A imagem usa o Dockerfile deste repositorio
 # (corrigido nesta mesma fase: uv.lock + --frozen para build
 # reproduzivel, usuario nao-root, CMD chamando .venv/bin/uvicorn direto
-# - ver Dockerfile e docs/DEPLOY.md secao 4).
+# - ver Dockerfile e docs/DEPLOYMENT.md secao C.2).
 #
 # <REGISTRY>/integration-incident-copilot:<tag> e um placeholder - troque
 # pelo registry real (ex: o Docker registry gerenciado pela conta BTP,

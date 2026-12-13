@@ -16,7 +16,7 @@ IIC is a **modular monolith hosting a deterministic agentic pipeline**:
 | **Microservices** (one service per stage) | The stages share one request-scoped state and run sequentially in under a few seconds. Splitting them adds latency, serialisation and distributed failure modes with no independent scaling need. Scale is handled by replicating the whole API behind an HPA | Dossier analysis; consistent with the single-image Kyma bundle (DA-24) |
 | **Autonomous LLM agent** (the LLM plans which tools and steps to use) | Routing, rule matching and escalation must be reproducible and auditable (DA-22, DA-44). An LLM planner makes the control flow probabilistic and multiplies cost per incident | DA-22 ("no LLM in classification"), DA-3 (guardrails in code) |
 | **Pure workflow / rules engine, no AI** | Covers known errors only. Free-text incidents and unseen combinations need language understanding. The hybrid keeps rules **first** and uses the LLM for the long tail | DA-33 (rule engine as pre-filter) |
-| **SaaS AIOps or SAP AI Core-native** | Excludes ECC on-premise and teams without a BTP AI budget, and ties the solution to one vendor | `README.md`, `docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md` |
+| **SaaS AIOps or SAP AI Core-native** | Alternative requiring a separate assessment of product fit, contracts and deployment requirements | `README.md`, retired historical material (not validated evidence) |
 
 ## 5.2 Architecture principles
 

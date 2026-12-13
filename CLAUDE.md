@@ -328,7 +328,7 @@ docs/               # índice em docs/README.md; ARCHITECTURE.md, DECISOES_DE_AR
 | DA-87 | Dashboard de Performance por Domínio: endpoint `/admin/metrics/domains` com janela `days` (default 30), métricas count/hit@1/latência/custo por domain (sap/saas/generic) | `packages/core/src/app/admin/metrics.py`, `packages/core/src/app/admin/routes.py`, `tests/test_domain_metrics.py` |
 | DA-88 | Testes de escalonamento: script `packages/core/src/app/scripts/load_test.py` com métricas p50/p95/p99 e TPS, config `tests/load_test_config.py`, 3 testes em `tests/test_load_testing.py` | `packages/core/src/app/scripts/load_test.py`, `tests/load_test_config.py`, `tests/test_load_testing.py` |
 | DA-89 | Relatórios automatizados de compliance export: endpoint `/admin/reports/compliance/export?format=pdf|xlsx`, relatório com resumo/quality/auditoria, export PDF e XLSX | `packages/core/src/app/admin/reports.py`, `tests/test_compliance_reports.py` |
-| DA-90 | Documentação GRC (ISO 27001, SOC2): mapeamento, guia de auditoria, checklist | `docs/GRM_MAPPING.md`, `docs/GRM_AUDIT.md`, `docs/GRM_CHECKLIST.md`, `tests/test_grm_documentation.py` |
+| DA-90 | Documentação GRC (ISO 27001, SOC2): mapeamento, guia de auditoria, checklist | `docs/governance/GRM_MAPPING.md`, `docs/governance/GRM_AUDIT.md`, `docs/governance/GRM_CHECKLIST.md`, `tests/test_grm_documentation.py` |
 | DA-91 | Testes RBAC completos para todos os endpoints | `tests/test_rbac_comprehensive.py` |
 | DA-92 | Modelo canônico `qwen3.6:35b-a3b` (35B MoE, 128k ctx) desde 2026-10-13, substituindo `qwen3-coder-next:latest`; baseline histórica do promptfoo registra o Qwen; revalidação da revisão e do modelo dos manifests pendente (DA-51) | `packages/core/src/app/config.py`, `.env.example`, `docker-compose.yml`, `promptfooconfig.yaml` |
 | DA-93 | Fatos × hipóteses: `DiagnosisResponse.findings`/`cause_status` montados por código (`build_findings`; LLM nunca declara fato) e `trust_level` `rule_reference` para o rule engine. As fases fiscais (contrato, XML/XSD, regras) foram movidas para o DF-e Copilot pela DA-94 | `packages/core/src/app/agent/findings.py`, `packages/core/src/app/models/models.py::Finding`, `packages/core/src/app/agent/nodes.py::_assemble_evidence`, `tests/test_da93_findings.py` |
@@ -463,4 +463,4 @@ PT em `docs/` é a fonte; EN em `docs/en/` acompanha; alterações entram primei
 - **Debug: pytest (tudo)** / **(só unitários, rápido)**
 - **Debug: graph.py (texto livre)** — prompt interativo
 
-Ver também: `docs/TUTORIAL_ARQUITETURA_DEBUG.md`
+Ver também: `docs/tutorials/TUTORIAL_ARQUITETURA_DEBUG.md`

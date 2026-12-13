@@ -145,7 +145,7 @@ só vale no modo nativo.
 O Ollama é o do host, via `OLLAMA_HOST=http://host.docker.internal:11434`
 (fixo em `x-common-env`). Isso só funciona se o Ollama nativo escutar em
 `0.0.0.0` — por padrão o serviço systemd escuta só em `127.0.0.1` e recusa
-o container. Ver [DEPLOY.md](DEPLOY.md), seção 3-B, passo 3.
+o container. Ver [DEPLOY.md](DEPLOYMENT.md), seção 3-B, passo 3.
 
 Se precisar de um Postgres **externo** ao compose (RDS, Cloud SQL, BTP),
 defina `CONTAINER_DATABASE_URL` em vez de `DATABASE_URL`; o mesmo vale para

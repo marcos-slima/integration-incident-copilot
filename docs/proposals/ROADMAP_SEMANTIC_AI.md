@@ -1,5 +1,10 @@
 # Roadmap Semantic AI — Integration Incident Copilot
 
+> PROPOSTA — roteiro parcialmente implementado, reorganizado em 13/12/2026.
+> O checkout já contém ontology_loader, ontology_agent e ontology_aware_retriever.
+> Os exemplos e alvos abaixo não comprovam ativação, medição nem entrega dessas fases.
+> Consulte a arquitetura do projeto antes de tratar os exemplos como contratos atuais.
+
 > **Visão**: Transformar o Integration Incident Copilot de **RAG Application** → **Semantic Agentic AI Platform**
 
 ---

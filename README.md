@@ -23,13 +23,10 @@ sources it relied on**, each tagged with how far it can be trusted.
 
 ## Why it exists
 
-Getting AI into SAP support usually runs through SAP AI Core and BTP, which
-leaves out teams still on ECC on-premise or without a BTP budget. This project
-shows that a production-minded diagnostic agent can run **locally (Ollama)**
-or on a provider the customer already has, without giving up governance:
-deterministic decisions where they are possible, explicit evidence where an
-LLM is involved, and a hard policy on where confidential data may go. The
-cost comparison is in [`docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md`](docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md).
+This project supports integration-incident diagnosis with local inference
+(Ollama) or a configured cloud provider. Deterministic rules, explicit
+evidence and data-sovereignty policies define its technical scope.
+Costs depend on the chosen infrastructure, workload and provider contract.
 
 ## What makes it different
 

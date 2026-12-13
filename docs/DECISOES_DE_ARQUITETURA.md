@@ -103,7 +103,7 @@ final.
 | 92 | [83](#83-modelo-canônico-qwen3635b-a3b-da-92) | Modelo canônico `qwen3.6:35b-a3b` desde 2026-10-13, substituindo `qwen3-coder-next:latest`; re-baseline do promptfoo pendente (DA-51) |
 | 93 | [85](#85-fatos--hipóteses-e-domínio-fiscal-da-93) | Fatos × hipóteses (`findings`, `cause_status`, `rule_reference`); fases fiscais movidas para o DF-e Copilot |
 | 94 | [86](#86-separação-de-produto-core-compartilhado-e-df-e-copilot-da-94) | Separação de produto: core compartilhado + DF-e Copilot (monorepo, plugin de domínio) |
-| 95 | [87](#87-fronteiras-de-produto-app-sdk-core-ui-e-shells-da-95) | Fronteiras de produto: `app.sdk`, `@copilot/core-ui`, shells de UI e gate `import_boundaries` |
+| 95 | [87](#87-fronteiras-de-produto-appsdk-core-ui-e-shells-da-95) | Fronteiras de produto: `app.sdk`, `@copilot/core-ui`, shells de UI e gate `import_boundaries` |
 | 64 | [84](#84-ontologia-quebrada-correção-de-bug-em-retrieve_node-da-64) | Ontologia quebrada (correção de bug em `retrieve_node`) |
 
 > **Ordenação da prosa:** as seções §42–§47 (DA-42, DA-38, DA-39, DA-40,
@@ -601,7 +601,7 @@ para sub-apps automaticamente — seu ciclo de vida entra explicitamente
 no `lifespan` do app FastAPI raiz. E `POST /mcp` sem barra final sofre
 `307 Temporary Redirect` do Starlette antes mesmo de chegar na checagem
 de autenticação (comportamento padrão de `app.mount()`, não específico
-do MCP) — documentado em `docs/DEPLOY.md`, não deixado como surpresa.
+do MCP) — documentado em `docs/DEPLOYMENT.md`, não deixado como surpresa.
 
 **Validação:** `tests/test_mcp.py` cobre as duas tools como funções
 Python diretas (o decorator `@mcp.tool()` não envolve a função
@@ -840,7 +840,7 @@ sobreviveram à DA-24: (1) o `Dockerfile` não buildava o frontend
 pronto, que está no `.gitignore` e não existe num clone limpo,
 quebrando exatamente o fluxo de build descrito no
 `deploy/kyma/README.md` (isso já estava autodenunciado como pendência
-em `docs/DEPLOY.md`, mas não foi corrigido durante a DA-24); (2) o
+em `docs/DEPLOYMENT.md`, mas não foi corrigido durante a DA-24); (2) o
 modelo LLM default divergia entre `packages/core/src/app/config.py`
 (`qwen3-coder-next:latest`, fonte canônica) e `.env.example`/
 `docker-compose.yml` (ambos `qwen2.5-coder:32b`).
@@ -849,7 +849,7 @@ Corrigido com um segundo estágio no `Dockerfile`
 (`node:22-slim AS frontend-build`, `npm ci && npm run build`) cujo
 resultado é copiado para `static/dist` no estágio final via
 `COPY --from=frontend-build`; `.dockerignore` adicionado (não
-existia); `docs/DEPLOY.md` seção 2 atualizada; `.env.example` e
+existia); `docs/DEPLOYMENT.md` seção 2 atualizada; `.env.example` e
 `docker-compose.yml` alinhados ao modelo canônico do `config.py`.
 Validado rodando `npm ci && npm run build` isoladamente (gera o
 `dist/` esperado) — build de imagem Docker completo não testado
@@ -3178,7 +3178,7 @@ e seguro.
 > `build_incident_row()` grava a coluna. Antes, todo incidente diagnosticado
 > era persistido com `tenant_id=NULL`. A pendência remanescente (tenant
 > derivado da identidade, não do corpo da requisição) continua registrada em
-> `CLAUDE.md` (DAs candidatas) e `docs/DIVIDAS_TECNICAS.md`.
+> `CLAUDE.md` (DAs candidatas) e o antigo documento de dívidas técnicas (retirado do acervo; a retirada não comprova resolução das pendências).
 
 **Motivo.** Isolamento de tenants é essencial para produtos SaaS multi-tenant. Sem
 tenant_id em incidents e queries filtradas por tenant, dados de um cliente podem
@@ -3226,7 +3226,7 @@ vazar para outro.
 > **Status (2026-10-20): candidata.** Tabela, ORM e repositório existem; os
 > endpoints de listagem/rollback não foram implementados. O texto abaixo é o
 > registro histórico da decisão original; a pendência vive em `CLAUDE.md`
-> (lista de DAs candidatas) e `docs/DIVIDAS_TECNICAS.md`.
+> (lista de DAs candidatas) e o antigo documento de dívidas técnicas (retirado do acervo; a retirada não comprova resolução das pendências).
 
 **Motivo.** Para correlacionar regressões de qualidade com versões de prompt, é essencial
 ter versionamento de artefatos e capacidade de fazer rollback.
@@ -3253,7 +3253,7 @@ ter versionamento de artefatos e capacidade de fazer rollback.
 > **Status (2026-10-20): candidata.** Tabela, ORM e repositório existem; não há
 > endpoint de experimentos nem `_run_ab_test()`. O texto abaixo é o registro
 > histórico da decisão original; a pendência vive em `CLAUDE.md` (lista de DAs
-> candidatas) e `docs/DIVIDAS_TECNICAS.md`.
+> candidatas) e o antigo documento de dívidas técnicas (retirado do acervo; a retirada não comprova resolução das pendências).
 
 **Motivo.** Para validar melhorias em prompts ou pipeline, é necessário poder comparar
 variantes de forma sistemática com métricas quantitativas.
@@ -3373,9 +3373,9 @@ Implementada em `packages/core/src/app/admin/reports.py` com funções:
 documentar o mapeamento de controles, guias de auditoria e checklists.
 
 **Decisão.** Criação de três documentos:
-- `docs/GRM_MAPPING.md`: Mapeamento completo ISO 27001 + SOC2
-- `docs/GRM_AUDIT.md`: Guia de auditoria com cronograma e procedimentos
-- `docs/GRM_CHECKLIST.md`: Checklist de verificação pré-auditoria
+- `docs/governance/GRM_MAPPING.md`: Mapeamento completo ISO 27001 + SOC2
+- `docs/governance/GRM_AUDIT.md`: Guia de auditoria com cronograma e procedimentos
+- `docs/governance/GRM_CHECKLIST.md`: Checklist de verificação pré-auditoria
 
 Ambiente: `tests/test_grm_documentation.py` com 18 testes para validar:
 

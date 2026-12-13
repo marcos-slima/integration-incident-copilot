@@ -1,8 +1,8 @@
 """Agent Card do SAP Integration Copilot - protocolo A2A (Agent2Agent).
 
-Ver docs/a2a-interoperability-layer.md para o contexto de
-negocio completo (por que A2A, e a ressalva importante sobre a GA
-inbound do Joule ainda nao ter chegado - Q4/2026 previsto).
+Ver docs/ARCHITECTURE.md para o contrato implementado. A proposta
+local original foi arquivada; seu cronograma Joule nao comprova
+disponibilidade atual nem integracao executada neste projeto.
 
 Campos e formato do Agent Card verificados contra a especificacao A2A
 vigente em 2026-09 (fonte: stacka2a.dev/blog/a2a-agent-card-json-schema,

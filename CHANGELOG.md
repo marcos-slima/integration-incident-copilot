@@ -287,7 +287,7 @@ Primeira versão estável. Pipeline completo de diagnóstico de incidentes de in
 - docs/USER_GUIDE.md — guia de produto com orientações de prompt, casos típicos, glossário SAP
 - docs/ARCHITECTURE.md — detalhamento técnico por camada
 - docs/PROCESSO_DESENVOLVIMENTO.md — 12 fases de desenvolvimento
-- docs/TUTORIAL_ARQUITETURA_DEBUG.md — roteiro de debug no VS Code
+- docs/tutorials/TUTORIAL_ARQUITETURA_DEBUG.md — roteiro de debug no VS Code
 - Diagramas Mermaid em todos os documentos principais
 
 ### Fora do escopo desta versão (roadmap)

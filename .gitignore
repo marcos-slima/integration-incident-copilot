@@ -110,3 +110,6 @@ packages/dfe/data/corpus/MOC_7.0_Anexo_I.pdf
 
 # Recursos locais do runtime DF-e reutilizado (sem dados de coleção).
 packages/dfe/.runtime/
+
+# Exportações documentais locais; fontes editáveis são mantidas separadamente.
+docs/exports/

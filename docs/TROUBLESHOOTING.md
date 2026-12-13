@@ -189,6 +189,34 @@ Postgres, Grafana e API.
 | Ingestão tenta o Ollama sem ele instalado | Defina `EMBEDDING_BACKEND=fastembed` no `.env`. |
 | Container tenta `127.0.0.1` para o banco | No modo container, o compose injeta `postgres:5432`. Para um banco externo, use `CONTAINER_DATABASE_URL`, não `DATABASE_URL`. |
 
+### 11.1. Diagnóstico detalhado do Docker Compose
+
+Tabela consolidada do antigo guia de deploy. O procedimento está no
+[cenário C de implantação](DEPLOYMENT.md#cenário-c--tudo-em-container-docker-compose).
+
+| Sintoma | Causa | Fix |
+|---|---|---|
+| `port is already allocated` (6333) | Outro Qdrant já usa a porta (ex: stack pessoal de dev) | Definir `QDRANT_HOST_PORT` no `.env` (ex: `QDRANT_HOST_PORT=6335`) — o `docker-compose.yml` já suporta via `${QDRANT_HOST_PORT:-6333}` |
+| `address already in use` (11434) | Ollama nativo já rodando | Ver cenário C.4 de [implantação](DEPLOYMENT.md) |
+| `ConnectionError: Failed to connect to Ollama` dentro do container | `OLLAMA_HOST` errado, ou Ollama nativo só em `127.0.0.1` | Ver estratégia de LLM/Ollama no cenário C.4 de [implantação](DEPLOYMENT.md) |
+| Container `api` reinicia sozinho com erro de DNS/`python-discovery` | `uv run` tentando sync sem rede | Imagens anteriores à DA-24 usavam `uv run` no startup; reconstrua a imagem ou use `.venv/bin/uvicorn` diretamente no comando do serviço |
+| `401 Unauthorized` em `/diagnose` ou `/a2a` | Header `X-API-Key`/`X-A2A-Api-Key` ausente ou errado (DA-18: chave sempre exigida, gerada automaticamente se não configurada) | Ver a chave gerada no log de startup (`docker logs ... \| grep API_KEY`), ou configure `API_KEY`/`A2A_API_KEY` no `.env` |
+| `429 Too Many Requests` em `/diagnose`, `/a2a`, `/events/incident` ou `/admin` mesmo depois de corrigir a chave | O IP errou a chave `AUTH_FAILURES_PER_MINUTE` vezes (default 10) na janela de 60 s (`packages/core/src/app/auth_guard.py`, SEC-03) | Esperar o minuto virar; atrás de proxy, conferir `FORWARDED_ALLOW_IPS` (ver [RATE_LIMITING.md](RATE_LIMITING.md)) |
+| `required variable POSTGRES_PASSWORD is missing a value` (ou `GRAFANA_PASSWORD`/`NEO4J_PASSWORD`) em qualquer `docker compose` | Senhas comentadas no `.env.example`; o Compose interpola os `:?` de todos os perfis | Ver preparação do ambiente no cenário C.1 de [implantação](DEPLOYMENT.md) |
+| `DATABASE_URL configurada sem LLM_CREDENTIALS_MASTER_KEY valida` no startup da API | O compose sempre injeta `DATABASE_URL`; a evidência é cifrada (DA-60) | Ver preparação do ambiente no cenário C.1 de [implantação](DEPLOYMENT.md) |
+| `401 Unauthorized` em `/events/incident` | Header `X-Event-Mesh-Api-Key` ausente/errado, ou reusando `X-API-Key` por engano (DA-23: chave dedicada, não compartilhada com `/diagnose`/`/a2a`) | Ver a chave gerada no log de startup, ou configure `EVENT_MESH_API_KEY` no `.env` |
+| `422 Unprocessable Content` em `/events/incident` | Campo `type` diferente de `com.sap.integration.incident.detected.v1` (DA-23: único tipo reconhecido hoje), ou falta `specversion`/`id`/`source` (CloudEvents 1.0) | Ajustar o payload; o corpo do 422 indica o campo (`loc`) sem ecoar o valor enviado |
+| `307 Temporary Redirect` em `POST /mcp` | Faltou a barra final - `app.mount()` do Starlette redireciona `/mcp` → `/mcp/` antes de checar autenticação (comportamento padrão, não é bug do MCP) | Chame `/mcp/` (com barra final) diretamente, ou configure o cliente MCP para seguir redirects |
+| `RuntimeError: Directory 'static/dist/assets' does not exist` | Frontend não buildado / não copiado para a imagem | Ver build no cenário C.2 de [implantação](DEPLOYMENT.md) |
+| `Collection 'sap_incident_docs' doesn't exist` | Qdrant do compose está vazio (esperado em ambiente novo) | Ver ingestão no cenário C.6 de [implantação](DEPLOYMENT.md) |
+| `Collection 'sap_reference_library' doesn't exist` (500 em `/diagnose`) | Até esta correção, o fallback de `_retrieve_unified` não capturava o 404 (`UnexpectedResponse`) do Qdrant | Corrigido em `packages/core/src/app/rag/retriever.py` (fallback é ignorado com WARNING). Em imagens antigas: criar a collection vazia — `curl -X PUT localhost:${QDRANT_HOST_PORT:-6333}/collections/sap_reference_library -H 'Content-Type: application/json' -d '{"vectors":{"size":768,"distance":"Cosine"}}'` |
+| `container qdrant/ollama is unhealthy`, log com `exec: "curl": executable file not found` | As imagens oficiais do Qdrant e do Ollama não incluem `curl`/`wget` | Healthchecks usam `/dev/tcp` (Qdrant) e `ollama list` (Ollama) no `docker-compose.yml` |
+| `dependency failed to start: container ...-ollama-1 is unhealthy` | Stack antigo com `api`/`worker` dependendo do Ollama em container | O Ollama do host é o padrão; o container `ollama` só sobe com `--profile container-ollama` |
+| `401` mesmo com `API_KEY` no `.env` | A variável não chega ao container (precisa estar em `x-common-env`), ou há linhas `API_KEY=` duplicadas/vazias no `.env`, ou a chave foi colada na linha anterior (`.env` sem quebra de linha final) | `docker compose exec api env \| grep ^API_KEY` deve mostrar a chave; `grep -n ^API_KEY= .env` deve mostrar uma única linha |
+| `"/frontend/dist": not found` no build | O Vite gera em `../static/dist` (`outDir`), ou seja, `/static/dist` no estágio `frontend-build` | Dockerfile usa `COPY --from=frontend-build /static/dist static/dist` |
+| `CONTAINER_DATABASE_URL` com `@localhost` falha dentro do container | `localhost` é o próprio container. O `DATABASE_URL` do `.env` não chega ao container: `x-common-env` define `DATABASE_URL` (variável de ambiente vence o `.env` no Pydantic Settings) | Deixar `CONTAINER_DATABASE_URL` vazio (usa `@postgres:5432`, com `--profile observability`) ou apontar para um host alcançável pelo container. Não há como desligar o Postgres no modo container: o default sempre aponta para `postgres` |
+| Variável de `.env` com `$` interpretada como interpolação do Compose (warning `variable is not set`) | `$` literal em segredo (ex: `CAP_CLIENT_SECRET`) | Escapar como `$$` no `.env` |
+
 ## 12. Kubernetes local (`scripts/k3d-validate.sh`)
 
 Validado em 2026-10-18 (k3d v5.9.0, k3s v1.35). Passo a passo completo em

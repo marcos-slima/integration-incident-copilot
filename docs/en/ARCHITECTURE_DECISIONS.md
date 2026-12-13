@@ -528,7 +528,7 @@ process instance, and `app.mount()` does not propagate lifespan events
 to sub-apps automatically — its lifecycle enters explicitly in the
 FastAPI root app `lifespan`. And `POST /mcp` without trailing slash suffers
 `307 Temporary Redirect` from Starlette before even reaching the authentication
-check (standard `app.mount()` behavior, not MCP-specific) — documented in `docs/DEPLOY.md`, not left as surprise.
+check (standard `app.mount()` behavior, not MCP-specific) — documented in `docs/DEPLOYMENT.md`, not left as surprise.
 
 **Validation:** `tests/test_mcp.py` covers the two tools as direct Python functions (the `@mcp.tool()` decorator does not wrap the
 original function) and the authentication boundary via real `TestClient` in the mounted app. The full round-trip of the MCP `initialize` handshake against a real `uvicorn` server was manually validated in this session — there is no automated test of this round-trip in the suite.
@@ -731,7 +731,7 @@ survived DA-24: (1) the `Dockerfile` did not build the frontend
 (React/Vite) from source — it expected a ready `static/dist/`, which is in
 `.gitignore` and does not exist in a clean clone, breaking exactly the build
 flow described in `deploy/kyma/README.md` (this was already self-reported as
-pending in `docs/DEPLOY.md`, but was not fixed during DA-24); (2) the default
+pending in `docs/DEPLOYMENT.md`, but was not fixed during DA-24); (2) the default
 LLM model diverged between `packages/core/src/app/config.py`
 (`qwen3-coder-next:latest`, canonical source) and `.env.example` /
 `docker-compose.yml` (both `qwen2.5-coder:32b`).
@@ -739,7 +739,7 @@ LLM model diverged between `packages/core/src/app/config.py`
 Fixed with a second stage in the `Dockerfile`
 (`node:22-slim AS frontend-build`, `npm ci && npm run build`) whose result is
 copied to `static/dist` in the final stage via `COPY --from=frontend-build`;
-`.dockerignore` added (it did not exist); `docs/DEPLOY.md` section 2 updated;
+`.dockerignore` added (it did not exist); `docs/DEPLOYMENT.md` section 2 updated;
 `.env.example` and `docker-compose.yml` aligned to the canonical model in
 `config.py`. Validated by running `npm ci && npm run build` in isolation (it
 generates the expected `dist/`) — a full Docker image build was not tested

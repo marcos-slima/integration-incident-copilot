@@ -43,9 +43,9 @@ Este guia destina-se a:
 ### Antes da auditoria
 
 1. **Documentação** (entregar aos auditores):
-   - Este guia (`docs/GRM_AUDIT.md`)
-   - Mapeamento (docs/GRM_MAPPING.md)
-   - Checklist (docs/GRM_CHECKLIST.md)
+   - Este guia (`docs/governance/GRM_AUDIT.md`)
+   - Mapeamento (docs/governance/GRM_MAPPING.md)
+   - Checklist (docs/governance/GRM_CHECKLIST.md)
    - Documentação técnica (`docs/ARCHITECTURE.md`, `docs/DECISOES_DE_ARQUITETURA.md`)
 
 2. **Estrutura de dados**:
@@ -77,7 +77,7 @@ Este guia destina-se a:
 **Objetivo**: Validar que todos os controles estão documentados
 
 **Procedimento**:
-1. Listar todos os controles do mapeamento (docs/GRM_MAPPING.md)
+1. Listar todos os controles do mapeamento (docs/governance/GRM_MAPPING.md)
 2. Para cada controle, verificar documento correspondente
 3. Registrar localização exata (arquivo + seção + linha)
 
@@ -195,8 +195,8 @@ psql -c "SELECT id, trace_id FROM incidents ORDER BY created_at DESC LIMIT 1;"
 
 | Evidência | Localização | Formato |
 |-----------|-------------|---------|
-| Política de segurança | docs/GRM_MAPPING.md | Markdown |
-| Guia de admin | docs/DEPLOY.md | Markdown |
+| Política de segurança | docs/governance/GRM_MAPPING.md | Markdown |
+| Guia de admin | docs/DEPLOYMENT.md | Markdown |
 | Arquitetura | docs/ARCHITECTURE.md | Markdown |
 
 ### Registros

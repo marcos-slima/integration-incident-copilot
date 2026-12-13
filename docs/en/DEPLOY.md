@@ -1,5 +1,9 @@
 # Deploy in Another Environment (Docker Compose) — Integration Incident Copilot
 
+> Maintenance note — the Portuguese source was consolidated into
+> [DEPLOYMENT.md](../DEPLOYMENT.md). This English guide retains the earlier
+> Compose translation; check the Portuguese source for the consolidated procedure.
+
 > Guide to take the project, as it is today, to a new environment (client, server, other machine) via `docker compose`. Covers the real problems found when validating this flow from scratch and how to solve them.
 
 To run locally without Docker (`uv run uvicorn app.main:app --reload`), see [GETTING_STARTED.md](GETTING_STARTED.md).

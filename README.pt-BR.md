@@ -25,14 +25,10 @@ fontes em que se apoiou**, cada uma marcada com o quanto merece confiança.
 
 ## Por que existe
 
-Levar IA ao suporte SAP costuma passar pelo SAP AI Core e pelo BTP, o que
-deixa de fora quem ainda está em ECC on-premise ou não tem orçamento de BTP.
-Este projeto mostra que um agente de diagnóstico pensado para produção pode
-rodar **localmente (Ollama)** ou num provedor que o cliente já tenha, sem
-abrir mão de governança: decisão determinística onde ela é possível,
-evidência explícita onde há LLM e uma política rígida sobre para onde o dado
-confidencial pode ir. A comparação de custo está em
-[`docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md`](docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md).
+O projeto apoia o diagnóstico de incidentes de integração com inferência
+local (Ollama) ou um provedor de nuvem configurado. Regras determinísticas,
+evidências explícitas e políticas de soberania delimitam o escopo técnico.
+Os custos dependem da infraestrutura escolhida, da carga e do contrato com o provedor.
 
 ## O que o diferencia
 

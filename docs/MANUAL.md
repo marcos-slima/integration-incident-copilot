@@ -318,7 +318,7 @@ uv run python -m app.agent.graph --debug "comportamento estranho na integração
 
 **Aprofundar:** [`CASOS_DE_USO.md`](CASOS_DE_USO.md) (UC-01 é este caso, e cada
 número de lá vem de `tests/test_casos_de_uso.py`) ·
-[`TUTORIAL_ARQUITETURA_DEBUG.md`](TUTORIAL_ARQUITETURA_DEBUG.md).
+[`tutorials/TUTORIAL_ARQUITETURA_DEBUG.md`](tutorials/TUTORIAL_ARQUITETURA_DEBUG.md).
 
 ---
 
@@ -488,7 +488,7 @@ Esperado: `200`, `401`, e um JSON de erro de validação citando
 `interface_type`.
 
 **Aprofundar:** DA_AULA_2_FASTAPI_HTTP.md ·
-MODOLO_2_FASTAPI_GATEWAY.md (mesma matéria,
+learning/MODULO_2_FASTAPI_GATEWAY.md (mesma matéria,
 foco em superfícies autenticadas) ·
 DA_AULA_14_SECURITY.md.
 
@@ -1022,7 +1022,7 @@ uv run python -m app.agent.graph --debug "erro intermitente de replicacao desde 
 
 **Aprofundar:** DA_AULA_8_LLMS.md ·
 DA_AULA_14_SECURITY.md ·
-[`AVALIACAO_MODELOS_LOCAIS.md`](AVALIACAO_MODELOS_LOCAIS.md).
+[`benchmarks/AVALIACAO_MODELOS_LOCAIS.md`](benchmarks/AVALIACAO_MODELOS_LOCAIS.md).
 
 ---
 
@@ -1259,8 +1259,7 @@ devolve lista vazia.
 Use a configuração **"Debug: pytest (só GraphRAG)"** do `launch.json` para
 parar dentro das consultas Cypher.
 
-**Aprofundar:** [`ARCHITECTURE.md`](ARCHITECTURE.md) ·
-[`TUTORIAL_FASE9_MULTIVENDOR_GRAPHRAG_A2A.md`](TUTORIAL_FASE9_MULTIVENDOR_GRAPHRAG_A2A.md).
+**Aprofundar:** [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
 
@@ -1343,7 +1342,7 @@ a resposta confirma o enqueue e o worker aplica a deduplicação.
 Teste automatizado pronto: **"Debug: pytest (só A2A)"** no `launch.json`.
 
 **Aprofundar:** DA_AULA_13_MCP_A2A_EVENTS.md ·
-a2a-interoperability-layer.md ·
+arquitetura A2A (seção de interoperabilidade externa) ·
 [`USER_GUIDE.md`](USER_GUIDE.md).
 
 ---
@@ -1791,7 +1790,7 @@ com os segredos mascarados por `::_mask`. A configuração do `launch.json`
 **"Ver configuração efetiva (app.config)"** faz o mesmo na sua máquina — e é o
 primeiro comando a rodar quando o sintoma é "mas eu configurei".
 
-**Aprofundar:** [`DEPLOY.md`](DEPLOY.md) (caminho Compose) ·
+**Aprofundar:** [`DEPLOYMENT.md`](DEPLOYMENT.md) (caminho Compose) ·
 [`TUTORIAL_K3D_KUBERNETES_LOCAL.md`](TUTORIAL_K3D_KUBERNETES_LOCAL.md) (Kubernetes local) ·
 [`DEPLOYMENT.md`](DEPLOYMENT.md) (cenários completos) ·
 DA_AULA_18_CONTAINERS.md ·
@@ -1862,7 +1861,7 @@ este manual"); os entre colchetes são documentos do repositório.
 | 0 · Bancada | DA_AULA_1_PYTHON.md | — |
 | 1 · Ponta a ponta | [`CASOS_DE_USO.md`](CASOS_DE_USO.md) | DA-22/33/53 |
 | 2 · Contratos | DA_AULA_1_PYTHON.md | DA-53 |
-| 3 · Porta de entrada | DA_AULA_2_FASTAPI_HTTP.md, MODOLO_2_FASTAPI_GATEWAY.md | DA-18/54/55 |
+| 3 · Porta de entrada | DA_AULA_2_FASTAPI_HTTP.md, learning/MODULO_2_FASTAPI_GATEWAY.md | DA-18/54/55 |
 | 4 · Supervisor | DA_AULA_9_LANGGRAPH.md | DA-22/63 |
 | 5 · Conectores | [`CONNECTORS.md`](CONNECTORS.md) | DA-34/41/56/59 |
 | 6 · RAG | [`RERANKER_BENCHMARK.md`](RERANKER_BENCHMARK.md) | DA-1/17/25/29/38/42/45 |
@@ -1870,7 +1869,7 @@ este manual"); os entre colchetes são documentos do repositório.
 | 8 · LLM e gateway | DA_AULA_8_LLMS.md | DA-2/20/26/39/43/45/53/66/67/68/72/74 |
 | 9 · Evidência | DA_AULA_10_NODES.md | DA-3/15/16/25/30 |
 | 10 · Escalonamento | DA_AULA_12_ESCALATION.md | DA-42/44 |
-| 11 · GraphRAG | [`TUTORIAL_FASE9_MULTIVENDOR_GRAPHRAG_A2A.md`](TUTORIAL_FASE9_MULTIVENDOR_GRAPHRAG_A2A.md) | DA-21/28 |
+| 11 · GraphRAG | [Arquitetura](ARCHITECTURE.md) | DA-21/28 |
 | 12 · MCP, A2A, eventos | DA_AULA_13_MCP_A2A_EVENTS.md | DA-14/19/23/27/32/40/63 |
 | 13 · Banco e admin | DA_AULA_21_DATABASE.md, DA_AULA_3_PERSISTENCIA.md | DA-46/47/48/49/50/55/57/60 |
 | 14 · Drift de contrato | [`DECISOES_DE_ARQUITETURA.md`](DECISOES_DE_ARQUITETURA.md) | DA-52 |
@@ -1878,7 +1877,7 @@ este manual"); os entre colchetes são documentos do repositório.
 | 16 · Testes e gates | [`QUALITY_GATES.md`](QUALITY_GATES.md), DA_AULA_15_TESTS.md, DA_AULA_22_TESTING.md | DA-29/51/58 |
 | 17 · Deploy | DA_AULA_18_CONTAINERS.md, DA_AULA_19_KYMA.md, DA_AULA_25_K3D.md, DA_AULA_XX_DEPLOY.md, [`TUTORIAL_K3D_KUBERNETES_LOCAL.md`](TUTORIAL_K3D_KUBERNETES_LOCAL.md) | DA-24, DA-31 (bloqueada) |
 | UI (transversal) | DA_AULA_23_UI.md, DA_AULA_17_FRONTEND.md | DA-54/55/73/74 |
-| Debug (transversal) | DA_AULA_23_DEBUG.md, [`TUTORIAL_ARQUITETURA_DEBUG.md`](TUTORIAL_ARQUITETURA_DEBUG.md) | — |
+| Debug (transversal) | DA_AULA_23_DEBUG.md, [`tutorials/TUTORIAL_ARQUITETURA_DEBUG.md`](tutorials/TUTORIAL_ARQUITETURA_DEBUG.md) | — |
 
 ---
 

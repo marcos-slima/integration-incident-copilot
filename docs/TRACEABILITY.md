@@ -52,7 +52,7 @@ A inspeção usou `git status --short`, `git branch --show-current`,
 
 ```text
 16728f9 fix(gates): pular data/.ingest_state_*.json em check_docs_code_references
-f6d3730 gitignore: pular docs/glossario-iic.pdf no build Docker
+f6d3730 gitignore: pular docs/exports/glossario-iic.pdf no build Docker
 753b38f docs: PDF glossário IIC formatado corretamente
 52579c5 docs: glossário IIC com siglas e PDF de consulta rápida
 b26cef7 fix(docs): remover referência a packages/core/src/app/validation/pii.py não existente

@@ -1,8 +1,9 @@
 # Deploy do Integration Incident Copilot — todos os cenários
 
-Documento único de implantação. Substitui a necessidade de juntar `GETTING_STARTED.md`,
-`DEPLOY.md` e `deploy/kyma/README.md`: aqui estão todos os cenários, cada um com o
-próprio passo a passo e **o status honesto do que já foi validado**.
+Guia central de implantação. O cenário C reúne o procedimento Docker Compose
+antes mantido separadamente. O guia inicial continua sendo o ponto de entrada
+para desenvolvimento; o bundle Kyma tem referência própria. Cada cenário
+registra o alcance histórico das validações, sem comprovar um deploy atual.
 
 | Cenário | Status | Seção |
 |---|---|---|
@@ -146,7 +147,7 @@ ollama pull qwen3.6:35b-a3b                                # canônico (produç�
 
 O modelo canônico de produção (diagnóstico de incidentes) é `qwen3.6:35b-a3b` (35B MoE,
 128k ctx), default em `packages/core/src/app/config.py`. `qwen3-coder-next:latest` é modelo de ferramenta
-de desenvolvimento (OpenCode: refactorings densos; ver `docs/AVALIACAO_MODELOS_LOCAIS.md`),
+de desenvolvimento (OpenCode: refactorings densos; ver `docs/benchmarks/AVALIACAO_MODELOS_LOCAIS.md`),
 não o modelo da aplicação. Em máquina sem RAM, use um modelo menor e **declare isso na avaliação**
 — o modelo muda a qualidade da resposta (I.1 tem o tamanho de cada um).
 
@@ -361,7 +362,43 @@ PATH="$PWD/.venv/bin:$PATH" uv run alembic upgrade head
 
 ## Cenário C — Tudo em container (Docker Compose)
 
-### C.1. Build
+Procedimento consolidado do antigo guia Docker Compose. Os registros de
+validação abaixo são históricos; esta reorganização não executou um novo deploy.
+
+### C.1. Preparar o ambiente
+
+| Requisito | Versão mínima | Verificar |
+|---|---|---|
+| Docker | 24+ | `docker --version` |
+| Docker Compose | v2 | `docker compose version` |
+| Node.js | 18+ | `node --version` (só para dev do frontend fora do Docker; a imagem builda com `node:22-slim`) |
+| uv | qualquer | `uv --version` (ingest e migrations rodam do host, seções 5-6) |
+| Ollama (se local) | qualquer | `ollama --version` |
+
+```bash
+git clone https://github.com/marcos-slima/integration-incident-copilot.git
+cd integration-incident-copilot
+cp .env.example .env
+```
+
+**Obrigatório antes de qualquer `docker compose`:** o `docker-compose.yml`
+usa `${VAR:?...}` para `POSTGRES_PASSWORD`, `GRAFANA_PASSWORD` e
+`NEO4J_PASSWORD`, e o Compose interpola todos os serviços, inclusive os de
+perfis inativos. No `.env.example` as três estão comentadas, então até
+`docker compose up -d` falha com `required variable POSTGRES_PASSWORD is
+missing a value`. Defina-as, junto com `LLM_CREDENTIALS_MASTER_KEY` — o
+compose sempre injeta `DATABASE_URL` na API, e com ela a API não sobe sem
+essa chave (DA-60):
+
+```bash
+for v in POSTGRES_PASSWORD GRAFANA_PASSWORD NEO4J_PASSWORD; do
+  echo "$v=$(python3 -c 'import secrets;print(secrets.token_urlsafe(24))')" >> .env
+done
+echo "LLM_CREDENTIALS_MASTER_KEY=$(python3 -c 'import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" >> .env
+docker compose config -q   # sem saída = interpolação ok
+```
+
+### C.2. Build
 
 ```bash
 docker compose build
@@ -378,7 +415,10 @@ A imagem final roda **não-root** (UID 1000), usa `uv sync --frozen` contra o
 `uv run`, que ressincroniza o ambiente a cada start e derruba o container em rede
 restrita.
 
-### C.2. `.env` no modo **container** — nomes de serviço
+Para desenvolvimento do frontend fora da imagem, use `npm install` e
+`npm run dev -w @copilot/iic-ui` na raiz do workspace.
+
+### C.3. `.env` no modo container — nomes de serviço
 
 ```dotenv
 DATABASE_URL=postgresql+asyncpg://iic:iic@postgres:5432/iic
@@ -389,25 +429,81 @@ NEO4J_URI=bolt://neo4j:7687
 O compose injeta `postgres`, `qdrant` e `neo4j` em `x-common-env` por default, então
 apontar para `127.0.0.1` aqui **quebra o container**.
 
-### C.3. Estratégia de LLM
+### C.4. Estratégia de LLM/Ollama
 
-Duas opções:
+Por padrão a API usa o Ollama **do host**: `OLLAMA_HOST=http://host.docker.internal:11434` é fixo no `x-common-env` do `docker-compose.yml` (sobrepõe o `.env`). O serviço `ollama` do compose é opt-in (perfil `container-ollama`). Duas situações:
 
-- **A) Sem Ollama nativo na máquina** → o serviço `ollama` entra:
-  ```bash
-  docker compose --profile container-ollama up -d
-  ```
-- **B) Ollama nativo já rodando** → o compose aponta para `host.docker.internal`.
-  Só subir o serviço `ollama` se for usar de fato; deixar os dois é custo dobrado de RAM.
-
-### C.4. Subir
-
+#### A) Ambiente novo, sem Ollama nativo instalado
+Use o Ollama em container. Ele publica só em `127.0.0.1:11434` do host, que o `host.docker.internal` (gateway do bridge) **não** alcança — então aponte a API para o nome do serviço na rede do compose com um `docker-compose.override.yml` (lido automaticamente pelo Compose):
+```yaml
+services:
+  api:
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+```
+(repita para `worker` se usar o perfil `async`). Suba e baixe os modelos dentro do container:
 ```bash
-docker compose --profile observability up -d
-curl -s localhost:8000/health | jq .status
+docker compose --profile container-ollama up -d
+docker compose exec ollama ollama pull qwen3.6:35b-a3b
+docker compose exec ollama ollama pull nomic-embed-text
+```
+O ingest da seção C.6 roda no host e usa o `OLLAMA_HOST=http://127.0.0.1:11434` do `.env`, que alcança a porta publicada.
+
+#### B) Já existe um Ollama nativo (systemd) rodando na máquina
+Situação comum em máquinas de desenvolvimento (como a estação de estudo do autor) e o caminho default do compose. Se você subir também o perfil `container-ollama`, o sintoma é `failed to bind host port 127.0.0.1:11434/tcp: address already in use`.
+
+**Passo 1 — não subir o container `ollama` (sem o perfil `container-ollama`):**
+```bash
+docker compose up -d --no-deps qdrant api
 ```
 
-### C.5. Base de conhecimento — leia antes
+**Passo 2 — garantir que o container `api` alcança o Ollama nativo do host.**
+O `docker-compose.yml` já traz isto no serviço `api` (via `x-common-env`); confira se não foi removido:
+```yaml
+  api:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      OLLAMA_HOST: http://host.docker.internal:11434
+```
+
+**Passo 3 — garantir que o Ollama nativo aceita conexões vindas do bridge do Docker.**
+Por padrão, o `ollama.service` (systemd) escuta só em `127.0.0.1:11434` — recusa conexões vindas de containers (`172.17.0.x`). Verifique:
+```bash
+ss -tlnp | grep 11434
+```
+Se aparecer `127.0.0.1:11434` (e não `0.0.0.0` ou `*:11434`), configure:
+```bash
+sudo mkdir -p /etc/systemd/system/ollama.service.d
+echo -e "[Service]\nEnvironment=\"OLLAMA_HOST=0.0.0.0:11434\"" | sudo tee /etc/systemd/system/ollama.service.d/override.conf
+sudo systemctl daemon-reload
+sudo systemctl restart ollama
+```
+
+### C.5. Subir e validar
+
+```bash
+docker compose up -d --no-deps --build qdrant api                # cenário B (Ollama nativo)
+# ou
+docker compose --profile container-ollama up -d --build          # cenário A (Ollama containerizado + override da seção C.4-A)
+
+curl http://127.0.0.1:8000/health
+```
+
+Esperado: `{"status":"ok"}`.
+
+Se for usar persistência de incidentes (perfil `observability`), suba o
+Postgres e aplique as migrations do host — o Alembic lê `DATABASE_URL` do
+`.env`, que no host aponta para `127.0.0.1` (a API no container continua
+usando o `postgres` injetado pelo compose):
+
+```bash
+docker compose --profile observability up -d postgres grafana
+echo "DATABASE_URL=postgresql+asyncpg://iic:$(grep ^POSTGRES_PASSWORD= .env | cut -d= -f2-)@127.0.0.1:5432/iic" >> .env
+uv run alembic upgrade head
+```
+
+### C.6. Base de conhecimento
 
 O `Dockerfile` copia **apenas** `data/sample_docs/` (linha 49), e o compose monta esse
 diretório como volume read-only. **A reference library (21 GB) não está na imagem nem em
@@ -449,7 +545,18 @@ Dois detalhes que decidem se isso funciona:
 > state precisa ser regravado contra a URL pretendida, senão a run pula tudo e o destino
 > fica sem os 21 GB esperados, sem erro.
 
-### C.6. O build — validado, e o que ele revelou
+#### Ingestão a partir do host
+
+O Qdrant deste compose é uma instância própria e vazia (design intencional — ver [ARCHITECTURE.md](ARCHITECTURE.md), Decisão de Arquitetura sobre portabilidade para demos de terceiros). Popule-a:
+
+```bash
+QDRANT_URL=http://127.0.0.1:${QDRANT_HOST_PORT:-6333} uv run python -m app.rag.ingest --target incidents
+QDRANT_URL=http://127.0.0.1:${QDRANT_HOST_PORT:-6333} uv run python -m app.rag.ingest --target reference
+```
+
+Sem `--reset`, o ingest processa só documentos ainda não indexados (idempotente — seguro rodar de novo).
+
+### C.7. Medições históricas do build
 
 O `Dockerfile` **foi construído de fato** e o caminho foi medido ponta a ponta (build →
 `up -d` → `/health` → `/ready` → `/diagnose`):
@@ -475,6 +582,71 @@ Dois avisos honestos sobre o que a medição **não** cobre:
   bem menos; meça o seu.
 - O build foi validado nesta máquina. Um pipeline de CI (registry, buildx multi-arch,
   cache remoto) continua sendo responsabilidade de quem implanta.
+
+### C.8. Verificação dos protocolos
+
+Desde a DA-18, `/diagnose` sempre exige autenticação: o header `X-API-Key`
+ou, desde a DA-54, o cookie de sessão da UI (login em `POST /auth/login`).
+Para `curl`, use a chave. Se você não configurou `API_KEY` no `.env`, uma
+chave aleatória é gerada a cada `docker compose up`/restart e avisada em
+nível `WARNING` no log de startup:
+
+```bash
+docker logs integration-incident-copilot-api-1 2>&1 | grep "API_KEY"
+```
+
+Use essa chave (ou a que você configurou em `API_KEY=` no `.env`, se
+preferir uma chave estável entre restarts):
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/diagnose \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: <chave-do-log-ou-do-.env>" \
+  -d '{"description":"IDoc travado com status 51, erro de mapeamento de material"}'
+```
+
+Deve retornar um JSON com `probable_root_cause`, `model_confidence`, `diagnosis_confidence`, `next_steps` e `report_markdown`. Sem o header (ou com valor errado): `401 Unauthorized`; depois de `AUTH_FAILURES_PER_MINUTE` falhas (default 10) do mesmo IP no minuto, `429 Too Many Requests`.
+
+O mesmo diagnóstico também está disponível via **MCP** (DA-19) em
+`POST /mcp/` (com barra final - sem ela, `307 Temporary Redirect`),
+reusando o mesmo `X-API-Key`:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/mcp/ \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "X-API-Key: <chave-do-log-ou-do-.env>" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"cliente-teste","version":"1.0"}}}'
+```
+
+Deve retornar um evento `message` com `serverInfo.name == "sap-integration-copilot"` e as ferramentas `diagnose_incident`/`list_connectors` disponíveis.
+
+Desde a **DA-23**, também existe um caminho de **ingestão orientada a
+evento**: `POST /events/incident` simula o que um assinante de webhook
+do SAP Event Mesh (modo REST/Webhook push subscription) receberia -
+dispara o mesmo diagnóstico automaticamente, sem chamada manual.
+Requer o header dedicado `X-Event-Mesh-Api-Key` (chave separada de
+`X-API-Key`/`X-A2A-Api-Key` - ver log de startup ou `EVENT_MESH_API_KEY`
+no `.env`):
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/events/incident \
+  -H "Content-Type: application/json" \
+  -H "X-Event-Mesh-Api-Key: <chave-do-log-ou-do-.env>" \
+  -d '{
+        "specversion": "1.0",
+        "type": "com.sap.integration.incident.detected.v1",
+        "source": "/sap/cpi/monitor",
+        "id": "evt-0001",
+        "data": {"description": "IDoc travado com status 51", "interface_type": "rfc"}
+      }'
+```
+
+O envelope segue CloudEvents 1.0: `specversion`, `type`, `source` e `id` são
+obrigatórios, e o par (`source`, `id`) é a chave de deduplicação — reenviar o
+mesmo evento não dispara um segundo diagnóstico. Um `type` diferente de
+`com.sap.integration.incident.detected.v1`, ou a falta de um dos quatro
+atributos, retorna `422 Unprocessable Content`.
 
 ---
 
@@ -914,7 +1086,6 @@ Este documento é o índice de implantação. Os demais respondem outras pergunt
 | [`GETTING_STARTED.md`](GETTING_STARTED.md) | Do zero ao primeiro diagnóstico |
 | [`USER_GUIDE.md`](USER_GUIDE.md) | Como usar: headers, telas, endpoints |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Como funciona + **matriz de validação dos conectores** |
-| [`DEPLOY.md`](DEPLOY.md) | Detalhe do caminho Docker Compose |
 | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | Falha por sintoma |
 | [`QUALITY_GATES.md`](QUALITY_GATES.md) | O que o gate cobre — e o que não cobre |
 | `python -m app.rag.ingest --help` | Indexação da base e da reference library (Apêndice A) |

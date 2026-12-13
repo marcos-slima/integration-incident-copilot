@@ -702,9 +702,9 @@ validado".
 
 Por que RFC (nao so OData) importa para o posicionamento do produto:
 clientes ainda em ECC on-premise, sem BTP/Integration Suite, tipicamente
-so tem RFC/BAPI como via de automacao - e essa e a base de clientes que
-nao consegue adotar SAP AI Core (que exige HANA Cloud). Ver
-[TCO_SAP_AI_CORE_VS_SELF_HOSTED.md](TCO_SAP_AI_CORE_VS_SELF_HOSTED.md).
+podem precisar de RFC/BAPI como via de automacao. A escolha de uma plataforma
+de IA depende dos requisitos e da infraestrutura do cliente. O estudo comercial
+antigo está arquivado e não fundamenta pré-requisitos técnicos atuais.
 
 ## RAG
 
@@ -909,6 +909,15 @@ GraphRAG.
 
 ## A2A (Agent2Agent) - interoperabilidade externa
 
+A antiga proposta local foi arquivada. O contrato implementado é a referência:
+Agent Card público; chamadas JSON-RPC em `/a2a` com `X-A2A-Api-Key`;
+chave gerada no startup quando não configurada; estados
+`submitted → working → completed/failed`; armazenamento de tarefas por
+`TaskStore`, com Redis opcional e fallback em memória. O adaptador chama
+`run_diagnosis`, compartilhado com REST. Isso não demonstra integração
+executada com Joule nem valida previsões de disponibilidade de um fornecedor.
+
+
 `packages/core/src/app/a2a/` implementa a proposta arquivada em
 a proposta original da camada A2A (documento interno, fora do repositório)
 (ler esse documento para o contexto de negocio completo e a ressalva
@@ -1080,7 +1089,7 @@ aplicado o resto da sessão):
 - usuário não-root (`appuser`, uid 1000) - boa prática de segurança
   para clusters com PodSecurityStandards restritivos
 - `CMD` chama `.venv/bin/uvicorn` diretamente - corrige na origem o bug
-  documentado em `docs/DEPLOY.md` (`uv run` ressincronizando dependências
+  documentado em `docs/DEPLOYMENT.md` (`uv run` ressincronizando dependências
   de dev a cada start, derrubando o container em rede restrita);
   `docker-compose.yml` não precisa mais do `command:` override que
   contornava isso
@@ -1119,7 +1128,7 @@ template de Secret).
 **Follow-up pós-DA-24 - multi-stage build do frontend no `Dockerfile`:**
 a DA-24 tocou o `Dockerfile` duas vezes (reprodutibilidade e usuário
 não-root) mas deixou passar um débito já autodenunciado em
-`docs/DEPLOY.md` ("Melhoria pendente: mover isso para um multi-stage
+`docs/DEPLOYMENT.md` ("Melhoria pendente: mover isso para um multi-stage
 build no Dockerfile"): a imagem copiava `static/` pronto (`COPY static/
 static/`), mas `static/dist/` (o build do frontend React/Vite) está no
 `.gitignore` e só existia se alguém rodasse manualmente `npm run build`
@@ -1129,7 +1138,7 @@ falhava ou gerava uma imagem sem frontend. Corrigido com um segundo
 estágio (`node:22-slim AS frontend-build`) que roda `npm ci && npm run
 build` a partir do código-fonte em `frontend/`, e o estágio final copia
 `frontend/dist` para `static/dist` via `COPY --from=frontend-build`.
-`docs/DEPLOY.md` seção 2 atualizada para refletir que não há mais passo
+`docs/DEPLOYMENT.md` seção 2 atualizada para refletir que não há mais passo
 manual; `.dockerignore` adicionado (não existia) para não mandar
 `frontend/node_modules/`, `.venv/` e `.git/` para o contexto de build.
 Validado rodando `npm ci && npm run build` isoladamente (produz o

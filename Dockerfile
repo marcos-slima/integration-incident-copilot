@@ -15,18 +15,12 @@ WORKDIR /ui
 COPY package.json package-lock.json ./
 COPY packages/core-ui/package.json packages/core-ui/
 COPY frontend/package.json frontend/
-COPY packages/dfe/frontend/package.json packages/dfe/frontend/
 RUN npm ci
 
 FROM frontend-deps AS frontend-build
 COPY packages/core-ui/ packages/core-ui/
 COPY frontend/ frontend/
 RUN npm run build -w @copilot/iic-ui
-
-FROM frontend-deps AS dfe-frontend-build
-COPY packages/core-ui/ packages/core-ui/
-COPY packages/dfe/frontend/ packages/dfe/frontend/
-RUN npm run build -w @copilot/dfe-ui
 
 
 # Validacao 2026-10-07 (DEP-01): o stage Python foi dividido em
@@ -64,7 +58,6 @@ ENV UV_LINK_MODE=copy \
 # imagem e o primeiro diagnostico falhava com ImportError.
 COPY pyproject.toml uv.lock ./
 COPY packages/core/pyproject.toml packages/core/pyproject.toml
-COPY packages/dfe/pyproject.toml packages/dfe/pyproject.toml
 RUN uv sync --frozen --no-dev --no-install-workspace --extra openai
 
 # DEP-01: modelos baixados no build, nao no primeiro request. Antes o
@@ -106,17 +99,6 @@ FROM builder AS runtime-deps
 COPY packages/core/ packages/core/
 RUN uv build --package copilot-core --wheel --out-dir /wheels \
     && uv pip install --python .venv/bin/python --no-deps --reinstall /wheels/copilot_core-*.whl
-
-FROM runtime-deps AS dfe-package
-COPY packages/dfe/hatch_build.py packages/dfe/hatch_build.py
-COPY packages/dfe/src/ packages/dfe/src/
-COPY packages/dfe/data/schemas/ packages/dfe/data/schemas/
-COPY packages/dfe/data/corpus/manifest.json packages/dfe/data/corpus/cstat_moc7_anexo_i.json \
-    packages/dfe/data/corpus/regra_2B08-20.md packages/dfe/data/corpus/NT_2018.005_v1.51.pdf \
-    packages/dfe/data/corpus/
-COPY --from=dfe-frontend-build /ui/packages/dfe/frontend/dist packages/dfe/frontend/dist
-RUN DFE_BUILD_REQUIRE_UI=1 uv build --package dfe-copilot --wheel --out-dir /wheels \
-    && uv pip install --python .venv/bin/python --no-deps --target /install /wheels/dfe_copilot-*.whl
 
 FROM python:3.12-slim AS app
 
@@ -168,12 +150,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" || exit 1
 
 USER appuser
-
-# Produto DF-e: instala somente seu wheel sobre o runtime compartilhado.
-FROM app AS dfe
-COPY --from=dfe-package --chown=appuser:appuser /install/ /app/.venv/lib/python3.12/site-packages/
-EXPOSE 8000
-CMD ["/app/.venv/bin/uvicorn", "dfe_copilot.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
 
 # Produto IIC: target padrão mantido para API e worker existentes.
 FROM app AS final

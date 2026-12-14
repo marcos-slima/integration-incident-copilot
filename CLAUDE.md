@@ -1,5 +1,10 @@
 # CLAUDE.md — Integration Incident Copilot
 
+> **Propriedade atual:** core, core-ui e operações são mantidos e publicados em
+> [Copilot Platform](https://github.com/marcos-slima/copilot-platform).
+> Este checkout preserva o snapshot do monorepo para compatibilidade.
+> Veja a [matriz de responsabilidades](docs/REPOSITORY_OWNERSHIP.md).
+
 Contexto de trabalho para o Claude Code CLI. Leia antes de qualquer edição.
 
 ---
@@ -160,7 +165,7 @@ Se o hook rodar ruff e reformatar arquivos → `git add` novamente + re-commit.
 > do IIC) e `packages/dfe/frontend` (shell do DF-e). As fronteiras ficam em
 > `architecture/boundaries.toml` e são verificadas pelo gate `import_boundaries`.
 > Não use `npm` dentro de um shell isolado: rode `npm ci` na raiz.
-> Documentação do DF-e: `packages/dfe/README.md`.
+> Documentação do DF-e: repositório canônico https://github.com/marcos-slima/fiscal-incident-support-copilot.
 
 ```
 packages/core/src/app/
@@ -332,8 +337,8 @@ docs/               # índice em docs/README.md; ARCHITECTURE.md, DECISOES_DE_AR
 | DA-91 | Testes RBAC completos para todos os endpoints | `tests/test_rbac_comprehensive.py` |
 | DA-92 | Modelo canônico `qwen3.6:35b-a3b` (35B MoE, 128k ctx) desde 2026-10-13, substituindo `qwen3-coder-next:latest`; baseline histórica do promptfoo registra o Qwen; revalidação da revisão e do modelo dos manifests pendente (DA-51) | `packages/core/src/app/config.py`, `.env.example`, `docker-compose.yml`, `promptfooconfig.yaml` |
 | DA-93 | Fatos × hipóteses: `DiagnosisResponse.findings`/`cause_status` montados por código (`build_findings`; LLM nunca declara fato) e `trust_level` `rule_reference` para o rule engine. As fases fiscais (contrato, XML/XSD, regras) foram movidas para o DF-e Copilot pela DA-94 | `packages/core/src/app/agent/findings.py`, `packages/core/src/app/models/models.py::Finding`, `packages/core/src/app/agent/nodes.py::_assemble_evidence`, `tests/test_da93_findings.py` |
-| DA-94 | Separação de produto em monorepo: core (`packages/core/src/app/`) com protocolo `DomainPlugin` carregado por `DOMAIN_PLUGINS` (vazio = core puro, fail-closed), `IncidentRequest.domain_context` validado pelo plugin (422 `domain_context_invalid`), nó `domain_tools` antes do `retrieve`; produto DF-e Copilot em `packages/dfe/` (`dfe_copilot`, docs próprias) | `packages/core/src/app/agent/domain_plugins.py`, `packages/core/src/app/agent/graph.py`, `packages/core/src/app/main.py::diagnose`, `packages/dfe/`, `tests/test_da94_domain_plugins.py` |
-| DA-95 | Fronteiras de produto: fachada `app.sdk` (única superfície do core para produtos) + `packages/core/src/app/sdk/testing.py`; `DomainPlugin.context_schema()` obrigatório e `GET /domain-plugins`; `UI_DIST_DIR` por produto; npm workspaces com `@copilot/core-ui` (cliente, sessão, i18n `core.*`, `DiagnosisResult`, `FindingsPanel`, `SchemaForm`), shell do IIC (`frontend/`) e shell do DF-e (`packages/dfe/frontend`); gate `import_boundaries` (`architecture/boundaries.toml`) | `packages/core/src/app/sdk/`, `packages/core/src/app/agent/domain_plugins.py`, `packages/core/src/app/main.py::domain_plugins_catalog`, `packages/core/src/app/evaluation/boundaries.py`, `architecture/boundaries.toml`, `packages/core-ui/`, `frontend/`, `packages/dfe/frontend/`, `tests/test_da95_sdk.py`, `tests/test_da95_boundaries.py` |
+| DA-94 | Separação de produto em monorepo: core (`packages/core/src/app/`) com protocolo `DomainPlugin` carregado por `DOMAIN_PLUGINS` (vazio = core puro, fail-closed), `IncidentRequest.domain_context` validado pelo plugin (422 `domain_context_invalid`), nó `domain_tools` antes do `retrieve`; produto DF-e Copilot (historicamente `packages/dfe/`, snapshot retirado deste checkout; canônico no repo FISC) | `packages/core/src/app/agent/domain_plugins.py`, `packages/core/src/app/agent/graph.py`, `packages/core/src/app/main.py::diagnose`, `tests/test_da94_domain_plugins.py` |
+| DA-95 | Fronteiras de produto: fachada `app.sdk` (única superfície do core para produtos) + `packages/core/src/app/sdk/testing.py`; `DomainPlugin.context_schema()` obrigatório e `GET /domain-plugins`; `UI_DIST_DIR` por produto; npm workspaces com `@copilot/core-ui` (cliente, sessão, i18n `core.*`, `DiagnosisResult`, `FindingsPanel`, `SchemaForm`), shell do IIC (`frontend/`) (shell DF-e retirado deste checkout; canônico no repo FISC); gate `import_boundaries` (`architecture/boundaries.toml`) | `packages/core/src/app/sdk/`, `packages/core/src/app/agent/domain_plugins.py`, `packages/core/src/app/main.py::domain_plugins_catalog`, `packages/core/src/app/evaluation/boundaries.py`, `architecture/boundaries.toml`, `packages/core-ui/`, `frontend/`, `tests/test_da95_sdk.py`, `tests/test_da95_boundaries.py` |
 
 **DAs candidatas (não entregues ou com implementação parcial):**
 - **DA-31 — SAP AI Agent Hub registration (MCP + A2A)** · bloqueada: exige tenant Kyma.
@@ -463,4 +468,4 @@ PT em `docs/` é a fonte; EN em `docs/en/` acompanha; alterações entram primei
 - **Debug: pytest (tudo)** / **(só unitários, rápido)**
 - **Debug: graph.py (texto livre)** — prompt interativo
 
-Ver também: `docs/tutorials/TUTORIAL_ARQUITETURA_DEBUG.md`
+Ver também: docs/learning/TUTORIAL_ARQUITETURA_DEBUG.md (tutorial local, fora do versionamento).

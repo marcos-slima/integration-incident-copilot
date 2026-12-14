@@ -27,7 +27,7 @@ try {
     if (entry === '@copilot' || entry === '.bin') continue;
     symlinkSync(join(root, 'node_modules', entry), join(modules, entry));
   }
-  for (const [name, relative] of [['iic', 'frontend'], ['dfe', 'packages/dfe/frontend']]) {
+  for (const [name, relative] of [['iic', 'frontend']]) {
     const consumer = join(work, name);
     mkdirSync(consumer);
     for (const entry of ['src', 'public', 'index.html', 'package.json', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json', 'vite.config.ts']) {

@@ -22,7 +22,7 @@ constraint-dependencies = ["urllib3>=2.8.0"]
 # DEP-01: torch so-CPU no Linux (imagem, CI e a maquina de desenvolvimento).
 # macOS/Windows continuam no PyPI (as rodas de la ja sao so-CPU).
 [tool.uv.workspace]
-members = ["packages/core", "packages/dfe"]
+members = ["packages/core"]
 
 [tool.uv.sources]
 copilot-core = { workspace = true }
@@ -38,6 +38,16 @@ known-first-party = ["app", "iic_copilot"]
 
 [tool.ruff]
 line-length = 100
+
+[tool.mypy]
+# Resolve the SDK from the current workspace compatibility snapshot.
+mypy_path = "$MYPY_CONFIG_FILE_DIR/packages/core/src"
+
+[[tool.mypy.overrides]]
+# Imported core internals are checked in the canonical copilot-platform repo.
+# Keep their types available while reporting errors in the IIC shell itself.
+module = "app.*"
+follow_imports = "silent"
 
 [tool.hatch.build.targets.wheel]
 packages = ["iic_copilot"]

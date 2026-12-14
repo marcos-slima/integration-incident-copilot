@@ -1,2 +1,0 @@
-import {API_URL, apiHeaders, required, readResponse, print} from './shared.js';
-try { const auth=required('FISC_API_KEY'); for(const path of ['/health','/ready','/domain-plugins']){const response=await fetch(`${API_URL}${path}`,{headers:apiHeaders(auth)}); if(path==='/ready'&&response.status===503){print(path,{status_code:503,body:await response.json()}); continue;} print(path,await readResponse(response));} } catch(error) { console.error(`Falha na descoberta: ${String(error)}`); process.exitCode=1; }

@@ -21,6 +21,34 @@ sources it relied on**, each tagged with how far it can be trusted.
 
 <p align="center"><sub>Real run of the quickstart below: the rule engine answers a known error with no LLM call. The UI is in Portuguese.</sub></p>
 
+## IIC, FISC and the shared core
+
+**Looking for fiscal incident support? Visit [FISC — Fiscal Incident Support Copilot](https://github.com/marcos-slima/fiscal-incident-support-copilot).**
+
+| Component | Scope | Canonical location |
+|---|---|---|
+| **IIC** | Enterprise integration incident diagnosis across SAP and other vendors | This repository |
+| **FISC** | NF-e model 55, layout 4.00 investigation for SAP AMS N2/N3 | [FISC code, documentation and CI](https://github.com/marcos-slima/fiscal-incident-support-copilot) |
+| **Shared platform** | Python SDK/infrastructure, neutral UI components, migrations and dashboards | [Copilot Platform](https://github.com/marcos-slima/copilot-platform) |
+
+FISC now owns its backend, frontend, tests and delivery pipeline. It consumes
+versioned shared libraries maintained in Copilot Platform; no core source is copied into the
+product. See the [extraction and preserved history](https://github.com/marcos-slima/fiscal-incident-support-copilot/blob/main/docs/EXTRACAO_CODIGO.md).
+
+Historical fiscal product snapshots were removed from this checkout; the canonical
+snapshot while their workspace and CI dependencies are retired. New fiscal
+issues and code PRs belong in FISC. Shared-library changes belong in Copilot
+Platform and products adopt them through explicit dependency updates. This
+preparation checkout still uses local workspace packages; see the
+[ownership and cutover matrix](docs/REPOSITORY_OWNERSHIP.md). Historical IIC
+library releases retain their provenance. This cutover does not change existing
+IIC installations or merge its preparation PRs.
+
+**FISC maturity:** read-only fiscal analysis, synthetic evaluation and human
+review; no fiscal certification or operational SAP/SEFAZ validation is implied.
+Use [FISC contributions](https://github.com/marcos-slima/fiscal-incident-support-copilot/blob/main/CONTRIBUTING.md) and its
+[documentation map](https://github.com/marcos-slima/fiscal-incident-support-copilot/blob/main/docs/ORGANIZACAO_DOCUMENTACAO.md).
+
 ## Why it exists
 
 This project supports integration-incident diagnosis with local inference

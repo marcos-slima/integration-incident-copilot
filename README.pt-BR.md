@@ -23,6 +23,34 @@ fontes em que se apoiou**, cada uma marcada com o quanto merece confiança.
 
 <p align="center"><sub>Execução real do início rápido abaixo: o rule engine responde a um erro conhecido sem chamar o LLM.</sub></p>
 
+## IIC, FISC e o core compartilhado
+
+**Procura suporte a incidentes fiscais? Conheça o [FISC — Fiscal Incident Support Copilot](https://github.com/marcos-slima/fiscal-incident-support-copilot).**
+
+| Componente | Escopo | Local oficial |
+|---|---|---|
+| **IIC** | Diagnóstico de incidentes de integração empresarial, SAP e outros fornecedores | Este repositório |
+| **FISC** | Investigação de NF-e modelo 55, leiaute 4.00, para SAP AMS N2/N3 | [Código, documentação e CI do FISC](https://github.com/marcos-slima/fiscal-incident-support-copilot) |
+| **Plataforma compartilhada** | SDK/infraestrutura Python, componentes neutros de UI, migrations e dashboards | [Copilot Platform](https://github.com/marcos-slima/copilot-platform) |
+
+O FISC mantém backend, frontend, testes e pipeline próprios. Consome bibliotecas
+versionadas mantidas em Copilot Platform, sem copiar fontes do core para o produto.
+Veja a [extração e o histórico preservado](https://github.com/marcos-slima/fiscal-incident-support-copilot/blob/main/docs/EXTRACAO_CODIGO.md).
+
+Snapshots históricos do produto fiscal foram retirados desta branch; o
+snapshot histórico de compatibilidade enquanto suas dependências de workspace
+e CI são retiradas. Novas issues e PRs fiscais vão ao FISC; alterações de
+bibliotecas vão a Copilot Platform. Produtos adotam versões por atualização
+explícita de dependências. Este checkout de preparação ainda usa pacotes locais
+do workspace; veja a [matriz de responsabilidades e transição](docs/REPOSITORY_OWNERSHIP.md).
+Releases históricas de bibliotecas no IIC preservam sua procedência.
+Esta transição não altera instalações IIC existentes nem integra seus PRs de preparação.
+
+**Maturidade do FISC:** análise fiscal read-only, avaliação sintética e revisão
+humana; isso não implica homologação fiscal ou validação operacional SAP/SEFAZ.
+Consulte a [contribuição](https://github.com/marcos-slima/fiscal-incident-support-copilot/blob/main/CONTRIBUTING.md) e o
+[mapa documental](https://github.com/marcos-slima/fiscal-incident-support-copilot/blob/main/docs/ORGANIZACAO_DOCUMENTACAO.md).
+
 ## Por que existe
 
 O projeto apoia o diagnóstico de incidentes de integração com inferência

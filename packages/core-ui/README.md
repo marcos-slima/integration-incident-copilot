@@ -1,5 +1,10 @@
 # `@copilot/core-ui` - biblioteca de UI do core
 
+> **Propriedade atual:** core, core-ui e operações são mantidos e publicados em
+> [Copilot Platform](https://github.com/marcos-slima/copilot-platform).
+> Este checkout preserva o snapshot do monorepo para compatibilidade.
+> Veja a [matriz de responsabilidades](../../docs/REPOSITORY_OWNERSHIP.md).
+
 DA-95. Tudo o que qualquer produto sobre o core precisa para ter uma
 interface, sem conhecer produto nenhum:
 
@@ -39,3 +44,9 @@ npm run lint -w @copilot/core-ui
 metadados e documentação. Os scripts prebuild/predev/pretypecheck dos shells
 preparam a biblioteca. A versão do contrato de componentes é a versão do pacote
 (0.1.0); ela não substitui o versionamento do protocolo de plugin e da API HTTP.
+
+## Distribuição portátil
+
+O tarball preserva `@copilot/core-ui`, com ESM, tipos, CSS, README e licença.
+O pacote continua privado para impedir publicação acidental em registro;
+pode ser instalado por arquivo. Veja a [política técnica de distribuição](../core/docs/DISTRIBUTION.md).

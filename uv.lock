@@ -13,7 +13,6 @@ resolution-markers = [
 [manifest]
 members = [
     "copilot-core",
-    "dfe-copilot",
     "integration-incident-copilot",
 ]
 constraints = [{ name = "urllib3", specifier = ">=2.8.0" }]
@@ -962,23 +961,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/f7/9c/16649913bf14c73e0a9453782e148362ff2657067deff6aa9c7ebcddcc31/deprecated-3.0.0.tar.gz", hash = "sha256:16850204d3a1e6bb0acd06bff48d96e8b0a0d25d1c52f71705405a0f4894192d", size = 166912, upload-time = "2026-09-26T13:58:10.675Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/83/ae/676feae8e4644a6d7169951a97f61c56f416c73f67bf1761f2461d75cc81/deprecated-3.0.0-py3-none-any.whl", hash = "sha256:58204cf4a7f6270d547af5c278ee7a6bb56045a4b3d8441a1cd11660f41b7939", size = 21912, upload-time = "2026-09-26T13:58:09.458Z" },
-]
-
-[[package]]
-name = "dfe-copilot"
-version = "0.1.0"
-source = { editable = "packages/dfe" }
-dependencies = [
-    { name = "copilot-core" },
-    { name = "lxml" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "copilot-core", editable = "packages/core" },
-    { name = "lxml", specifier = ">=6.1" },
-    { name = "pydantic", specifier = ">=2.13" },
 ]
 
 [[package]]

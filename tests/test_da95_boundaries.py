@@ -36,22 +36,22 @@ def test_python_imports_inclui_import_tardio() -> None:
 
 def test_core_importando_produto_reprova(tmp_path: Path) -> None:
     root = _repo(tmp_path)
-    _write(root, "packages/core/src/app/x.py", "import dfe_copilot.plugin\n")
+    _write(root, "packages/core/src/app/x.py", "import iic_copilot.main\n")
     (v,) = boundary_violations(root)
-    assert v.rule == "core nao importa produto" and v.target == "dfe_copilot.plugin"
+    assert v.rule == "core nao importa produto" and v.target == "iic_copilot.main"
 
 
 def test_produto_fora_do_sdk_reprova(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _write(
         root,
-        "packages/dfe/src/dfe_copilot/a.py",
+        "iic_copilot/a.py",
         "from app import sdk\nfrom app.sdk.testing import h\n",
     )
     assert boundary_violations(root) == []
     _write(
         root,
-        "packages/dfe/src/dfe_copilot/b.py",
+        "iic_copilot/b.py",
         "from app.rag.retriever import _get_qdrant_client\n",
     )
     (v,) = boundary_violations(root)
@@ -62,26 +62,26 @@ def test_ts_import_profundo_e_cruzado_reprova(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _write(
         root,
-        "packages/dfe/frontend/src/ok.tsx",
+        "frontend/src/ok.tsx",
         "import { X } from '@copilot/core-ui';\nimport '@copilot/core-ui/styles.css';\nimport { Y } from './y';\n",
     )
     assert boundary_violations(root) == []
     _write(
         root,
-        "packages/dfe/frontend/src/deep.ts",
+        "frontend/src/deep.ts",
         "import { A } from '@copilot/core-ui/src/api/http';\n",
     )
     _write(
         root,
-        "packages/dfe/frontend/src/cross.ts",
-        "import { B } from '../../../../frontend/src/App';\n",
+        "frontend/src/cross.ts",
+        "import { B } from '../../packages/core-ui/src/DiagnosisResult';\n",
     )
-    _write(root, "packages/core-ui/src/leak.ts", "import { C } from '@copilot/dfe-ui';\n")
+    _write(root, "packages/core-ui/src/leak.ts", "import { C } from '@copilot/iic-ui';\n")
     found = {(v.file.rsplit("/", 1)[-1], v.target) for v in boundary_violations(root)}
     assert found == {
         ("deep.ts", "@copilot/core-ui/src/api/http"),
-        ("cross.ts", "../../../../frontend/src/App"),
-        ("leak.ts", "@copilot/dfe-ui"),
+        ("cross.ts", "../../packages/core-ui/src/DiagnosisResult"),
+        ("leak.ts", "@copilot/iic-ui"),
     }
 
 
@@ -94,7 +94,6 @@ def test_superficies_de_ui_descobertas() -> None:
     assert {str(p) for p in web_surfaces(ROOT)} == {
         "frontend/src",
         "packages/core-ui/src",
-        "packages/dfe/frontend/src",
     }
 
 

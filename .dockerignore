@@ -7,7 +7,6 @@
 node_modules/
 **/node_modules/
 frontend/dist/
-packages/dfe/frontend/dist/
 static/dist/
 __pycache__/
 *.pyc
@@ -32,10 +31,3 @@ reports/
 **/.venv/
 **/__pycache__/
 packages/core-ui/dist/
-
-# Corpus opcional de download local não faz parte da distribuição DF-e.
-packages/dfe/data/corpus/MOC_7.0_Anexo_I.pdf
-
-# Configuração e snapshots de modelos locais não entram no contexto de build.
-packages/dfe/.env
-packages/dfe/.runtime/

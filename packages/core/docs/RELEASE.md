@@ -10,7 +10,7 @@ do ambiente de release e exige escolher um registry privado.
 - O contrato público está em [`CONTRACTS.md`](CONTRACTS.md).
 - O gate de fronteiras está em `architecture/boundaries.toml`.
 - O teste de isolamento constrói e instala os wheels fora do checkout:
-  `scripts/test_product_isolation.py`.
+  a verificação de isolamento de produto no repositório canônico da plataforma/FISC.
 
 ## Validar o artefato local
 
@@ -19,7 +19,7 @@ Na raiz do repositório:
 ```bash
 rm -rf dist/core-release
 uv build --package copilot-core --wheel --out-dir dist/core-release
-uv run python scripts/test_product_isolation.py
+# isolamento de produto: executar no repositório canônico da plataforma/FISC
 ```
 
 O teste deve provar, sem importar o código-fonte do IIC, que o core inicializa

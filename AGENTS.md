@@ -1,5 +1,18 @@
 # AGENTS.md — Integration Incident Copilot
 
+## FISC extraction — 2026-11-16
+
+The canonical FISC implementation is now https://github.com/marcos-slima/fiscal-incident-support-copilot.
+Fiscal product issues, code and CI changes belong there. The canonical shared
+platform is https://github.com/marcos-slima/copilot-platform: copilot-core,
+@copilot/core-ui and copilot-operations are built, tested and released there
+with independent versions. Shared-library fixes belong in that repository.
+IIC owns its integration shell, product deployment and consumer contracts.
+See docs/REPOSITORY_OWNERSHIP.md for the cutover and this checkout's remaining
+workspace dependencies. Local shared packages are compatibility snapshots;
+they must not become a second release source. Historical `packages/dfe` snapshots
+were retired from this checkout; the canonical FISC product lives in its own repo.
+
 Instructions for AI coding agents (Claude Code, OpenCode, Codex, Aider, etc.).
 Read before any edit. The authoritative design record lives in the files cited
 below; this is the operational playbook.

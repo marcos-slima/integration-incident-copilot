@@ -48,7 +48,7 @@ O core já está em `packages/core`, com manifest e wheel próprios. Os produtos
 já declaram `copilot-core` como dependência; no monorepo uv resolve por workspace.
 Para outro repositório, remove-se a fonte workspace do manifest e fornece-se o
 wheel correspondente. O DF-e dispõe de alvo Docker e CI específicos, descritos em
-`packages/dfe/docs/DEPLOY.md` na raiz do monorepo. Nenhuma publicação em
+a documentação de deploy do produto FISC no repositório canônico. Nenhuma publicação em
 registro ou deploy é executado pelos scripts locais.
 
 A sessão web aceita `SESSION_COOKIE_NAME` para separar instâncias no mesmo

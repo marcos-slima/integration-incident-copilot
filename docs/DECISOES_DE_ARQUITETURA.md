@@ -3482,8 +3482,8 @@ else:
 **Origem.** O estudo IIC → SAP AMS/DF-e propôs especializar o copiloto em
 documentos fiscais eletrônicos. As fases 1–3 (contrato fiscal, ferramentas
 XML/XSD e regras de correlação) foram construídas no core e, pela **DA-94**,
-movidas para o produto independente **DF-e Copilot** (`packages/dfe/`); a
-decisão completa e o histórico estão em `packages/dfe/docs/DECISOES.md`.
+movidas para o produto independente **DF-e Copilot** (historicamente `packages/dfe/`, retirado deste checkout; canônico no repo FISC); a
+decisão completa e o histórico estão no repo canônico do FISC.
 
 **O que fica no core (fase 4, genérico a qualquer domínio).**
 - `DiagnosisResponse.findings` (`Finding`: `fact`/`hypothesis`, fonte,
@@ -3523,9 +3523,9 @@ observabilidade, gates).
 - Com plugin, o nó `domain_tools` roda entre `connector` e `retrieve` (antes
   do RAG, resiliência A7) e escreve `domain_findings`. Falha do plugin vira
   finding de lacuna, nunca exceção no grafo. Sem plugin, o grafo é idêntico.
-- O produto **DF-e Copilot** vive em `packages/dfe/` (pacote `dfe_copilot`,
-  `pyproject.toml` próprio, testes em `packages/dfe/tests`, documentação em
-  `packages/dfe/docs/`) e sobe com `uvicorn dfe_copilot.main:app`, que liga
+- O produto **DF-e Copilot** viveu como snapshot `packages/dfe/` (pacote `dfe_copilot`) neste checkout e agora é canônico no repo FISC (
+  `pyproject.toml` próprio, testes e documentação próprios);
+  sobe com `uvicorn dfe_copilot.main:app`, que liga
   `DOMAIN_PLUGINS=dfe_copilot.plugin`.
 - **Prompt de domínio (opcional, P8 do DF-e).** Um plugin pode expor
   `prompt` (`DomainPrompt`: `name`, `version`, `persona`). Com ele, o
@@ -3542,14 +3542,14 @@ observabilidade, gates).
 **Validação.** `tests/test_da94_domain_plugins.py` (plugin falso: default
 vazio, fail-closed, contexto aceito/recusado, isolamento de falha, grafo
 inalterado sem plugin, nó antes do retrieve, propagação em `run_diagnosis`,
-core sem import do produto) e `packages/dfe/tests/` (plugin real).
+core sem import do produto) e testes do produto no repo FISC (plugin real).
 
 **Limitações (registradas de propósito).**
 - O core ainda não foi movido para `packages/core`: `packages/core/src/app/` acumula core e
-  IIC. A separação física é etapa posterior (`packages/dfe/docs/PENDENCIAS.md`).
+  IIC. A separação física foi concluída com a retirada do snapshot local; produto canônico no repo FISC.
 - Os dois produtos compartilham o `uv.lock` da raiz e o mesmo workflow de CI,
   mas cada um roda a própria suíte com a própria config de pytest (o DF-e em
-  `packages/dfe/pyproject.toml`, `cd packages/dfe && pytest`). A
+  `pyproject.toml` do produto no repo FISC). A
   imagem Docker atual é só do IIC (`packages/` não é copiado).
 - Um plugin por requisição: o primeiro que aceitar o contexto.
 
@@ -3582,7 +3582,7 @@ dois produtos parecerem um só e acoplaria o domínio fiscal à UI do IIC.
   `FindingsPanel` (fatos × hipóteses) e `SchemaForm` (formulário gerado do
   schema do plugin). O IIC (`frontend/`, `@copilot/iic-ui`) virou shell sobre
   ele, sem mudança funcional. O DF-e Copilot ganhou o próprio shell
-  (`packages/dfe/frontend`, `@copilot/dfe-ui`), com marca, idioma e tela
+  (shell DF-e, `@copilot/dfe-ui`) no repo canônico FISC, com marca, idioma e tela
   fiscal próprios.
 - **Fronteiras verificadas por máquina:** `architecture/boundaries.toml`
   declara as regras e o gate `import_boundaries`
@@ -3603,11 +3603,11 @@ compilados fora do workspace contra seu tarball. Fixtures compartilhadas
 residem em `app.sdk.pytest_plugin`; o produto não lê mais o conftest do core.
 O wheel inclui skills de runtime em `packages/core/src/app/_data/skills`, utilizadas quando não
 há diretório de fontes. A suíte DF-e também roda contra esse wheel instalado
-fora do checkout (`scripts/test_product_isolation.py`). O backend foi extraído para `packages/core` como `copilot-core`, preservando
+fora do checkout (prova de isolamento no repositório canônico da plataforma/FISC). O backend foi extraído para `packages/core` como `copilot-core`, preservando
 o namespace `app.*`. IIC e DF-e declaram a dependência por workspace; SDK,
 HTTP e plugin usam contrato 1.0, documentado em
 `packages/core/docs/CONTRACTS.md`, com rejeição de versões incompatíveis.
-Não houve publicação em registro; detalhes em `packages/dfe/docs/ACEITE_P6.md`.
+Não houve publicação em registro; detalhes no repo canônico FISC.
 
 **Execução independente (P2).** O alvo Docker `dfe` instala os wheels de
 core/produto e incorpora o bundle fiscal. A base de runtime é compartilhada,
@@ -3616,7 +3616,7 @@ DF-e tem rede, volume Qdrant, credenciais e porta próprios. O nome do cookie
 pode ser configurado por instância, preservando o padrão IIC e isolando os
 produtos no mesmo navegador. O workflow específico verifica a distribuição,
 a imagem e o Compose com usuário efêmero e XML sintético. Procedimento e
-limites em `packages/dfe/docs/DEPLOY.md` e `packages/dfe/docs/ACEITE_P2.md`.
+limites na documentação do repo canônico FISC.
 Nenhuma publicação ou implantação remota é automática nesta entrega.
 
 **Validação.**
@@ -3625,7 +3625,7 @@ Nenhuma publicação ou implantação remota é automática nesta entrega.
   core.
 - `tests/test_da95_boundaries.py`: as regras com violações sintéticas, o
   repositório real limpo e o i18n das três superfícies.
-- `packages/dfe/tests` passa só com `app.sdk`.
+- os testes do produto FISC passam só com `app.sdk` (no repo canônico).
 - CI de frontend: typecheck, lint e build do core-ui e dos dois shells.
 
 **Limitações (registradas de propósito).**

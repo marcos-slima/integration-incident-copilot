@@ -1,5 +1,7 @@
 """Testes da camada HTTP (FastAPI)."""
 
+from unittest.mock import MagicMock
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -13,6 +15,55 @@ client = TestClient(app)
 
 # M-15: detalhe de /health e /ready so para chamador autenticado.
 _HEALTH_KEY = "h" * 32
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_ready_checks_configured_postgres(monkeypatch, available):
+    """Credencial recusada no banco torna readiness 503, sem expor o DSN."""
+    import httpx
+    import sqlalchemy
+
+    config = Settings(
+        _env_file=None,
+        qdrant_url="http://qdrant.invalid:6333",
+        llm_provider="openai",
+        ollama_host="",
+        database_url="postgresql+asyncpg://probe@postgres.invalid/probe",
+    )
+    monkeypatch.setattr(main_module, "settings", config)
+    monkeypatch.setattr(httpx, "get", lambda *args, **kwargs: httpx.Response(200))
+    create_engine = MagicMock()
+    engine = create_engine.return_value
+    if available:
+        connection = engine.connect.return_value.__enter__.return_value
+        connection.scalar.return_value = 1
+    else:
+        engine.connect.side_effect = sqlalchemy.exc.OperationalError(
+            None, None, RuntimeError("password authentication failed")
+        )
+    monkeypatch.setattr(sqlalchemy, "create_engine", create_engine)
+
+    response = client.get("/ready")
+
+    assert response.status_code == (200 if available else 503)
+    assert response.json() == {"status": "ok" if available else "degraded"}
+    assert create_engine.call_args.kwargs["connect_args"]["connect_timeout"] >= 1
+    engine.dispose.assert_called_once()
+    if available:
+        engine.connect.return_value.__exit__.assert_called_once()
+
+
+def test_postgres_probe_disabled_without_database_url(monkeypatch):
+    import sqlalchemy
+
+    monkeypatch.setattr(
+        main_module, "settings", Settings(_env_file=None, qdrant_url="", ollama_host="")
+    )
+    create_engine = MagicMock(side_effect=AssertionError("banco desabilitado"))
+    monkeypatch.setattr(sqlalchemy, "create_engine", create_engine)
+
+    assert main_module._probe_infra_services()["postgres"] == "not_configured"
+    create_engine.assert_not_called()
 
 
 def _stub_diagnosis(request):

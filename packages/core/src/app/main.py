@@ -67,7 +67,7 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 event_mesh_api_key_header = APIKeyHeader(name="X-Event-Mesh-Api-Key", auto_error=False)
 
 
-def verify_api_key(api_key: str | None = Security(api_key_header), request: Request = None) -> None:
+def verify_api_key(request: Request, api_key: str | None = Security(api_key_header)) -> None:
     """Valida API Key. DA-18: apos _ensure_api_keys_configured() rodar
     no startup, settings.api_key NUNCA fica vazio - nao ha mais "modo
     aberto" silencioso. Comparacao com secrets.compare_digest (nao
@@ -116,7 +116,7 @@ def verify_session_or_api_key(
 
 
 def verify_event_mesh_api_key(
-    api_key: str | None = Security(event_mesh_api_key_header), request: Request = None
+    request: Request, api_key: str | None = Security(event_mesh_api_key_header)
 ) -> None:
     """DA-23: chave DEDICADA para o webhook de eventos - nao reaproveita
     verify_api_key/API_KEY, para que um webhook secret vazado (exposto
@@ -587,6 +587,31 @@ def _probe_infra_services() -> dict[str, str]:
     else:
         results["redis"] = "not_configured"
 
+    # Com persistencia configurada, o login e outros endpoints dependem do banco.
+    # Uma conexao nova verifica tambem credenciais, sem reutilizar um pool antigo.
+    if settings.database_url:
+        try:
+            from sqlalchemy import create_engine, text
+            from sqlalchemy.engine import make_url
+            from sqlalchemy.pool import NullPool
+
+            engine = create_engine(
+                make_url(settings.database_url).set(drivername="postgresql+psycopg2"),
+                poolclass=NullPool,
+                connect_args={"connect_timeout": max(1, int(settings.infra_probe_timeout))},
+            )
+            try:
+                with engine.connect() as connection:
+                    results["postgres"] = (
+                        "ok" if connection.scalar(text("SELECT 1")) == 1 else "degraded"
+                    )
+            finally:
+                engine.dispose()
+        except Exception:  # noqa: BLE001 - qualquer falha de conexao/auth = degradado
+            results["postgres"] = "degraded"
+    else:
+        results["postgres"] = "not_configured"
+
     # Langfuse - opcional, mas readiness deve representar se esta configurado
     # e acessivel (para tracing completo). Se Langfuse estiver fora, o app
     # continua funcionando (so perde tracing).
@@ -892,7 +917,7 @@ def verify_incident_endpoint(
 
     DIAGNOSIS_VERIFIED_TOTAL.labels(
         agent_domain="unknown",
-        verdict={True: "correct", False: "incorrect"}.get(body.correct, "unspecified"),
+        verdict={True: "correct", False: "incorrect", None: "unspecified"}[body.correct],
     ).inc()
 
     graph_updated = False

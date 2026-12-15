@@ -1,6 +1,8 @@
 # Documentação — Integration Incident Copilot
 
-Este índice reúne os guias de uso, referência técnica e material complementar.
+Comece pela [matriz de responsabilidades](REPOSITORY_OWNERSHIP.md).
+Ela distingue o produto IIC, a plataforma compartilhada e os snapshots desta
+branch. Guias com baseline antiga devem ser lidos com esse contexto.
 Quando um documento divergir do código, confira o código e o alcance da evidência.
 
 ## Pontos de entrada
@@ -8,9 +10,10 @@ Quando um documento divergir do código, confira o código e o alcance da evidê
 | Objetivo | Documento |
 |---|---|
 | Rodar pela primeira vez | [Guia inicial](GETTING_STARTED.md) |
+| Iniciar o ambiente no dia a dia | [Uso diário](USO_DIARIO.md) |
 | Usar REST, UI, CLI, MCP, A2A e eventos | [Guia do usuário](USER_GUIDE.md) |
 | Avaliar o produto | [Roteiro de avaliação](ROTEIRO_DE_AVALIACAO.md) |
-| Aprender e depurar | [Manual](MANUAL.md) e [tutorial de debug](tutorials/TUTORIAL_ARQUITETURA_DEBUG.md) |
+| Aprender e depurar | [Manual](MANUAL.md); tutorial de debug em docs/learning/TUTORIAL_ARQUITETURA_DEBUG.md (material local, fora do versionamento) |
 | Implantar: local, Compose, Kubernetes ou Kyma | [Implantação](DEPLOYMENT.md) |
 | Resolver falhas | [Troubleshooting](TROUBLESHOOTING.md) |
 | Adaptar o produto | [Customização](CUSTOMIZACAO.md) |
@@ -25,6 +28,7 @@ Quando um documento divergir do código, confira o código e o alcance da evidê
 | [Casos de uso](CASOS_DE_USO.md) | Cenários funcionais e técnicos |
 | [Cobertura](COVERAGE_MAP.md) | Mapa gerado de produto × mecanismo; não editar à mão |
 | [Quality gates](QUALITY_GATES.md) | Verificações automáticas e seus limites |
+| [CI por produto](CI_PRODUTOS.md) | Pipelines e compatibilidade durante a transição |
 | [Segurança](SECURITY.md) | Threat model, autenticação e limites dos controles |
 | [Rate limiting](RATE_LIMITING.md) | Limites e armazenamento |
 | [Governança](GOVERNANCA.md) | Processos, responsabilidades e manutenção |

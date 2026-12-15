@@ -318,7 +318,7 @@ uv run python -m app.agent.graph --debug "comportamento estranho na integração
 
 **Aprofundar:** [`CASOS_DE_USO.md`](CASOS_DE_USO.md) (UC-01 é este caso, e cada
 número de lá vem de `tests/test_casos_de_uso.py`) ·
-[`tutorials/TUTORIAL_ARQUITETURA_DEBUG.md`](tutorials/TUTORIAL_ARQUITETURA_DEBUG.md).
+tutorial de debug em docs/learning/TUTORIAL_ARQUITETURA_DEBUG.md (material local, fora do versionamento).
 
 ---
 
@@ -1877,7 +1877,7 @@ este manual"); os entre colchetes são documentos do repositório.
 | 16 · Testes e gates | [`QUALITY_GATES.md`](QUALITY_GATES.md), DA_AULA_15_TESTS.md, DA_AULA_22_TESTING.md | DA-29/51/58 |
 | 17 · Deploy | DA_AULA_18_CONTAINERS.md, DA_AULA_19_KYMA.md, DA_AULA_25_K3D.md, DA_AULA_XX_DEPLOY.md, [`TUTORIAL_K3D_KUBERNETES_LOCAL.md`](TUTORIAL_K3D_KUBERNETES_LOCAL.md) | DA-24, DA-31 (bloqueada) |
 | UI (transversal) | DA_AULA_23_UI.md, DA_AULA_17_FRONTEND.md | DA-54/55/73/74 |
-| Debug (transversal) | DA_AULA_23_DEBUG.md, [`tutorials/TUTORIAL_ARQUITETURA_DEBUG.md`](tutorials/TUTORIAL_ARQUITETURA_DEBUG.md) | — |
+| Debug (transversal) | DA_AULA_23_DEBUG.md, tutorial de debug em docs/learning/TUTORIAL_ARQUITETURA_DEBUG.md (material local, fora do versionamento) | — |
 
 ---
 

@@ -1,6 +1,6 @@
 # Propostas de evolução
 
-[Índice geral](../README.md) · [Arquitetura](../ARCHITECTURE.md)
+[Índice geral](../README.md) · [Responsabilidades](../REPOSITORY_OWNERSHIP.md)
 
 [Roadmap Semantic AI](ROADMAP_SEMANTIC_AI.md) reúne visão, exemplos e metas.
 Há componentes correspondentes no checkout; cada fase precisa ser comparada

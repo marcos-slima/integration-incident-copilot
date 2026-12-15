@@ -14,12 +14,13 @@ does not establish a new deployment or tenant validation.
 | Deploy | [Consolidated deployment guide](../DEPLOYMENT.md) (Portuguese) |
 | Read the earlier Compose translation | [English Compose guide](DEPLOY.md) |
 | Troubleshoot | [Troubleshooting](TROUBLESHOOTING.md) |
-| Learn and debug | [Manual](../MANUAL.md) and [debug tutorial](../tutorials/TUTORIAL_ARQUITETURA_DEBUG.md) (Portuguese) |
+| Learn and debug | [Manual](../MANUAL.md) (Portuguese); debug tutorial in docs/learning/TUTORIAL_ARQUITETURA_DEBUG.md (local material, not versioned) |
 
 ## Technical reference
 
 | Document | Scope |
 |---|---|
+| [Repository ownership](../REPOSITORY_OWNERSHIP.md) | IIC, shared platform and historical snapshots (Portuguese) |
 | [Architecture](ARCHITECTURE.md) | Architecture translation; Portuguese source prevails |
 | [Architecture decisions](ARCHITECTURE_DECISIONS.md) | Translation index and decision references |
 | [Use cases](USE_CASES.md) | Functional and technical scenarios |

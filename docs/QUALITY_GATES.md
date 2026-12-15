@@ -1,5 +1,11 @@
 # Quality Gates (DA-51)
 
+> A implementação e evolução dos gates compartilhados pertencem a
+> [Copilot Platform](https://github.com/marcos-slima/copilot-platform).
+> Este documento descreve o snapshot desta branch; consulte a
+> [matriz de responsabilidades](REPOSITORY_OWNERSHIP.md) antes de alterar componentes.
+
+
 A suite de testes responde "o código faz o que promete?". Os gates respondem
 outra pergunta: **"o que o projeto afirma sobre a própria qualidade continua
 verdade?"** Antes da DA-51, as afirmações mais fortes do README — "10/10 no
@@ -72,7 +78,9 @@ flowchart LR
         mf["data/index_manifest.json<br/>(gerado pelo ingest)"]
     end
 
-    subgraph pr["A cada push e PR"]
+    subgraph pr["Push e PR: seleção por impacto"]
+        ch["<b>changes</b><br/>diff completo; dúvida valida tudo"]
+        st["<b>status</b><br/>agregação sem tolerar falha/cancelamento"]
         det["<b>deterministic</b><br/>scripts/quality_gate.py<br/>24 gates"]
         mig["<b>migrations_and_dashboards</b><br/>alembic upgrade + check<br/>45 queries dos dashboards<br/>e2e da DA-52 no Postgres"]
         tst["<b>test</b><br/>ruff + pytest, cobertura >= 80%"]
@@ -82,6 +90,7 @@ flowchart LR
         n4["<b>neo4j-smoke</b>"]
         fe["<b>frontend</b>"]
         db["<b>docker-build</b>"]
+        sha["<b>shared-artifacts</b><br/>build e verificação do snapshot compartilhado"]
     end
 
     subgraph agenda["Manual (workflow_dispatch)"]
@@ -95,6 +104,12 @@ flowchart LR
         ing["python -m app.rag.ingest"]
     end
 
+    ch --> sha
+    sha --> st
+    ch --> tst
+    ch --> mig
+    tst --> st
+    det --> st
     docs --> rq
     ds --> rq
     ds --> det
@@ -123,6 +138,9 @@ flowchart LR
   consultas, ingestao do acervo) gera os artefatos que os gates conferem
   depois. Mudar o prompt sem regravar `prompt_baseline.json` reprova o
   `prompt_digest_measured` (invariante 20).
+
+A seleção de jobs por produto, os checks agregados e o candidato fiscal estão
+detalhados em [CI por produto](CI_PRODUTOS.md).
 
 ## Rodando localmente
 

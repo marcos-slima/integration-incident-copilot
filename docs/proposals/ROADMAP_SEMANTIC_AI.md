@@ -3,7 +3,7 @@
 > PROPOSTA — roteiro parcialmente implementado, reorganizado em 13/12/2026.
 > O checkout já contém ontology_loader, ontology_agent e ontology_aware_retriever.
 > Os exemplos e alvos abaixo não comprovam ativação, medição nem entrega dessas fases.
-> Consulte a arquitetura do projeto antes de tratar os exemplos como contratos atuais.
+> A propriedade dos componentes compartilhados é definida em ../REPOSITORY_OWNERSHIP.md.
 
 > **Visão**: Transformar o Integration Incident Copilot de **RAG Application** → **Semantic Agentic AI Platform**
 

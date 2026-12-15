@@ -16,6 +16,7 @@ import logging
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Any, cast
 
 import numpy as np
 from fastembed import SparseTextEmbedding, TextEmbedding
@@ -106,7 +107,7 @@ class _FastEmbedWrapper:
         self._model = TextEmbedding(model_name=model_name)
 
     def embed_query(self, text: str) -> list[float]:
-        return list(next(self._model.embed([text])))
+        return list(next(iter(self._model.embed([text]))))
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         # DA-38: a ingestao (`app.rag.ingest`) indexa com o MESMO embedder da
@@ -149,7 +150,7 @@ def _get_sparse_model() -> SparseTextEmbedding:
 
 
 def _sparse_query_vector(query: str) -> SparseVector:
-    embedding = next(_get_sparse_model().embed([query]))
+    embedding = next(iter(_get_sparse_model().embed([query])))
     return SparseVector(indices=embedding.indices.tolist(), values=embedding.values.tolist())
 
 
@@ -221,7 +222,7 @@ def _retrieve_hybrid(query: str, collection_name: str, top_k: int) -> list[dict]
     results = []
     for rank, hit in enumerate(fused):
         stored_dense = hit.vector["dense"] if isinstance(hit.vector, dict) else hit.vector
-        cosine_score = _cosine_similarity(dense_query, stored_dense)
+        cosine_score = _cosine_similarity(dense_query, cast(Any, stored_dense))
 
         # Normaliza para [1/N, 1]: rank=0 -> 1.0, rank=1 -> 0.5, ...
         # Preserva a ordem relativa da fusao RRF sem a escala tiny (0.015).
@@ -236,10 +237,11 @@ def _retrieve_hybrid(query: str, collection_name: str, top_k: int) -> list[dict]
         if cosine_score < MIN_CANDIDATE_FLOOR:
             continue
 
+        payload = hit.payload or {}
         results.append(
             {
-                "source": hit.payload.get("source"),
-                "text": hit.payload.get("text"),
+                "source": payload.get("source"),
+                "text": payload.get("text"),
                 # "score" = cosseno puro, nao o composto - contrato
                 # documentado no topo do modulo (guardrails, thresholds
                 # e oos_rejection do eval sao calibrados para cosseno;
@@ -288,8 +290,8 @@ def _retrieve_dense_only(
 
     return [
         {
-            "source": hit.payload.get("source"),
-            "text": hit.payload.get("text"),
+            "source": (hit.payload or {}).get("source"),
+            "text": (hit.payload or {}).get("text"),
             "score": hit.score,
             "cosine_score": hit.score,
             "rrf_rank": None,
@@ -480,7 +482,7 @@ def _retrieve_unified(
         client = _get_qdrant_client()
         try:
             ref_info = client.get_collection("sap_reference_library")
-            if ref_info.points_count > 0:
+            if (ref_info.points_count or 0) > 0:
                 all_hits.extend(
                     _retrieve_dense_only(
                         query,

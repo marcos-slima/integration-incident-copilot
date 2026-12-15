@@ -88,7 +88,7 @@ def _model_from_row(row: dict) -> RegistryModel:
         supports_seed=row.get("supports_seed"),
         domains=tuple(domains) if domains else None,
         tier=row.get("tier"),
-        priority=int(row.get("priority") if row.get("priority") is not None else 100),
+        priority=int(priority) if (priority := row.get("priority")) is not None else 100,
     )
 
 

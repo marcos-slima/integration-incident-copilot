@@ -278,11 +278,11 @@ def get_chat_model(
 
         return ChatOpenAI(
             model=model_name or cfg.llm_model,
-            api_key=cfg.openai_api_key,
+            api_key=cfg.openai_api_key or None,  # type: ignore[arg-type]
             base_url=cfg.openai_base_url or None,
             temperature=0.0,
             seed=42 if _send_seed else None,
-            request_timeout=cfg.llm_request_timeout_seconds,
+            timeout=cfg.llm_request_timeout_seconds,
         )
 
     if provider == "azure_openai":
@@ -310,12 +310,12 @@ def get_chat_model(
 
         return AzureChatOpenAI(
             azure_endpoint=cfg.azure_openai_endpoint,
-            api_key=cfg.azure_openai_api_key,
+            api_key=cfg.azure_openai_api_key or None,  # type: ignore[arg-type]
             azure_deployment=cfg.azure_openai_deployment,
             api_version=cfg.azure_openai_api_version,
             temperature=0.0,
             seed=42,
-            request_timeout=cfg.llm_request_timeout_seconds,
+            timeout=cfg.llm_request_timeout_seconds,
         )
 
     raise ConfigurationError(f"llm_provider desconhecido: {provider!r}")

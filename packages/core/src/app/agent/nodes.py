@@ -11,6 +11,8 @@ import re
 import re as re_module
 from uuid import uuid4
 
+from langchain_core.runnables import RunnableConfig
+
 from app.config import settings
 from app.metrics import RULE_ENGINE_HIT_TOTAL
 
@@ -154,7 +156,7 @@ def connector_node(state: CopilotState) -> CopilotState:
 
 
 def _effective_query(state: CopilotState) -> str:
-    base = state["description"]
+    base = state.get("description", "")
     data = state.get("connector_data")
     if data:
         return f"{base}\n{data.message}"
@@ -290,7 +292,7 @@ def graph_write_node(state: CopilotState) -> CopilotState:
             # seguranca (chamada direta a graph_write_node sem passar
             # por run_diagnosis, ex: um teste antigo).
             incident_id=state.get("incident_id") or str(uuid4()),
-            description=state["description"],
+            description=state.get("description", ""),
             interface_type=state.get("interface_type"),
             identifier=state.get("identifier"),
             source_system=data.source_system if data else None,
@@ -384,7 +386,8 @@ def format_untrusted_web_hits(hits: list[dict]) -> str:
     for h in hits or []:
         title = _clean_web_field(h.get("title"), _WEB_TITLE_MAX)
         body = _clean_web_field(h.get("body"), _WEB_BODY_MAX)
-        url = _safe_web_url(h.get("href"))
+        href = h.get("href")
+        url = _safe_web_url(href) if href else ""
         if title or body:
             items.append(f"Titulo: {title}\nURL: {url}\nResumo: {body}")
     if not items:
@@ -746,11 +749,13 @@ Dados coletados diretamente do sistema SAP (via conector {data.source_system}{" 
     )
 
     extras = ""
-    if state.get("logs"):
-        safe_logs = sanitize_untrusted_input(state["logs"], "logs")
+    logs = state.get("logs")
+    if logs:
+        safe_logs = sanitize_untrusted_input(logs, "logs")
         extras += f"\nLogs:\n{_truncate(safe_logs, MAX_LOGS_IN_PROMPT)}\n"
-    if state.get("payload"):
-        safe_payload = sanitize_untrusted_input(state["payload"], "payload")
+    payload = state.get("payload")
+    if payload:
+        safe_payload = sanitize_untrusted_input(payload, "payload")
         extras += f"\nPayload:\n{_truncate(safe_payload, MAX_PAYLOAD_IN_PROMPT)}\n"
 
     web_results = state.get("web_search_results", [])
@@ -763,7 +768,7 @@ Resultado de busca web (SAP Community / GitHub SAP) como contexto adicional:
 [Fonte: busca web - use como referencia secundaria, prefira o documento RAG acima se disponivel]
 """
 
-    safe_description = sanitize_untrusted_input(state["description"], "description")
+    safe_description = sanitize_untrusted_input(state.get("description", ""), "description")
 
     # DA-53: o template e' dado (app/agent/prompts.py), nao f-string local.
     # `safe_description` ja vem sanitizado acima; `render` exige todos os
@@ -1323,7 +1328,7 @@ def _run_diagnosis_agent(state: CopilotState, persona: str) -> dict:
         # usado quando structured_response nao vem preenchido.
         react_agent = create_react_agent(llm, tools=react_tools, response_format=DiagnosisModel)
         messages = {"messages": [{"role": "user", "content": prompt + json_instruction}]}
-        config = {"recursion_limit": settings.react_agent_recursion_limit}
+        config: RunnableConfig = {"recursion_limit": settings.react_agent_recursion_limit}
         if _langfuse_handler is not None:
             config["callbacks"] = [_langfuse_handler]
         try:
@@ -1515,9 +1520,9 @@ def _record_quality_metrics(state: CopilotState, diagnosis: dict) -> None:
         has_source = 1.0 if diagnosis.get("matched_source") else 0.0
         web_used = (
             1.0
-            if state.get("web_search_results")
-            and state["web_search_results"]
-            and state["web_search_results"][0].get("source") == "web_search"
+            if (ws := state.get("web_search_results"))
+            and ws
+            and ws[0].get("source") == "web_search"
             else 0.0
         )
 
@@ -1610,7 +1615,7 @@ def report_node(state: CopilotState) -> CopilotState:
     report = content_text(
         locale,
         "report.template",
-        description=state["description"],
+        description=state.get("description", ""),
         connector_line=connector_line,
         root_cause=diagnosis.get("probable_root_cause", "N/A"),
         diag_conf=f"{diag_conf:.0%}",

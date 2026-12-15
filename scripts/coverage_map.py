@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"erro de dado: {exc}", file=sys.stderr)
         return EXIT_INCOHERENT
 
-    problemas = check_consistency(conectores, produtos, cobertura)
+    problemas = check_consistency(frozenset(conectores), produtos, cobertura)
     if problemas:
         print("mapa INCOERENTE com o codigo:", file=sys.stderr)
         for problema in problemas:

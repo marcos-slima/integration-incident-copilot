@@ -27,6 +27,7 @@ de cada um.
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Any
 
 from app.circuit_breaker import CircuitBreaker
 from app.config import settings
@@ -133,7 +134,7 @@ def record_network_failure(source_system: str) -> None:
 
 def json_or_error(
     response, source_system: str, *, expect: type = dict
-) -> tuple[object, ConnectorResult | None]:
+) -> tuple[Any, ConnectorResult | None]:
     """Validacao 2026-10-07 (M-06): `response.json()` sem tratamento.
 
     Um 200 com corpo HTML (pagina de login de proxy/SSO, pagina de

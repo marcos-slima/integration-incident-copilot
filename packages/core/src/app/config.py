@@ -678,6 +678,8 @@ class Settings(BaseSettings):
                 f"conflito - remova o llm_provider explicito e deixe a rota "
                 f"definir, ou escolha a rota que combina com ele."
             )
+        if route.provider not in ("ollama", "openai", "azure_openai"):
+            raise ValueError("Unsupported route provider")
         self.llm_provider = route.provider
 
         origin = resolve_provider_origin(route.provider, self)

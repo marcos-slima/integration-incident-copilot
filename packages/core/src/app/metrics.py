@@ -40,8 +40,8 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 try:
-    from prometheus_client import Counter, Gauge, Histogram
-    from prometheus_fastapi_instrumentator import Instrumentator
+    from prometheus_client import Counter, Gauge, Histogram  # type: ignore
+    from prometheus_fastapi_instrumentator import Instrumentator  # type: ignore
 
     _PROMETHEUS_AVAILABLE = True
 except ImportError:
@@ -52,7 +52,7 @@ except ImportError:
 # Métricas customizadas (COI/IOC, SOC, iPaaS)
 # ---------------------------------------------------------------------------
 
-if _PROMETHEUS_AVAILABLE:
+if _PROMETHEUS_AVAILABLE and Counter is not None and Gauge is not None and Histogram is not None:
     # COI/IOC — volume e qualidade de diagnósticos
     DIAGNOSIS_TOTAL = Counter(
         "iic_diagnosis_total",
@@ -240,6 +240,7 @@ def setup_metrics(app: FastAPI) -> None:
         if not secrets.compare_digest(token, settings.metrics_token):
             raise HTTPException(status_code=401, detail="token de metricas invalido/ausente")
 
+    assert Instrumentator is not None
     Instrumentator(
         should_group_status_codes=False,
         excluded_handlers=["/health", "/ready", "/metrics"],

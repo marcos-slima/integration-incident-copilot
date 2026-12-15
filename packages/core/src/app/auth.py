@@ -47,7 +47,7 @@ import hmac
 import logging
 import secrets
 import time
-from typing import Annotated
+from typing import Annotated, Literal, TypedDict
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.security import APIKeyHeader
@@ -228,7 +228,16 @@ def verify_session(token: str | None, secret: str) -> str | None:
     return nome
 
 
-def session_cookie_kwargs() -> dict[str, object]:
+class SessionCookieOptions(TypedDict):
+    key: str
+    max_age: int
+    httponly: bool
+    samesite: Literal["lax", "strict", "none"]
+    secure: bool
+    path: str
+
+
+def session_cookie_kwargs() -> SessionCookieOptions:
     max_age = settings.session_ttl_hours * 3600
     return {
         "key": settings.session_cookie_name,

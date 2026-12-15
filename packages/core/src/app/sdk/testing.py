@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, cast
 
 GraphFn = Callable[[dict[str, Any]], dict[str, Any]]
 
@@ -24,7 +24,9 @@ def diagnosis_harness(plugins: str, graph: GraphFn) -> Iterator[None]:
     saved = (g.settings.domain_plugins, g._invoke_graph_with_timeout, g.record_incident)
     load_plugins.cache_clear()
     g.settings.domain_plugins = plugins
-    g._invoke_graph_with_timeout = lambda state, timeout_seconds=None, thread_id=None: graph(state)
+    g._invoke_graph_with_timeout = lambda state, timeout_seconds=None, thread_id=None: graph(
+        cast(dict[str, Any], state)
+    )
     g.record_incident = lambda *a, **k: None
     try:
         yield

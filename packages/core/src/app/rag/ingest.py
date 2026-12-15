@@ -23,6 +23,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, cast
 from uuid import NAMESPACE_URL, uuid5
 
 import pymupdf4llm
@@ -187,12 +188,13 @@ def extract_pages_with_metadata(path: Path) -> list[dict]:
     md_pages = pymupdf4llm.to_markdown(str(path), page_chunks=True)
     result = []
     for page in md_pages:
-        t = page.get("text", "").strip()
+        page_dict = cast(dict[str, Any], page)
+        t = page_dict.get("text", "").strip()
         if t:
             result.append(
                 {
                     "text": t,
-                    "page_number": page.get("metadata", {}).get("page", 0) + 1,
+                    "page_number": page_dict.get("metadata", {}).get("page", 0) + 1,
                 }
             )
     return result
@@ -295,7 +297,9 @@ def ensure_collection(
         has_named_dense = isinstance(vectors, dict) and "dense" in vectors
         has_named_sparse = isinstance(sparse_vectors, dict) and "sparse" in sparse_vectors
         has_unnamed_dense = vectors is not None and not isinstance(vectors, dict)
-        dense_config = vectors.get("dense") if has_named_dense else vectors
+        dense_config = vectors.get("dense") if isinstance(vectors, dict) else vectors
+        if dense_config is None:
+            dense_config = type("Config", (), {"size": vector_size})()
         has_expected_size = getattr(dense_config, "size", None) == vector_size
 
         if (
@@ -349,7 +353,7 @@ def ensure_collection(
                 client.create_payload_index(
                     collection_name=collection_name,
                     field_name=field_name,
-                    field_schema=field_schema,
+                    field_schema=cast(Any, field_schema),
                 )
             except Exception:  # noqa: BLE001 S110
                 pass  # índice já existe ou versão do Qdrant não suporta — não crítico
@@ -431,7 +435,7 @@ def deterministic_document_id(source: str) -> str:
 
 
 def _sparse_vector_for(text: str) -> SparseVector:
-    embedding = next(_get_sparse_model().embed([text]))
+    embedding = next(iter(_get_sparse_model().embed([text])))
     return SparseVector(indices=embedding.indices.tolist(), values=embedding.values.tolist())
 
 

@@ -15,6 +15,11 @@ Extensível: adicione entradas em KNOWN_ERROR_RULES. Cada regra tem:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.agent.ontology_loader import ErrorRule as OntologyErrorRule
+
 import logging
 import re
 from dataclasses import dataclass, field
@@ -26,7 +31,7 @@ _logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-def _load_rules_from_ontology_or_fallback() -> list[ErrorRule]:
+def _load_rules_from_ontology_or_fallback() -> list[ErrorRule | OntologyErrorRule]:
     """Tenta carregar SKOS (+ hardcoded como complemento) para cobertura completa."""
     try:
         from app.agent.ontology_loader import load_error_rules_combined

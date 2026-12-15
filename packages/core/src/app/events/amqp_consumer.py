@@ -142,7 +142,7 @@ def _make_handler(stop_flag: list[bool], executor: ThreadPoolExecutor | None):
             self._connection = event.container.connect(
                 _connection_url(),
                 ssl_domain=_ssl_domain(),
-                reconnect=False,  # reconexão gerenciada no _blocking_consume_loop
+                reconnect=False,  # type: ignore[arg-type]  # reconexão gerenciada no _blocking_consume_loop
             )
             # create_receiver() nao aceita "credit": com prefetch=0 o credito
             # inicial e emitido via flow() - sem isso o broker nao entrega nada.
@@ -215,6 +215,15 @@ def _make_handler(stop_flag: list[bool], executor: ThreadPoolExecutor | None):
                 return
 
             injector = self._injector
+            if not injector:
+                return
+
+            if executor is None:
+                logger.warning(
+                    "amqp | executor não configurado, pulando diagnostico cloudevents.id=%s",
+                    envelope.id,
+                )
+                return
 
             def _done(fut) -> None:
                 ok = (not fut.cancelled()) and fut.exception() is None and fut.result() is True
@@ -239,10 +248,18 @@ def _make_handler(stop_flag: list[bool], executor: ThreadPoolExecutor | None):
 
         # -- erros -------------------------------------------------------
         def on_connection_error(self, event) -> None:
-            logger.error("amqp | erro de conexão AMQP 1.0: %s", event.connection.condition)
+            conn = getattr(event, "connection", None)
+            logger.error(
+                "amqp | erro de conexão AMQP 1.0: %s",
+                getattr(conn, "condition", None),
+            )
 
         def on_transport_error(self, event) -> None:
-            logger.error("amqp | erro de transporte AMQP 1.0: %s", event.transport.condition)
+            transport = getattr(event, "transport", None)
+            logger.error(
+                "amqp | erro de transporte AMQP 1.0: %s",
+                getattr(transport, "condition", None),
+            )
 
         def on_disconnected(self, event) -> None:
             if not stop_flag[0]:

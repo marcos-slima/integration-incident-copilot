@@ -112,6 +112,8 @@ async def get_incidents_by_error_uri(
         driver = AsyncGraphDatabase.driver(
             neo4j_uri, auth=(username, password), connection_timeout=30
         )
+        if not driver:
+            raise ConnectionError("Neo4j driver initialization failed")
 
         async def _query():
             async with driver.session() as session:
@@ -159,6 +161,8 @@ async def get_error_hierarchy(
         driver = AsyncGraphDatabase.driver(
             neo4j_uri, auth=(username, password), connection_timeout=30
         )
+        if not driver:
+            raise ConnectionError("Neo4j driver initialization failed")
 
         async def _query():
             async with driver.session() as session:

@@ -149,18 +149,19 @@ def classify_failure(exc: BaseException) -> FailureClass:
         return FailureClass.TRANSIENT
 
     # Erros de quota/rate limit (429)
-    if hasattr(exc, "status_code") and exc.status_code == 429:
+    status = getattr(exc, "status_code", None)
+    if status == 429:
         # Verifica se é orçamento primeiro
         if "budget" in str(exc).lower() or "quota" in str(exc).lower():
             return FailureClass.BUDGET_EXHAUSTED
         return FailureClass.RATE_LIMITED
 
     # Erros de serviço indisponível (503)
-    if hasattr(exc, "status_code") and exc.status_code == 503:
+    if status == 503:
         return FailureClass.UNAVAILABLE
 
     # Erros de cliente (400)
-    if hasattr(exc, "status_code") and exc.status_code == 400:
+    if status == 400:
         exc_str = str(exc).lower()
         if "output" in exc_str:
             return FailureClass.OUTPUT_LIMIT

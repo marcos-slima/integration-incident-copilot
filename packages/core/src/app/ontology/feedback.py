@@ -13,10 +13,12 @@ temporary reviews and long-term learning.
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Literal, NotRequired, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict, cast
+
+from sqlalchemy import text
 
 from app.config import settings
-from app.services import get_sync_session_factory
+from app.db import get_sync_session_factory
 
 logger = logging.getLogger(__name__)
 
@@ -88,15 +90,17 @@ def store_feedback(
 
     if settings.database_url:
         try:
-            session_factory = get_sync_session_factory()
+            session_factory = cast(Any, get_sync_session_factory())
             with session_factory() as session:
                 session.execute(
-                    """
+                    text(
+                        """
                     INSERT INTO feedback (incident_id, reviewer_id, feedback_type,
                         comments, confidence_adjustment, corrected_categories, status, created_at)
                     VALUES (:incident_id, :reviewer_id, :feedback_type,
                         :comments, :confidence_adjustment, :corrected_categories, :status, :created_at)
-                    """,
+                    """
+                    ),
                     {
                         "incident_id": incident_id,
                         "reviewer_id": reviewer_id,
@@ -133,15 +137,17 @@ def get_feedback_for_incident(incident_id: str) -> list[HumanFeedback]:
         return feedbacks
 
     try:
-        session_factory = get_sync_session_factory()
+        session_factory = cast(Any, get_sync_session_factory())
         with session_factory() as session:
             results = session.execute(
-                """
+                text(
+                    """
                 SELECT incident_id, reviewer_id, feedback_type, comments,
                     confidence_adjustment, corrected_categories, status, created_at
                 FROM feedback WHERE incident_id = :incident_id
                 ORDER BY created_at DESC
-                """,
+                """
+                ),
                 {"incident_id": incident_id},
             )
 
@@ -257,12 +263,14 @@ def cleanup_expired_feedback() -> int:
     )
 
     try:
-        session_factory = get_sync_session_factory()
+        session_factory = cast(Any, get_sync_session_factory())
         with session_factory() as session:
             result = session.execute(
-                """
+                text(
+                    """
                 DELETE FROM feedback WHERE created_at < :cutoff
-                """,
+                """
+                ),
                 {"cutoff": cutoff},
             )
             session.commit()

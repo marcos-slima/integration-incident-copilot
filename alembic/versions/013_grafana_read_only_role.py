@@ -96,4 +96,6 @@ def downgrade() -> None:
 
 
 def _db() -> str:
-    return '"' + op.get_bind().exec_driver_sql("SELECT current_database()").scalar() + '"'
+    bind = op.get_bind()
+    db_name = bind.exec_driver_sql("SELECT current_database()").scalar()
+    return '"' + (db_name or "") + '"'

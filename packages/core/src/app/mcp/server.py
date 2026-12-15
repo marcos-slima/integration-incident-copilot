@@ -103,7 +103,7 @@ def diagnose_incident(
         description=description,
         logs=logs,
         payload=payload,
-        interface_type=interface_type,
+        interface_type=interface_type,  # type: ignore[arg-type]
         identifier=identifier,
         locale=locale,
     )

@@ -319,6 +319,7 @@ def export_xlsx(data: dict[str, Any]) -> bytes:
 
     wb = Workbook()
     ws = wb.active
+    assert ws is not None
     ws.title = "Compliance Report"
 
     headers = ["Domínio", "Count", "Hit@1", "Latency(ms)", "Cost($)"]

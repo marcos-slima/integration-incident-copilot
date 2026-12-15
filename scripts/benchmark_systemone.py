@@ -278,7 +278,7 @@ def _abstention_curve(results: list[CaseResult], thresholds: list[float]) -> lis
         return []
     curve: list[dict] = []
     for threshold in thresholds:
-        answered = [r for r in scored if r.confidence >= threshold]
+        answered = [r for r in scored if (r.confidence or 0) >= threshold]
         if not answered:
             continue
         correct = sum(1 for r in answered if r.correct)

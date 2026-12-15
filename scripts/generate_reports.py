@@ -558,7 +558,8 @@ def main() -> None:
 
     conn = _connect(database_url)
     wb = Workbook()
-    wb.remove(wb.active)  # remove aba default em branco
+    if wb.active is not None:
+        wb.remove(wb.active)  # remove aba default em branco
 
     try:
         audiences = ["coi", "soc", "ipaas"] if args.audience == "all" else [args.audience]

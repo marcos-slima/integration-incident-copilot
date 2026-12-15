@@ -84,7 +84,7 @@ def main() -> None:
     print("5. Indexando 3 documentos de exemplo (dense + sparse)")
     for doc in DOCS:
         dense_vec = dense_embeddings.embed_query(doc["text"])
-        sparse_emb = next(sparse_model.embed([doc["text"]]))
+        sparse_emb = next(iter(sparse_model.embed([doc["text"]])))
         sparse_vec = SparseVector(
             indices=sparse_emb.indices.tolist(), values=sparse_emb.values.tolist()
         )
@@ -102,7 +102,7 @@ def main() -> None:
 
     def hybrid_query(query: str):
         dense_q = dense_embeddings.embed_query(query)
-        sparse_emb = next(sparse_model.embed([query]))
+        sparse_emb = next(iter(sparse_model.embed([query])))
         sparse_q = SparseVector(
             indices=sparse_emb.indices.tolist(), values=sparse_emb.values.tolist()
         )
@@ -122,8 +122,9 @@ def main() -> None:
         for hit in fused:
             stored_dense = hit.vector["dense"] if isinstance(hit.vector, dict) else hit.vector
             cos = cosine_similarity(dense_q, stored_dense)
+            payload = hit.payload or {}
             print(
-                f"     -> {hit.payload['source']}  (rrf_rank_score={hit.score:.4f}, cosine_denso={cos:.4f})"
+                f"     -> {payload.get('source')}  (rrf_rank_score={hit.score:.4f}, cosine_denso={cos:.4f})"
             )
         print()
 

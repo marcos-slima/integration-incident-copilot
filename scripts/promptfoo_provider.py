@@ -26,7 +26,7 @@ def main() -> None:
 
     request = IncidentRequest(
         description=description,
-        interface_type=interface_type,
+        interface_type=interface_type,  # type: ignore[arg-type]
         identifier=identifier,
         locale=locale,
     )

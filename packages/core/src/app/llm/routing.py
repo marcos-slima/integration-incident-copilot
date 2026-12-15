@@ -107,7 +107,7 @@ class RoutingDecision:
     selected_provider: str | None  # None = todos rejeitados
     selected_reason: str | None  # motivo da selecao (para audit log)
     all_rejected: bool
-    rejection_summary: dict[str, list[str]]  # provider -> lista de motivos
+    rejection_summary: dict[str, list[RejectionReason]]  # provider -> lista de motivos
 
     def as_log_fields(self) -> dict:
         """Campos para audit log estruturado."""
@@ -521,6 +521,7 @@ def _evaluate_registry(request: RoutingRequest) -> RoutingDecision:
 
     cfg = request.config
     snapshot = request.registry
+    assert snapshot is not None
     total_tokens = request.context_tokens + int(request.context_tokens * _COMPLETION_RATIO)
 
     candidates: list[Candidate] = []
@@ -539,12 +540,11 @@ def _evaluate_registry(request: RoutingRequest) -> RoutingDecision:
         def reject(
             reason: RejectionReason,
             text: str,
-            _acc: tuple[list, list, list] = (reasons, detail, items),
             **params: object,
         ) -> None:
-            _acc[0].append(reason)
-            _acc[1].append(text)
-            _acc[2].append({"reason": reason.value, "params": params})
+            reasons.append(reason)  # noqa: B023
+            detail.append(text)  # noqa: B023
+            items.append({"reason": reason.value, "params": params})  # noqa: B023
 
         if not destination_matches_origin(model, origin):
             reject(
@@ -650,7 +650,7 @@ def _evaluate_registry(request: RoutingRequest) -> RoutingDecision:
     weights = _get_scoring_weights(cfg)
     cost_n = _normalized({i: candidates[i].estimated_cost_usd for i in eligible})
     lat_n = _normalized(
-        {i: candidates[i].latency_ms for i in eligible if candidates[i].latency_ms is not None}
+        {i: latency for i in eligible if (latency := candidates[i].latency_ms) is not None}
     )
     scored: list[Candidate] = []
     for i, c in enumerate(candidates):

@@ -208,7 +208,7 @@ def _per_query_hits(result: dict) -> list[int] | None:
     rows = result.get("per_query")
     if not isinstance(rows, list) or not rows:
         return None
-    hits = [r.get("hit_at_1") for r in rows if isinstance(r, dict)]
+    hits = [r["hit_at_1"] for r in rows if isinstance(r, dict) and r.get("hit_at_1") in (0, 1)]
     if len(hits) != len(rows) or not all(h in (0, 1) for h in hits):
         return None
     return hits
@@ -1635,7 +1635,9 @@ def check_connector_validation_matrix(root: Path = REPO_ROOT) -> list[Finding]:
         return _fail(
             check, f"{ARCHITECTURE_DOC}: nenhuma linha de matriz de conectores reconhecida"
         )
-    documentados = {re.match(r"^\|\s*`(\w*Connector)`", linha).group(1) for linha in linhas}
+    documentados = {
+        m.group(1) for linha in linhas if (m := re.match(r"^\|\s*`(\w*Connector)`", linha))
+    }
 
     # A ligacao chave->classe vem do registry (ver `_registry_pairs`): o
     # nome da classe e' a identidade que a matriz documenta.
@@ -1709,7 +1711,7 @@ def check_connector_coverage(root: Path = REPO_ROOT) -> list[Finding]:
     except CoverageError as exc:
         return _fail(check, f"dado de cobertura invalido: {exc}")
 
-    problemas = check_consistency(conectores, produtos, cobertura)
+    problemas = check_consistency(frozenset(conectores), produtos, cobertura)
     if problemas:
         return _fail(check, "; ".join(problemas))
 

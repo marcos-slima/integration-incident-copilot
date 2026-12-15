@@ -1,0 +1,43 @@
+{
+  "include": ["packages", "tests", "scripts", "alembic", "docs"],
+  "exclude": [
+    "**/__pycache__",
+    ".venv",
+    "node_modules",
+    "packages/core-ui/dist",
+    "docs/interno/triagem-publicacao-2026-11-17/historico"
+  ],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "basic",
+  "reportMissingImports": "warning",
+  "reportMissingModuleSource": "none",
+  "executionEnvironments": [
+    {
+      "root": "packages",
+      "reportArgumentType": "error",
+      "reportCallIssue": "error"
+    },
+    {
+      "root": "tests",
+      "reportArgumentType": "none",
+      "reportCallIssue": "none",
+      "reportOptionalSubscript": "none",
+      "reportOptionalMemberAccess": "none",
+      "reportAttributeAccessIssue": "none",
+      "reportReturnType": "none",
+      "reportTypedDictNotRequiredAccess": "none",
+      "reportIndexIssue": "none",
+      "reportOperatorIssue": "none",
+      "reportAssignmentType": "none",
+      "reportGeneralTypeIssues": "none",
+      "reportMissingParameterType": "none",
+      "reportInvalidTypeForm": "none",
+      "reportOptionalIterable": "none",
+      "reportOptionalCall": "none",
+      "reportOptionalOperand": "none",
+      "reportUnusedImport": "none"
+    }
+  ]
+}

@@ -8,7 +8,7 @@ aqui - so por revisao humana registrada.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 _FACT_SOURCES = {"tool", "connector", "rule_reference"}
 
@@ -22,7 +22,7 @@ def _coerce(item: dict[str, Any]) -> dict[str, Any]:
 
 def build_findings(
     diagnosis: dict[str, Any], tool_findings: list[dict[str, Any]] | None = None
-) -> tuple[list[dict[str, Any]], str]:
+) -> tuple[list[dict[str, Any]], Literal["hypothesis", "inconclusive"]]:
     """Devolve (findings, cause_status) a partir do diagnostico e das ferramentas."""
     findings = [_coerce(f) for f in (tool_findings or [])]
     cause = (diagnosis.get("probable_root_cause") or "").strip()

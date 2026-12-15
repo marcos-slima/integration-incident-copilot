@@ -153,7 +153,7 @@ def load_products(root: Path = REPO_ROOT) -> tuple[tuple[Product, ...], tuple[st
     if not path.exists():
         raise CoverageError(f"{PRODUCTS_FILE} nao existe")
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    mechanisms = tuple(data.get("mechanisms") or ())
+    mechanisms: tuple[str, ...] = tuple(data.get("mechanisms") or ())
     if not mechanisms:
         raise CoverageError(f"{PRODUCTS_FILE}: lista `mechanisms` vazia")
     linhas = data.get("products") or []

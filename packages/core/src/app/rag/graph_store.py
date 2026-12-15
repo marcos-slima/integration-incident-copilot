@@ -69,7 +69,7 @@ class _Neo4jSession(Protocol):
     um Neo4j real (mesmo espirito de `httpx.MockTransport` nos
     conectores HTTP)."""
 
-    def run(self, query: str, **parameters: Any) -> Any: ...
+    def run(self, query: Any, **parameters: Any) -> Any: ...
 
 
 # Abaixo do qual um incidente gravado no grafo e tratado como hipotese

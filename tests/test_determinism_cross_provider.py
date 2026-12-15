@@ -18,6 +18,8 @@ Ver DA-02 (secao 2 de docs/DECISOES_DE_ARQUITETURA.md) e factory.py para a decis
 seed=42/temperature=0.0 para todos os providers.
 """
 
+from typing import Any
+
 import pytest
 
 from app.config import Settings
@@ -52,7 +54,7 @@ def test_openai_seed_is_42():
 # AzureOpenAI
 # ---------------------------------------------------------------------------
 
-_AZURE_CFG = {
+_AZURE_CFG: dict[str, Any] = {
     "llm_provider": "azure_openai",
     "azure_openai_endpoint": "https://example.openai.azure.com",
     "azure_openai_api_key": "fake-azure-key-determinism-test",

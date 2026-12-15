@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from functools import lru_cache
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from app.config import settings
 from app.exceptions import ConfigurationError
@@ -152,7 +152,7 @@ def _default_job_fetcher(job_id: str) -> _JobLike | None:
     from rq.job import Job
 
     try:
-        return Job.fetch(job_id, connection=_get_redis_client())
+        return cast(_JobLike, Job.fetch(job_id, connection=_get_redis_client()))
     except NoSuchJobError:
         return None
 
@@ -162,7 +162,7 @@ def get_default_diagnosis_queue() -> DiagnosisQueue:
     from rq import Queue
 
     return DiagnosisQueue(
-        queue=Queue("diagnosis", connection=_get_redis_client()),
+        queue=cast(_QueueLike, Queue("diagnosis", connection=_get_redis_client())),
         job_fetcher=_default_job_fetcher,
     )
 

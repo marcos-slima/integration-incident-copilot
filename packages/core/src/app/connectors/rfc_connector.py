@@ -163,13 +163,15 @@ class RFCConnector(SAPConnector):
         if (invalid := validate_identifier_charset(identifier, "RFC")) is not None:
             return invalid
         try:
-            conn = pyrfc.Connection(
+            conn = pyrfc.Connection(  # type: ignore[attr-defined]
                 ashost=settings.sap_ashost,
                 sysnr=settings.sap_sysnr,
                 client=settings.sap_client,
                 user=settings.sap_user,
                 passwd=settings.sap_password,
             )
+            if conn is None:
+                raise ConnectionError("RFC connection failed")
             try:
                 result = conn.call(
                     "BAPI_IDOC_STATUS",

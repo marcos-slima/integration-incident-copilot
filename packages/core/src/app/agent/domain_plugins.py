@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import importlib
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import lru_cache
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.agent.state import CopilotState
 from app.contracts.versioning import PLUGIN_CONTRACT_VERSION, compatible_version
 
 _logger = logging.getLogger(__name__)
@@ -35,11 +36,13 @@ class DomainPlugin(Protocol):
 
     def run(self, state: dict[str, Any]) -> list[dict[str, Any]]:
         """Findings deterministicos para o estado (sem LLM, sem escrita externa)."""
+        ...
 
     def context_schema(self) -> dict[str, Any]:
         """DA-95: JSON Schema do `domain_context` aceito pelo plugin. E' o
         contrato que as UIs usam para gerar o formulario de entrada; o core
         so o publica (GET /domain-plugins), nunca o interpreta."""
+        ...
 
 
 class DomainReference(BaseModel):
@@ -143,12 +146,12 @@ def resolve_context(
 def make_domain_tools_node(plugins: tuple[DomainPlugin, ...]):
     by_name = {p.name: p for p in plugins}
 
-    def domain_tools_node(state: dict[str, Any]) -> dict[str, Any]:
+    def domain_tools_node(state: CopilotState) -> CopilotState:
         plugin = by_name.get(state.get("domain_plugin") or "")
         if plugin is None:
             return {"domain_findings": []}
         try:
-            return {"domain_findings": list(plugin.run(state))}
+            return {"domain_findings": list(plugin.run(dict(state)))}
         except Exception as exc:  # noqa: BLE001 - plugin nunca derruba o diagnostico
             _logger.warning("domain_tools: plugin %s falhou: %s", plugin.name, exc)
             return {
@@ -198,7 +201,7 @@ class DomainPrompt(Protocol):
     persona: str
 
 
-def domain_prompt_for(state: dict[str, Any]) -> DomainPrompt | None:
+def domain_prompt_for(state: Mapping[str, Any]) -> DomainPrompt | None:
     """Prompt do plugin ativo no estado, ou None (caminho do core)."""
     name = state.get("domain_plugin")
     if not name:

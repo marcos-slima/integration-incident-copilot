@@ -25,7 +25,8 @@ admin_key_header = APIKeyHeader(name="X-API-Admin-Key", auto_error=False)
 
 
 def verify_admin_key(
-    admin_key: str | None = Security(admin_key_header), request: Request = None
+    admin_key: str | None = Security(admin_key_header),
+    request: Request = None,  # type: ignore[assignment]
 ) -> None:
     """Dependency das rotas /admin/*. compare_digest (DA-18) + limite de
     falhas por IP (SEC-03, app/auth_guard.py)."""

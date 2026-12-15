@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypeAlias
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field, field_validator
@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(verify_admin_key)])
 
-SessionDep = Annotated[AsyncSession | None, Depends(get_db_session)]
+SessionDep: TypeAlias = Annotated[AsyncSession | None, Depends(get_db_session)]  # noqa: UP040
 
 
 # ---------------------------------------------------------------------------
@@ -196,7 +196,7 @@ def _require_session(session: SessionDep) -> AsyncSession:
     return session
 
 
-SessionReq = Annotated[AsyncSession, Depends(_require_session)]
+SessionReq: TypeAlias = Annotated[AsyncSession, Depends(_require_session)]  # noqa: UP040
 
 
 def _model_out(model: Any, usage: Any | None) -> dict[str, Any]:
@@ -259,7 +259,7 @@ async def registry_status(
     from app.admin.repository import get_runtime_config as _get
     from app.config import settings
 
-    db = session.get_bind() if hasattr(session, "get_bind") else None
+    db = session.get_bind() if session is not None and hasattr(session, "get_bind") else None
     db_available = db is not None or bool(settings.database_url)
 
     # Determinar fonte dos valores de runtime
@@ -377,7 +377,7 @@ async def effective_config(session: SessionDep) -> dict[str, Any]:
     from app.admin.repository import get_runtime_config as _get
     from app.config import settings
 
-    db = await session.get_bind() if hasattr(session, "get_bind") else None
+    db = session.get_bind() if session is not None and hasattr(session, "get_bind") else None
     db_available = db is not None or bool(settings.database_url)
 
     # Ler overrides do banco (best-effort)
@@ -477,7 +477,7 @@ async def check_activate_registry(session: SessionDep) -> dict[str, Any]:
     from app.admin.repository import get_runtime_config as _get
     from app.config import settings
 
-    db = await session.get_bind() if hasattr(session, "get_bind") else None
+    db = session.get_bind() if session is not None and hasattr(session, "get_bind") else None
     db_available = db is not None or bool(settings.database_url)
 
     # Determinar provider que seria usado

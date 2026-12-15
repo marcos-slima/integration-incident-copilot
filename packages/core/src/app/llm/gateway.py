@@ -56,6 +56,7 @@ Nao-objetivos explicitos desta v1 (backlog em aberto):
 import logging
 import random
 import time
+from collections.abc import Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Literal
@@ -163,7 +164,7 @@ circuit_breaker = CircuitBreaker(namespace="llm")  # DA-41: Redis distribuido
 _SENSITIVITY_RANK = {"public": 0, "internal": 1, "confidential": 2, "secret": 3}
 
 
-def classify_sensitivity(state: dict) -> Sensitivity:
+def classify_sensitivity(state: Mapping) -> Sensitivity:
     """DA-26/DA-43: classifica o incidente como 'confidential' ou 'public'
     para decidir se pode ser roteado a um provider cloud.
 
@@ -395,7 +396,7 @@ def preview_routing(
 
 def invoke_via_gateway(
     build_and_invoke,
-    state: dict,
+    state: Mapping,
     prompt_text: str = "",
     model_name: str | None = None,
     config: Settings | None = None,
@@ -490,8 +491,12 @@ def invoke_via_gateway(
         task_budget_binds = (
             task_budget is not None and budget_remaining < cfg.llm_gateway_max_cost_usd
         )
-        if task_budget_binds and all(
-            RejectionReason.BUDGET_EXCEEDED in rs for rs in decision.rejection_summary.values()
+        if (
+            task_budget is not None
+            and task_budget_binds
+            and all(
+                RejectionReason.BUDGET_EXCEEDED in rs for rs in decision.rejection_summary.values()
+            )
         ):
             raise BudgetExhaustedError(
                 f"AI Gateway: budget do diagnostico esgotado - restante "
@@ -733,7 +738,7 @@ def invoke_via_gateway(
                         output_tokens=metering_cb.tokens_out,
                     )
                     # Custo real (já calculado no record_usage_observed)
-                    actual_cost = metering_cb.cost_usd if hasattr(metering_cb, "cost_usd") else None
+                    actual_cost = getattr(metering_cb, "cost_usd", None)
                     if actual_cost is not None:
                         observe_llm_cost(
                             provider=provider,

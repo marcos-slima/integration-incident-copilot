@@ -32,7 +32,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import asdict, is_dataclass
-from typing import Any
+from typing import Any, cast
+
+from pydantic import BaseModel
 
 # SEC-04: remove chars invisíveis Unicode que podem ocultar PII
 # \u200B = zero-width space, \u200C = zero-width non-joiner,
@@ -172,7 +174,7 @@ def redact_pii_text(text: str | None) -> str:
     return redacted
 
 
-def redact_pii_deep(data: Any) -> Any:
+def redact_pii_deep(data: Any, **kwargs: Any) -> Any:
     """Aplica `redact_pii_text` recursivamente a qualquer string dentro
     de `data` (dict, list, tuple, dataclass, pydantic BaseModel ou
     valor escalar), preservando a estrutura. Usada como `mask=` do
@@ -193,7 +195,7 @@ def redact_pii_deep(data: Any) -> Any:
     if hasattr(data, "model_dump"):
         # Pydantic BaseModel (ex.: DiagnosisResponse, DiagnosisModel).
         try:
-            return redact_pii_deep(data.model_dump())
+            return redact_pii_deep(cast(BaseModel, data).model_dump())
         except Exception:  # noqa: BLE001 - nunca deixa a mascara quebrar o trace
             return str(data)
     # int/float/bool/None e qualquer outro tipo ja serializavel:

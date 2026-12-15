@@ -16,11 +16,15 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
+from typing import cast
 from uuid import uuid4
 
+from langchain_core.runnables import RunnableConfig
 from langfuse import get_client
+from langgraph.types import Interrupt
 
 from app.agent.domain_plugins import load_plugins, make_domain_tools_node, resolve_context
 from app.agent.escalation import compute_escalation_signal
@@ -46,6 +50,8 @@ from app.i18n.content import content_text
 from app.models import (
     DEFAULT_DIAGNOSIS_LOCALE,
     DiagnosisResponse,
+    Evidence,
+    Finding,
     HumanReviewState,
     IncidentRequest,
 )
@@ -203,7 +209,7 @@ _graph_invoke_semaphore = threading.Semaphore(4)
 def _invoke_graph_with_timeout(
     initial_state: CopilotState,
     timeout_seconds: float | None = None,
-    thread_id: dict | None = None,
+    thread_id: RunnableConfig | None = None,
 ) -> CopilotState:
     """Roda get_graph().invoke(initial_state) com um teto de tempo
     (settings.diagnosis_timeout_seconds) para o pipeline INTEIRO -
@@ -226,8 +232,16 @@ def _invoke_graph_with_timeout(
         )
     try:
         # DA-69: passar thread_id no config se checkpointing_enabled
-        invoke_args = (initial_state,) if thread_id is None else (initial_state, thread_id)
-        future: Future[CopilotState] = _graph_invoke_pool.submit(get_graph().invoke, *invoke_args)
+        graph = get_graph()
+
+        def invoke() -> CopilotState:
+            # Resolve invoke's default (v1) overload before submitting to the pool.
+            # StateGraph(CopilotState) returns state values plus interrupt metadata.
+            if thread_id is None:
+                return cast(CopilotState, graph.invoke(initial_state))
+            return cast(CopilotState, graph.invoke(initial_state, thread_id))
+
+        future: Future[CopilotState] = _graph_invoke_pool.submit(invoke)
     except BaseException:
         _graph_invoke_semaphore.release()
         raise
@@ -308,7 +322,7 @@ def run_diagnosis(
     }
     started_at = time.monotonic()
     # DA-69: thread_id para checkpointing (usa incident_id para unicidade)
-    thread_id = (
+    thread_id: RunnableConfig | None = (
         {"configurable": {"thread_id": incident_id}} if settings.checkpointing_enabled else None
     )
     # DA-69 (correcao): thread_id por NOME. Antes era posicional e, com
@@ -335,7 +349,8 @@ def run_diagnosis(
     # retorna - portanto nao ha `diagnosis` nem `report_markdown` no
     # state. Monta a resposta pendente a partir do payload do interrupt
     # (nenhuma chamada ao LLM aconteceu).
-    interrupts = final_state.get("__interrupt__") or ()
+    # __interrupt__ is LangGraph output metadata, not a state channel.
+    interrupts = cast(Sequence[Interrupt], dict(final_state).get("__interrupt__") or ())
     if interrupts:
         payload = getattr(interrupts[0], "value", None) or {}
         locale = final_state.get("locale") or DEFAULT_DIAGNOSIS_LOCALE
@@ -356,11 +371,8 @@ def run_diagnosis(
             "prompt_version": None,
             "llm_model": final_state.get("llm_model"),
         }
-        final_state = {
-            **final_state,
-            "diagnosis": pending_diagnosis,
-            "report_markdown": content_text(locale, "report.hitlPending"),
-        }
+        final_state["diagnosis"] = pending_diagnosis
+        final_state["report_markdown"] = content_text(locale, "report.hitlPending")
     diagnosis = final_state.get("diagnosis", {})
     review_pending = bool(interrupts) or (
         bool(final_state.get("hitl_request")) and not bool(final_state.get("hitl_response"))
@@ -406,7 +418,7 @@ def run_diagnosis(
     findings, cause_status = build_findings(diagnosis, final_state.get("domain_findings"))
 
     response = DiagnosisResponse(
-        findings=findings,
+        findings=[Finding.model_validate(finding) for finding in findings],
         cause_status=cause_status,
         probable_root_cause=diagnosis.get("probable_root_cause", "N/A"),
         model_confidence=float(diagnosis.get("model_confidence", diagnosis.get("confidence", 0.0))),
@@ -434,7 +446,7 @@ def run_diagnosis(
         # (nao guardada no state) porque e uma funcao pura e barata, e
         # evita adicionar mais uma chave ao CopilotState so pra passar
         # o mesmo dado adiante.
-        evidence=_assemble_evidence(final_state),
+        evidence=[Evidence.model_validate(item) for item in _assemble_evidence(final_state)],
         # DA-28: so tem sentido consultar/verificar depois se o
         # GraphRAG estiver ligado E o incidente tiver sido de fato
         # gravado (graph_write_node e no-op sem interface/identifier -
@@ -473,7 +485,7 @@ def run_diagnosis(
         llm_provider=response.llm_provider_used,
         evidence_strength=response.evidence_strength,
         latency_seconds=latency_ms / 1000,
-        sensitivity_level=classify_sensitivity(final_state),
+        sensitivity_level=classify_sensitivity(dict(final_state)),
         pii_detected=redact_pii_text(request.description) != (request.description or ""),
     )
     # B-01: persistencia analitica no PostgreSQL (best-effort, no-op sem

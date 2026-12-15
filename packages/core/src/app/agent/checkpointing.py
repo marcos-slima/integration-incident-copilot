@@ -27,9 +27,11 @@ Dois problemas fechados aqui:
 from __future__ import annotations
 
 import dataclasses
-from typing import Any
+from typing import Any, cast
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
+from pydantic import BaseModel
 
 from app.redaction import redact_pii_text
 
@@ -74,9 +76,10 @@ def redact_preserving_types(value: Any) -> Any:
         return dataclasses.replace(value, **changes)
     if hasattr(value, "model_copy") and hasattr(type(value), "model_fields"):
         update = {
-            name: redact_preserving_types(getattr(value, name)) for name in type(value).model_fields
+            name: redact_preserving_types(getattr(value, name))
+            for name in type(cast(BaseModel, value)).model_fields
         }
-        return value.model_copy(update=update)
+        return cast(BaseModel, value).model_copy(update=update)
     return value
 
 
@@ -92,16 +95,22 @@ class RedactingCheckpointMixin:
     corrompendo o checkpoint."""
 
     def put(self, config, checkpoint, metadata, new_versions):
-        return super().put(config, _redacted_checkpoint(checkpoint), metadata, new_versions)
+        cp = cast(Any, _redacted_checkpoint(checkpoint))
+        return cast(BaseCheckpointSaver, super()).put(config, cp, metadata, new_versions)
 
     def put_writes(self, config, writes, task_id, task_path=""):
-        return super().put_writes(config, _redacted_writes(writes), task_id, task_path)
+        return cast(BaseCheckpointSaver, super()).put_writes(
+            config, _redacted_writes(writes), task_id, task_path
+        )
 
     async def aput(self, config, checkpoint, metadata, new_versions):
-        return await super().aput(config, _redacted_checkpoint(checkpoint), metadata, new_versions)
+        cp = cast(Any, _redacted_checkpoint(checkpoint))
+        return await cast(BaseCheckpointSaver, super()).aput(config, cp, metadata, new_versions)
 
     async def aput_writes(self, config, writes, task_id, task_path=""):
-        return await super().aput_writes(config, _redacted_writes(writes), task_id, task_path)
+        return await cast(BaseCheckpointSaver, super()).aput_writes(
+            config, _redacted_writes(writes), task_id, task_path
+        )
 
 
 def _redacted_checkpoint(checkpoint):
@@ -132,7 +141,7 @@ def build_postgres_checkpointer(database_url: str):
     class RedactingPostgresSaver(RedactingCheckpointMixin, PostgresSaver):
         pass
 
-    conn = Connection.connect(
+    conn = cast(Any, Connection).connect(
         libpq_url(database_url), autocommit=True, prepare_threshold=0, row_factory=dict_row
     )
     saver = RedactingPostgresSaver(conn)

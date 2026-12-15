@@ -34,6 +34,7 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass
+from typing import Any, cast
 
 _logger = logging.getLogger(__name__)
 
@@ -167,11 +168,11 @@ class CircuitBreaker:
             return False
         try:
             rkey = self._redis_key(key)
-            mapping = {
+            mapping: dict[str, Any] = {
                 "consecutive_failures": state.consecutive_failures,
                 "opened_at": state.opened_at if state.opened_at is not None else "",
             }
-            client.hset(rkey, mapping=mapping)
+            client.hset(rkey, mapping=cast(Any, mapping))
             # TTL = cooldown * 10 para que entradas quietas expirem naturalmente
             ttl = max(int(cooldown_seconds * 10), 3600)
             client.expire(rkey, ttl)

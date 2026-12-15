@@ -14,6 +14,11 @@ Uso:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.agent.rules import ErrorRule as FallbackErrorRule
+
 import logging
 import re
 from dataclasses import dataclass, field
@@ -131,7 +136,7 @@ def _extract_category(g: Graph, concept: URIRef) -> str:
         "sap_sd_credit_block": "sap_sd_credit_block",
         "sapmdgmdilock": "sap_mdg_mdi_lock",
     }
-    return category_map.get(base, base)
+    return category_map.get(base) or base
 
 
 def _extract_confidence(g: Graph, concept: URIRef) -> float:
@@ -236,10 +241,10 @@ def load_error_rules(ontology_path: Path | None = None) -> list[ErrorRule]:
     return _fill_from_hardcoded(rules)
 
 
-def load_error_rules_combined() -> list[ErrorRule]:
+def load_error_rules_combined() -> list[ErrorRule | FallbackErrorRule]:
     """Carrega SKOS (+ hardcoded como complemento) para cobertura completa."""
     try:
-        ontology_rules = load_error_rules()
+        ontology_rules: list[ErrorRule | FallbackErrorRule] = list(load_error_rules())
     except (FileNotFoundError, RuntimeError, ImportError):
         _logger = logging.getLogger(__name__)
         _logger.warning("ontology loader failed, using hardcoded rules only")

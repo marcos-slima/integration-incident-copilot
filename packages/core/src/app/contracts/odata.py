@@ -197,11 +197,13 @@ def parse_odata_metadata(xml_text: str) -> Contract:
 def contract_from_dict(payload: Mapping[str, object]) -> Contract:
     """Reconstroi um Contract da forma canonica (persistida em JSON)."""
     entities: dict[str, Entity] = {}
-    for name, raw in (payload.get("entities") or {}).items():
+    raw_entities = payload.get("entities") or {}
+    if not isinstance(raw_entities, Mapping):
+        raise MetadataError("entities must be a mapping")
+    for name, raw in raw_entities.items():
         raw_map: Mapping[str, object] = raw if isinstance(raw, Mapping) else {}
-        raw_props: Mapping[str, object] = (
-            raw_map.get("properties") if isinstance(raw_map.get("properties"), Mapping) else {}
-        )
+        props_value = raw_map.get("properties")
+        raw_props: Mapping[str, object] = props_value if isinstance(props_value, Mapping) else {}
         properties = {
             prop_name: Property(
                 name=prop_name,
@@ -218,9 +220,8 @@ def contract_from_dict(payload: Mapping[str, object]) -> Contract:
             name=str(name), properties=properties, abstract=bool(raw_map.get("abstract", False))
         )
 
-    raw_params: Mapping[str, object] = (
-        payload.get("parameters") if isinstance(payload.get("parameters"), Mapping) else {}
-    )
+    params_value = payload.get("parameters")
+    raw_params: Mapping[str, object] = params_value if isinstance(params_value, Mapping) else {}
     parameters = {
         name: Property(
             name=name,

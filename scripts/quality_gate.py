@@ -99,7 +99,9 @@ def _write_prompt_baseline(root: Path, locale: str | None = None) -> int:
         )
     else:
         # DA-74: digest medido de outro idioma, ao lado do default
-        locales = existing.get("locales") if isinstance(existing.get("locales"), dict) else {}
+        locales = existing.get("locales")
+        if not isinstance(locales, dict):
+            locales = {}
         locales[loc] = {"prompt_version": PROMPT_VERSION, "prompt_digest": digest}
         existing["locales"] = locales
     target.parent.mkdir(parents=True, exist_ok=True)

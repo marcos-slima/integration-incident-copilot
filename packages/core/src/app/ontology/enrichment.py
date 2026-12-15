@@ -1,6 +1,8 @@
 # app/ontology/enrichment.py
 """Fase 2: Neo4j + SKOS integration for incident enrichment."""
 
+from typing import Any, cast
+
 from neo4j import Driver
 from rdflib import Graph
 from rdflib.namespace import SKOS
@@ -54,7 +56,7 @@ def get_upper_categories_from_category(category: str, ttl_path: str | None = Non
     )
 
     results = list(graph.query(query))
-    return [row["upper"].n3() for row in results]
+    return [cast(Any, row)["upper"].n3() for row in results]
 
 
 def enrich_incident_with_ontology(incident_id: str, neo4j_driver: Driver) -> None:
@@ -84,7 +86,7 @@ def enrich_incident_with_ontology(incident_id: str, neo4j_driver: Driver) -> Non
     MATCH (upper_node:ErrorCategory {category: upper})
     CREATE (i)-[:HAS_UPPER_LEVEL_ERROR]->(upper_node)
     """
-    neo4j_driver.execute(query, {"incident_id": incident_id})
+    neo4j_driver.execute_query(query, {"incident_id": incident_id})
 
 
 def get_next_steps_from_category(category: str, ttl_path: str | None = None) -> list[str]:
@@ -132,7 +134,7 @@ def get_next_steps_from_category(category: str, ttl_path: str | None = None) -> 
     )
 
     results = list(graph.query(query))
-    return [row["step"] for row in results]
+    return [cast(Any, row)["step"] for row in results]
 
 
 def infer_consistency(incident_id: str, neo4j_driver: Driver) -> dict:
@@ -159,8 +161,9 @@ def infer_consistency(incident_id: str, neo4j_driver: Driver) -> dict:
            i.description AS description
     """
 
-    result = neo4j_driver.execute(query, {"incident_id": incident_id})
-    if not result:
+    result = neo4j_driver.execute_query(query, {"incident_id": incident_id})
+    records = result.records
+    if not records:
         return {"consistent": False, "issues": ["No error category found"], "recommendations": []}
 
     # Perform consistency check
@@ -169,21 +172,21 @@ def infer_consistency(incident_id: str, neo4j_driver: Driver) -> dict:
 
     # DA-61 Fase 2b: Implement consistency checks
     # Check 1: Verify rule_engine_category matches error category
-    incident_cat = result[0]["incident_category"]
-    error_cat = result[0]["error_category"]
+    incident_cat = records[0]["incident_category"]
+    error_cat = records[0]["error_category"]
 
     if incident_cat and error_cat and incident_cat.lower() != error_cat.lower():
         issues.append(f"Category mismatch: incident has '{incident_cat}', error has '{error_cat}'")
         recommendations.append("Verify the rule engine category matches the error category")
 
     # Check 2: Verify upper categories are consistent
-    upper_cats = result[0]["upper_categories"] or []
+    upper_cats = records[0]["upper_categories"] or []
     if upper_cats and error_cat in upper_cats:
         issues.append("Circular reference detected: error category in upper categories")
         recommendations.append("Check SKOS hierarchy for circular broader relationships")
 
     # Check 3: Verify description has relevant keywords
-    description = result[0]["description"] or ""
+    description = records[0]["description"] or ""
     if description:
         # Simple keyword check based on category
         keywords = {

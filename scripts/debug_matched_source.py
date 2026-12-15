@@ -21,6 +21,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from typing import Any, cast
+
 from app.agent.graph import _invoke_graph_with_timeout
 from app.config import settings
 
@@ -41,7 +43,7 @@ state = {
     "debug": "--debug" in sys.argv,
     "incident_id": "debug-matched-source",
 }
-final = _invoke_graph_with_timeout(state)
+final = _invoke_graph_with_timeout(cast(dict[str, Any], state))  # type: ignore[arg-type]
 
 hits = final.get("retrieved_context") or []
 print(f"\nFontes recuperadas ({len(hits)}):")

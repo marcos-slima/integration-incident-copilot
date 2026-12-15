@@ -208,7 +208,7 @@ def _benchmark_model(key: str, spec: dict, corpus: list[dict], cases: list[dict]
 
     param_count = None
     try:
-        param_count = sum(p.numel() for p in model.model.parameters())
+        param_count = sum(p.numel() for p in getattr(model.model, "parameters", []) or [])
     except Exception as exc:  # noqa: BLE001 - metrica auxiliar, nunca deve derrubar o benchmark
         print(f"  (nao foi possivel contar parametros: {exc})")
 

@@ -100,7 +100,7 @@ def encrypt_evidence(evidence: Any) -> str | None:
     return _get_fernet().encrypt(payload.encode()).decode()
 
 
-def decrypt_evidence(token: str | dict | list | None) -> list[dict] | None:
+def decrypt_evidence(token: str | dict | list | None) -> dict | list[dict] | None:
     """Inverso de encrypt_evidence (DA-60).
 
     Linhas anteriores a migration 009 (ou gravadas sem cifra) chegam como

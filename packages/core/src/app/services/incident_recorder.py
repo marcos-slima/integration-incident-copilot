@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from app.admin.crypto import encrypt_evidence
 from app.config import settings
@@ -79,6 +79,7 @@ def build_incident_row(
     connector_source_system = final_state.get("connector_source_system") or getattr(
         connector, "source_system", None
     )
+    connector_error_code = getattr(connector, "error_code", None)
     return {
         "id": uuid.UUID(incident_id),
         "trace_id": response.trace_id,
@@ -94,7 +95,7 @@ def build_incident_row(
         "pii_detected": redacted_description != (request.description or ""),
         "redaction_applied": True,
         "latency_ms": latency_ms,
-        "error_codes": [connector.error_code] if getattr(connector, "error_code", None) else None,
+        "error_codes": [connector_error_code] if connector_error_code else None,
         "probable_root_cause": response.probable_root_cause,
         "model_confidence": response.model_confidence,
         "diagnosis_confidence": response.diagnosis_confidence,
@@ -129,7 +130,7 @@ def record_incident(**kwargs: Any) -> None:
         from app.services.incident_repository import Incident
 
         row = build_incident_row(**kwargs)
-        with _get_session_factory()() as session:
+        with cast(Any, _get_session_factory())() as session:
             session.add(Incident(**row))
             session.commit()
     except Exception:
@@ -179,7 +180,7 @@ def record_verification(
 
         from app.services.incident_repository import Incident
 
-        with _get_session_factory()() as session:
+        with cast(Any, _get_session_factory())() as session:
             result = session.execute(
                 update(Incident)
                 .where(Incident.id == parsed_id)
@@ -194,7 +195,7 @@ def record_verification(
         # rowcount 0 = o id nao existe na tabela (ex: incidente so gravado
         # no grafo, sem DATABASE_URL na epoca do diagnostico) - trata como
         # "nao gravado" para o endpoint poder avisar o operador.
-        return result.rowcount > 0
+        return cast(Any, result).rowcount > 0
     except Exception:
         _logger.exception(
             "[incidents] Falha ao gravar verificacao do incidente %s no PostgreSQL",

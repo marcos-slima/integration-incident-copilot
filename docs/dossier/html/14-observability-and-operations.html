@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 — Observability &amp; Operations · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="14-observability-operations">14 — Observability &amp; Operations</h1>
+<blockquote>
+<p><strong>Review note.</strong> The metrics route requires the optional dependency, <code>PROMETHEUS_ENABLED</code> and a configured Bearer token. Alerts and SLOs in this chapter are examples until provisioned and tested. <a href="referencias.html#packages-core-src-app-metrics-py">Metrics</a> · <a href="referencias.html#packages-core-src-app-main-py">Readiness</a>.</p>
+</blockquote>
+<p>IIC observes itself on three planes that answer different questions:</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Plane</th>
+<th>Question</th>
+<th>Technology</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Business / operational records</strong></td>
+<td>What incidents happened, how were they diagnosed, at what cost, were they correct?</td>
+<td>PostgreSQL <code>incidents</code> + Grafana (SQL)</td>
+</tr>
+<tr>
+<td><strong>Service metrics</strong></td>
+<td>Is the service healthy, fast and within budget right now?</td>
+<td>Prometheus <code>/metrics</code> (<code>iic_*</code>)</td>
+</tr>
+<tr>
+<td><strong>AI traces</strong></td>
+<td>Why did this diagnosis say this? Which node, prompt and score?</td>
+<td>Langfuse spans + scores, <code>trace_id</code> in the response</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="14-1-logs">14.1 Logs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Library</td>
+<td>Python <code>logging</code>, one logger per module</td>
+</tr>
+<tr>
+<td>Content policy</td>
+<td>Metadata only for events (CloudEvents <code>source</code>/<code>id</code>/<code>time</code>, never <code>data</code>); PII redacted before anything reaches a log or trace; escalation logged with <code>as_log_fields()</code> (verdict and numbers, no document content)</td>
+</tr>
+<tr>
+<td>Errors</td>
+<td>Unhandled exceptions get an <code>error_id</code> that is both logged with the stack trace and returned to the client</td>
+</tr>
+<tr>
+<td>Security signals</td>
+<td>Prompt-injection neutralisation logged as a warning with the field name; failed auth counted per scope and IP</td>
+</tr>
+<tr>
+<td>⚠️ Gaps</td>
+<td>Logs are plain text (no JSON formatter), there is no correlation-id field on every line, and no central log shipping is configured (on Kyma: telemetry module or SAP Cloud Logging)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="14-2-metrics">14.2 Metrics</h2>
+<p><em>Source: <a href="referencias.html#packages-core-src-app-metrics-py"><code>packages/core/src/app/metrics.py</code></a> (enabled with the <code>prometheus</code> extra; <code>/metrics</code> optionally protected by <code>METRICS_TOKEN</code>).</em></p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Type</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>iic_diagnosis_total</code></td>
+<td>Counter</td>
+<td>Throughput by domain/outcome</td>
+</tr>
+<tr>
+<td><code>iic_diagnosis_latency_seconds</code></td>
+<td>Histogram</td>
+<td>Latency SLI</td>
+</tr>
+<tr>
+<td><code>iic_diagnosis_verified_total</code></td>
+<td>Counter</td>
+<td>Verification loop activity</td>
+</tr>
+<tr>
+<td><code>iic_rule_engine_hit_total</code></td>
+<td>Counter</td>
+<td>Deflection rate (no LLM)</td>
+</tr>
+<tr>
+<td><code>iic_llm_requests_total</code>, <code>iic_llm_tokens_total</code>, <code>iic_llm_cost_usd_total</code></td>
+<td>Counters</td>
+<td>FinOps (DA-70)</td>
+</tr>
+<tr>
+<td><code>iic_llm_budget_deviation_ratio</code>, <code>iic_llm_budget_exceeded_total</code></td>
+<td>Gauge / Counter</td>
+<td>Estimate vs real cost (DA-67)</td>
+</tr>
+<tr>
+<td><code>iic_llm_fallback_total</code></td>
+<td>Counter</td>
+<td>Failover frequency (primary-provider health)</td>
+</tr>
+<tr>
+<td><code>iic_circuit_breaker_open_total</code></td>
+<td>Counter</td>
+<td>Dependency instability</td>
+</tr>
+<tr>
+<td><code>iic_connector_request_total</code></td>
+<td>Counter</td>
+<td>Connector traffic and failures</td>
+</tr>
+<tr>
+<td><code>iic_pii_detected_total</code>, <code>iic_redaction_applied_total</code>, <code>iic_sensitive_incident_total</code></td>
+<td>Counters</td>
+<td>Data-protection posture (SOC view)</td>
+</tr>
+<tr>
+<td>Standard HTTP metrics</td>
+<td>Instrumentator</td>
+<td>Request rate/latency per route (excludes <code>/health</code>, <code>/ready</code>, <code>/metrics</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="14-3-traces">14.3 Traces</h2>
+<ul>
+<li>Each graph node is wrapped in <code>observe_span</code> (a no-op when Langfuse is not configured, so missing telemetry never breaks the pipeline).</li>
+<li>The Langfuse client uses <code>mask=redact_pii_deep</code>, so captured state is redacted.</li>
+<li><code>model_confidence</code> and <code>diagnosis_confidence</code> are written as Langfuse scores; <code>/incidents/{id}/verify</code> can attach a feedback score using the returned <code>trace_id</code>.</li>
+<li>⚠️ No OpenTelemetry/W3C trace context. Traces stop at the IIC boundary and cannot be joined with CPI or ITSM traces.</li>
+</ul>
+<h2 id="14-4-dashboards">14.4 Dashboards</h2>
+<p><em>Source: <a href="referencias.html#deploy-grafana-dashboards"><code>deploy/grafana/dashboards/</code></a>, provisioned with a PostgreSQL datasource through a read-only role. The 45 SQL queries are executed in CI against a migrated database (<code>quality.yml</code> → <code>migrations_and_dashboards</code>).</em></p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dashboard</th>
+<th>Panels</th>
+<th>Audience</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IIC — COI/IOC: Integration Operations</td>
+<td>14</td>
+<td>Integration operations centre: volume, domains, escalation, latency</td>
+</tr>
+<tr>
+<td>IIC — iPaaS: Connector and Platform Health</td>
+<td>12</td>
+<td>Platform team: connectors, fallbacks, circuit breakers</td>
+</tr>
+<tr>
+<td>IIC — SOC: Security and Compliance</td>
+<td>10</td>
+<td>Security: sensitivity, PII, redaction, sovereignty</td>
+</tr>
+<tr>
+<td>IIC — Integrated systems × Incidents</td>
+<td>12</td>
+<td>Owners of each integrated system (correlation DA-50)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Admin API views complement them: <code>/admin/metrics/domains</code> (count, hit@1, latency, cost per domain — DA-87) and <code>/admin/api/usage</code>.</p>
+<h2 id="14-5-health-checks">14.5 Health checks</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Probe</th>
+<th>Semantics</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /health</code></td>
+<td>Liveness: process up; authenticated callers can inspect connector modes (<code>real</code>/<code>mock</code>/<code>misconfigured</code>)</td>
+<td>K8s liveness, compose smoke, UI status view</td>
+</tr>
+<tr>
+<td><code>GET /ready</code></td>
+<td>Readiness: probes each <strong>configured</strong> dependency (provider-aware: Ollama only if it is the provider) with <code>INFRA_PROBE_TIMEOUT</code>; 503 if any is degraded</td>
+<td>K8s readiness, rollout gate</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="14-6-slis-slos-and-slas">14.6 SLIs, SLOs and SLAs</h2>
+<p>No SLO has been agreed yet; there is no production. The SLIs are instrumented. Proposed starting SLOs for a pilot:</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>SLI</th>
+<th>Measurement</th>
+<th>Proposed SLO</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Availability of <code>/diagnose</code></td>
+<td>non-5xx / total, excluding 503 capacity rejections with <code>Retry-After</code></td>
+<td>99.5 % monthly</td>
+<td></td>
+</tr>
+<tr>
+<td>Latency, rule-engine path</td>
+<td><code>iic_diagnosis_latency_seconds</code> where provider = rule_engine</td>
+<td>p95 &lt; 2 s</td>
+<td>Measured qualitatively in UC-01</td>
+</tr>
+<tr>
+<td>Latency, LLM path</td>
+<td>same, LLM providers</td>
+<td>p95 &lt; 60 s (local), &lt; 20 s (cloud)</td>
+<td>promptfoo reference: ~22 s average per case, sequential, local model</td>
+</tr>
+<tr>
+<td>Grounded rate</td>
+<td>1 − <code>should_escalate</code> rate</td>
+<td>≥ 70 %</td>
+<td>Depends on corpus coverage</td>
+</tr>
+<tr>
+<td>Verified accuracy</td>
+<td><code>diagnosis_correct=true</code> / verified</td>
+<td>≥ 80 %</td>
+<td>Needs verification discipline</td>
+</tr>
+<tr>
+<td>Cost per diagnosis</td>
+<td><code>cost_usd</code> p95</td>
+<td>≤ USD 0.05 (cloud)</td>
+<td>Budget cap USD 1.00 is a safety net, not a target</td>
+</tr>
+</tbody>
+</table></div>
+<p>An SLA is a commercial commitment and is out of scope until there is a hosted offering. ⚠️</p>
+<h2 id="14-7-alerting">14.7 Alerting</h2>
+<p>⚠️ <strong>Gap.</strong> No alert rules are versioned. Minimum recommended set (PrometheusRule):</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>Condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>IICReadinessDegraded</code></td>
+<td><code>/ready</code> 503 for 5 min on &gt; 50 % of pods</td>
+</tr>
+<tr>
+<td><code>IICLLMFallbackSpike</code></td>
+<td><code>rate(iic_llm_fallback_total[10m])</code> &gt; baseline × 3</td>
+</tr>
+<tr>
+<td><code>IICCircuitOpen</code></td>
+<td><code>increase(iic_circuit_breaker_open_total[5m]) &gt; 0</code> for an LLM provider</td>
+</tr>
+<tr>
+<td><code>IICBudgetExceeded</code></td>
+<td><code>increase(iic_llm_budget_exceeded_total[1h]) &gt; 0</code></td>
+</tr>
+<tr>
+<td><code>IICLatencySLOBurn</code></td>
+<td>Multi-window burn rate on the latency SLO</td>
+</tr>
+<tr>
+<td><code>IICQueueBacklog</code></td>
+<td>RQ queue length &gt; N for 10 min</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="14-8-operating-the-system">14.8 Operating the system</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Symptom-based troubleshooting (API won't start, AMQP, Kyma CrashLoop/readiness, Redis/CB, RAG empty, LLM auth/<code>PolicyViolationError</code>, web search, frontend 401, image build, Neo4j, containers, k3d, language)</td>
+<td><a href="referencias.html#docs-troubleshooting-md"><code>docs/TROUBLESHOOTING.md</code></a> (13 sections)</td>
+</tr>
+<tr>
+<td>Effective LLM policy</td>
+<td><code>GET /llm/policy</code></td>
+</tr>
+<tr>
+<td>Routing dry-run for a given request</td>
+<td><code>/admin/api/routing/preview</code></td>
+</tr>
+<tr>
+<td>Connector modes</td>
+<td><code>GET /health</code></td>
+</tr>
+<tr>
+<td>Re-index knowledge</td>
+<td><code>python -m app.rag.ingest --target incidents [--reset]</code></td>
+</tr>
+<tr>
+<td>Contract drift run</td>
+<td><a href="referencias.html#scripts-check-contract-drift-py"><code>scripts/check_contract_drift.py</code></a></td>
+</tr>
+<tr>
+<td>Reports</td>
+<td><a href="referencias.html#scripts-generate-reports-py"><code>scripts/generate_reports.py</code></a> (compose <code>reporter</code> service), compliance export endpoint</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="14-9-example-an-incident-handled-end-to-end">14.9 Example: an incident handled end to end</h2>
+<p><strong>Incident → Detection → Diagnosis → Copilot analysis → Recommendation → Human decision → Resolution</strong>, using UC-02 (ServiceNow) with its observable signals:</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What happens</th>
+<th>Observable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Incident</td>
+<td>Salesforce→S/4 order sync fails; ServiceNow ticket <code>INC0010001</code> created</td>
+<td>ITSM</td>
+</tr>
+<tr>
+<td>Detection</td>
+<td>ITSM webhook posts a CloudEvent to <code>/events/incident</code></td>
+<td>202 + <code>job_id</code>; idempotency key <code>(source,id)</code></td>
+</tr>
+<tr>
+<td>Diagnosis start</td>
+<td>Worker runs <code>run_diagnosis</code>; supervisor → <code>saas</code></td>
+<td><code>iic_diagnosis_total</code>, Langfuse trace</td>
+</tr>
+<tr>
+<td>Copilot analysis</td>
+<td>ServiceNow connector fetches the ticket; RAG admits <code>servicenow_itsm_alert.md</code> (evidence 0.88); no rule → LLM via gateway (policy picks an eligible provider)</td>
+<td>Routing decision; <code>iic_llm_requests_total</code>, tokens, cost</td>
+</tr>
+<tr>
+<td>Recommendation</td>
+<td>Root cause + steps; <code>matched_source</code> verified; <code>model_confidence</code> 0.8, <code>diagnosis_confidence</code> ≈ 0.70; escalation <code>grounded</code></td>
+<td><code>incidents</code> row with provenance</td>
+</tr>
+<tr>
+<td>Human decision</td>
+<td>Analyst applies step 1, confirms the cause</td>
+<td><code>POST /incidents/{id}/verify</code> (<code>correct=true</code>)</td>
+</tr>
+<tr>
+<td>Resolution &amp; learning</td>
+<td>Ticket closed; verified cause stored (GraphRAG <code>VERIFIED_AS</code> if enabled)</td>
+<td><code>iic_diagnosis_verified_total</code>; SYSTEMS dashboard</td>
+</tr>
+</tbody>
+</table></div>
+<p>If the evidence had been weak (e.g. unknown identifier and no curated hit), the flow would branch at <em>Copilot analysis</em> to <strong>HITL</strong> (<code>/incidents/{id}/review</code>) <strong>before</strong> any paid LLM call.</p>
+<h2 id="14-10-rca-support-for-iic-itself">14.10 RCA support for IIC itself</h2>
+<p>An IIC failure can be reconstructed from the <code>incidents</code> row (provider, model, prompt digest, escalation reason, latency, cost), the Langfuse trace (spans per node, scores) and the routing decision (eligible/rejected providers with reasons). That combination is enough for a blameless postmortem on most AI-quality incidents. Infrastructure RCAs still lack central logs. ⚠️</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="13-testing-strategy.html">Previous · 13 — Testing Strategy</a><a href="15-performance-and-scalability.html">Next · 15 — Performance &amp; Scalability</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#14-1-logs">14.1 Logs</a></li><li class="h2"><a href="#14-2-metrics">14.2 Metrics</a></li><li class="h2"><a href="#14-3-traces">14.3 Traces</a></li><li class="h2"><a href="#14-4-dashboards">14.4 Dashboards</a></li><li class="h2"><a href="#14-5-health-checks">14.5 Health checks</a></li><li class="h2"><a href="#14-6-slis-slos-and-slas">14.6 SLIs, SLOs and SLAs</a></li><li class="h2"><a href="#14-7-alerting">14.7 Alerting</a></li><li class="h2"><a href="#14-8-operating-the-system">14.8 Operating the system</a></li><li class="h2"><a href="#14-9-example-an-incident-handled-end-to-end">14.9 Example: an incident handled end to end</a></li><li class="h2"><a href="#14-10-rca-support-for-iic-itself">14.10 RCA support for IIC itself</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

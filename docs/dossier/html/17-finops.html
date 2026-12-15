@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17 — FinOps / Cost Architecture · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="17-finops-cost-architecture">17 — FinOps / Cost Architecture</h1>
+<h2 id="17-1-cost-model">17.1 Cost model</h2>
+<p>🧮 <strong>Cost per incident</strong> = infrastructure share + LLM cost + external API cost</p>
+<ul>
+<li><strong>Infrastructure share</strong> = (pods × pod cost + Qdrant + Redis + Postgres + observability) ÷ incidents per period</li>
+<li><strong>LLM cost</strong> = P(LLM path) × Σ over calls (tokens_in × price_in + tokens_out × price_out)
+<ul>
+<li>P(LLM path) = 1 − P(rule hit) − P(HITL pre-check)</li>
+<li>calls per diagnosis ≥ 1 (ReAct steps, schema-less retry, failover)</li>
+</ul>
+</li>
+<li><strong>External APIs</strong> = connector calls (usually inside existing licences) + web search (free endpoint)</li>
+</ul>
+<p>The design attacks the dominant variable term, <strong>P(LLM path) × tokens × price</strong>, on every factor.</p>
+<h2 id="17-2-cost-components">17.2 Cost components</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Driver</th>
+<th>Current design</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compute (API)</td>
+<td>Replicas × 0.25–1 vCPU, 1.5–2 GiB</td>
+<td>HPA 2–6</td>
+<td><a href="referencias.html#deploy-kyma"><code>deploy/kyma/</code></a></td>
+</tr>
+<tr>
+<td>Compute (worker)</td>
+<td>1 replica, same size</td>
+<td>Fixed</td>
+<td><a href="referencias.html#deploy-kyma-worker-yaml"><code>deploy/kyma/worker.yaml</code></a></td>
+</tr>
+<tr>
+<td>Storage / DB</td>
+<td>Incidents (unbounded ⚠️), registry, usage</td>
+<td>Postgres optional</td>
+<td>ch. 08</td>
+</tr>
+<tr>
+<td>Vector DB</td>
+<td>Corpus size, replicas</td>
+<td>Qdrant single instance</td>
+<td>ch. 08</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>LLM egress, connector calls</td>
+<td>Small payloads, top-1 chunk</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Observability</td>
+<td>Traces volume, metrics cardinality</td>
+<td>Langfuse optional; metrics bounded by provider/model/domain labels</td>
+<td><a href="referencias.html#packages-core-src-app-metrics-py"><code>packages/core/src/app/metrics.py</code></a></td>
+</tr>
+<tr>
+<td><strong>LLM inference</strong></td>
+<td>Calls × tokens × price</td>
+<td>Local by default (zero marginal token cost); cloud under policy</td>
+<td>DA-20/26</td>
+</tr>
+<tr>
+<td>Embeddings</td>
+<td>Ingestion volume</td>
+<td>Local (Ollama/fastembed), one-off per corpus change</td>
+<td><a href="referencias.html#packages-core-src-app-rag-ingest-py"><code>packages/core/src/app/rag/ingest.py</code></a></td>
+</tr>
+<tr>
+<td>Third-party services</td>
+<td>Resend (e-mail), DuckDuckGo</td>
+<td>Minimal</td>
+<td>DA-55, DA-57</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="17-3-controls-already-implemented">17.3 Controls already implemented</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Mechanism</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Avoid the call</strong></td>
+<td>Rule engine (zero-token answers); HITL pre-check before any paid call on weak evidence</td>
+<td>DA-33, DA-75</td>
+</tr>
+<tr>
+<td><strong>Small prompts</strong></td>
+<td>Top-1 chunk; smart log truncation keeping exception lines</td>
+<td>DA-1, DA-30</td>
+</tr>
+<tr>
+<td><strong>Budget before the call</strong></td>
+<td>Per-diagnosis budget (<code>diagnosis_budget_usd</code> = 1.00, reserve 25 %); token estimate with <code>cl100k_base</code> (fallback <code>len//4</code>) × price; candidate ineligible if it does not fit</td>
+<td><a href="referencias.html#packages-core-src-app-llm-budget-py"><code>packages/core/src/app/llm/budget.py</code></a>; DA-67</td>
+</tr>
+<tr>
+<td><strong>Real metering after the call</strong></td>
+<td>Provider <code>usage_metadata</code> persisted; ledger with estimated vs actual cost and deviation ratio</td>
+<td><code>llm_usage</code>, <code>llm_budget_ledger</code>; DA-48</td>
+</tr>
+<tr>
+<td><strong>Cost-aware routing</strong></td>
+<td>Policy engine scores eligible candidates on cost and latency <strong>after</strong> hard constraints</td>
+<td><a href="referencias.html#packages-core-src-app-llm-routing-py"><code>packages/core/src/app/llm/routing.py</code></a>; DA-66/72</td>
+</tr>
+<tr>
+<td><strong>Monthly limits per model</strong></td>
+<td><code>llm_models.monthly_limit_tokens</code>; prices <code>price_in_per_1m</code> / <code>price_out_per_1m</code> from the registry</td>
+<td><a href="referencias.html#packages-core-src-app-admin-models-py"><code>packages/core/src/app/admin/models.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Visibility</strong></td>
+<td><code>iic_llm_cost_usd_total</code>, <code>iic_llm_tokens_total</code>, <code>iic_llm_budget_deviation_ratio</code>; <code>incidents.cost_usd</code>; <code>/admin/metrics/domains</code></td>
+<td>DA-70/87</td>
+</tr>
+<tr>
+<td><strong>CPU-only image</strong></td>
+<td>Torch CPU wheel removes ~4.5 GB of CUDA libraries from every image and pod</td>
+<td><a href="referencias.html#pyproject-toml"><code>pyproject.toml</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<p>⚠️ <strong>Price defaults.</strong> Without registry prices, the code uses a flat internal estimate of USD 0.01 per 1K tokens for <code>openai</code>/<code>azure_openai</code> (<a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py</code></a>, <a href="referencias.html#packages-core-src-app-llm-routing-py"><code>packages/core/src/app/llm/routing.py</code></a>). For a small model such as <code>gpt-4o-mini</code> this overestimates cost by a large factor, which can make the budget reject candidates that are in fact cheap. Production must load real prices into the registry.</p>
+<h2 id="17-4-local-vs-cloud-vs-sap-ai-core">17.4 Local vs cloud vs SAP AI Core</h2>
+<p><em>Source: <a href="referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a>. Its figures come from a single third-party aggregator; treat them as orders of magnitude.</em></p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Fixed cost</th>
+<th>Variable cost</th>
+<th>Fits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Self-hosted (local model)</td>
+<td>Hardware ~USD 3,500 (models up to ~30B class), energy USD 50–150/month</td>
+<td>~0 per token</td>
+<td>Sovereignty-sensitive, steady volume; break-even vs cloud API at moderate use in 6–12 months; above ~50–100M tokens/month</td>
+</tr>
+<tr>
+<td>Customer's existing OpenAI/Azure OpenAI</td>
+<td>None new</td>
+<td>Per token</td>
+<td>Customers already contracted; bursty or low volume</td>
+</tr>
+<tr>
+<td>SAP AI Core + mandatory HANA Cloud</td>
+<td>€36k–€480k/year HANA Cloud; mid-size AI Core ~€98k/year; year-1 range €130k–€270k</td>
+<td>Per GPU-hour / token</td>
+<td>BTP-committed landscapes wanting SAP-native governance</td>
+</tr>
+</tbody>
+</table></div>
+<p>⚠️ The TCO document is <strong>stale and needs a revision</strong> (also listed in <a href="referencias.html#docs-roadmap-md"><code>docs/ROADMAP.md</code></a>). It still names <code>qwen3-coder-next</code> as the default, calls the setup &quot;a proof of concept in production&quot;, and sizes hardware for ~30B models, while the canonical model is a 35B MoE running on 128 GB of unified memory.</p>
+<h2 id="17-5-illustrative-cost-per-incident">17.5 Illustrative cost per incident 🧮</h2>
+<p>Assumptions: 1,000 incidents/day; 50 % LLM path; ~3k tokens per LLM diagnosis (2.4k in / 0.6k out); 2 API pods + 1 worker. Prices are <strong>parameters</strong>, to be taken from the provider's current price list.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>LLM cost/day</th>
+<th>Infra (order)</th>
+<th>Cost per incident</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Local model</td>
+<td>≈ 0</td>
+<td>Amortised hardware + energy + K8s</td>
+<td>Dominated by infrastructure</td>
+</tr>
+<tr>
+<td>Cloud small model at P_in / P_out per 1M tokens</td>
+<td>500 × (2,400 × P_in + 600 × P_out) / 10⁶</td>
+<td>K8s only</td>
+<td>LLM share = that ÷ 1,000</td>
+</tr>
+<tr>
+<td>Same, but rule + HITL share drops from 50 % to 20 %</td>
+<td>× 1.6 (800 instead of 500 LLM diagnoses)</td>
+<td>—</td>
+<td>Shows what the deterministic path is worth</td>
+</tr>
+</tbody>
+</table></div>
+<p>The model makes the main point quantitatively. Each percentage point of rule-engine deflection and HITL pre-check removes LLM cost linearly. Model price matters less than <strong>how often the model is called</strong>.</p>
+<h2 id="17-6-finops-backlog">17.6 FinOps backlog</h2>
+<ol>
+<li>Load real provider prices into the registry; remove or flag the flat USD 0.01/1K default.</li>
+<li>Retention on <code>incidents</code>/usage tables (storage growth is unbounded today).</li>
+<li>Add a monthly cost dashboard (Grafana) from <code>llm_usage</code> with budget burn-down.</li>
+<li>Measure P(rule hit) and P(HITL) in a pilot; recalculate the break-even with real token counts.</li>
+<li>Prompt caching for providers that support it (the persona and template prefix is stable and versioned).</li>
+<li>Incident deduplication (chapter 15) as the main lever at scale.</li>
+</ol>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="16-resilience.html">Previous · 16 — Resilience, Fault Isolation &amp; Recovery</a><a href="18-technical-debt.html">Next · 18 — Technical Debt</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#17-1-cost-model">17.1 Cost model</a></li><li class="h2"><a href="#17-2-cost-components">17.2 Cost components</a></li><li class="h2"><a href="#17-3-controls-already-implemented">17.3 Controls already implemented</a></li><li class="h2"><a href="#17-4-local-vs-cloud-vs-sap-ai-core">17.4 Local vs cloud vs SAP AI Core</a></li><li class="h2"><a href="#17-5-illustrative-cost-per-incident">17.5 Illustrative cost per incident 🧮</a></li><li class="h2"><a href="#17-6-finops-backlog">17.6 FinOps backlog</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 — Performance &amp; Scalability · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="15-performance-scalability">15 — Performance &amp; Scalability</h1>
+<blockquote>
+<p><strong>Review note.</strong> Concurrency limits come from the runtime and manifests. The 10×/100×/1,000× numbers are planning scenarios. The local SlowAPI limiter uses per-process storage. <a href="referencias.html#packages-core-src-app-agent-graph-py">Graph</a> · <a href="referencias.html#packages-core-src-app-rate-limit-py">Rate limiter</a>.</p>
+</blockquote>
+<blockquote>
+<p><strong>Honesty note.</strong> No load test has produced recorded results yet: the harness <a href="referencias.html#packages-core-src-app-scripts-load-test-py"><code>packages/core/src/app/scripts/load_test.py</code></a> (DA-88) exists, but no run is on file. The figures below are either <strong>measured</strong> (📏, source cited) or <strong>derived</strong> (🧮, the formula and assumptions are stated). Derived figures are planning estimates to be replaced by measurements.</p>
+</blockquote>
+<h2 id="15-1-where-the-time-goes">15.1 Where the time goes</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Cost driver</th>
+<th>Reference figure</th>
+<th>Kind</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Edge, validation, supervisor</td>
+<td>CPU, trivial</td>
+<td>milliseconds</td>
+<td>🧮</td>
+</tr>
+<tr>
+<td>Connector fetch</td>
+<td>Remote API latency; HTTP timeout 10 s (OData), RFC 20 s</td>
+<td>Source-system dependent</td>
+<td>config</td>
+</tr>
+<tr>
+<td>Hybrid retrieval (Qdrant)</td>
+<td>Two prefetch legs × 20, RRF</td>
+<td>Tens of ms at the current corpus size</td>
+<td>🧮</td>
+</tr>
+<tr>
+<td>Cross-encoder rerank (CPU)</td>
+<td>Candidate pool size × model</td>
+<td>Full-corpus rerank: 2.0 s/query (benchmark); production pool is far smaller</td>
+<td>📏 <a href="referencias.html#docs-reranker-benchmark-md"><code>docs/RERANKER_BENCHMARK.md</code></a></td>
+</tr>
+<tr>
+<td>Rule engine</td>
+<td>28 bounded regexes</td>
+<td>Sub-millisecond</td>
+<td>🧮</td>
+</tr>
+<tr>
+<td><strong>LLM (ReAct, ≤ 8 steps)</strong></td>
+<td>Provider speed, tokens, tool calls</td>
+<td>~22 s average per promptfoo case (17 cases in 369.6 s, concurrency 1, local <code>qwen3.6:35b-a3b</code>; includes rule-resolved cases, so the LLM path is slower)</td>
+<td>📏 <a href="referencias.html#data-eval-promptfoo-qwen36-results-json"><code>data/eval/promptfoo_qwen36_results.json</code></a></td>
+</tr>
+<tr>
+<td>Persistence</td>
+<td>One insert, best-effort</td>
+<td>ms</td>
+<td>🧮</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Capacity hypothesis.</strong> LLM inference is expected to dominate the model path. A measured per-stage percentage requires traces from a representative workload. Every design choice that avoids the call (rule engine, HITL pre-check) is also a performance optimisation. ⚠️ The <a href="referencias.html#docs-roadmap-md"><code>docs/ROADMAP.md</code></a> target &quot;p95 ≤ 15 s&quot; is not compatible with the measured local-model average, and should become separate targets for the rule path and the LLM path (chapter 14 §14.6).</p>
+<h2 id="15-2-concurrency-model-and-current-limits">15.2 Concurrency model and current limits</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Graph invocations per process</td>
+<td>4 (semaphore + pool)</td>
+<td>Excess → 503 + <code>Retry-After</code></td>
+</tr>
+<tr>
+<td>API replicas</td>
+<td>2–6 (HPA, CPU 70 %)</td>
+<td>8–24 concurrent diagnoses cluster-wide</td>
+</tr>
+<tr>
+<td>Worker replicas</td>
+<td>1 (fixed)</td>
+<td>⚠️ Async/event throughput capped by one worker</td>
+</tr>
+<tr>
+<td>Sync rate limit</td>
+<td>10/min per identity (<code>/diagnose</code>, <code>/a2a</code>, <code>/events/incident</code>)</td>
+<td>Async REST and event submissions are subject to their own route limits; the queue decouples acceptance from work</td>
+</tr>
+<tr>
+<td>Diagnosis timeout</td>
+<td>180 s watchdog (thread not cancelled)</td>
+<td>A stuck call still holds a pool slot until it returns ⚠️</td>
+</tr>
+<tr>
+<td>Local LLM</td>
+<td>One Ollama host; 4 parallel slots on the Ollama server (the value <a href="referencias.html#packages-core-src-app-rag-ingest-py"><code>packages/core/src/app/rag/ingest.py</code></a> aligns its <code>MAX_WORKERS</code> with; a server-side setting, not read by IIC)</td>
+<td>The real ceiling for the local profile</td>
+</tr>
+</tbody>
+</table></div>
+<p>🧮 <strong>Per-pod throughput, LLM path:</strong> 4 slots ÷ ~22 s ≈ <strong>11 diagnoses/min</strong>, <em>if</em> the provider sustains 4 parallel requests at that speed. Rule path: hundreds per minute per pod, bounded by the rate limiter, not CPU.</p>
+<h2 id="15-3-bottlenecks-in-order">15.3 Bottlenecks, in order</h2>
+<ol>
+<li><strong>LLM provider throughput</strong> (local GPU host or cloud TPM quota).</li>
+<li><strong>Single RQ worker</strong> for async and event traffic.</li>
+<li><strong>CPU reranker inside each pod.</strong> It scales with replicas, but each replica pays ~1.5 GiB.</li>
+<li><strong>Per-identity rate limit</strong> for sync callers; that is intentional protection, not a defect.</li>
+<li>Qdrant, Postgres and Redis are not near their limits at the current corpus size and volume.</li>
+</ol>
+<h2 id="15-4-what-happens-at-10-100-1-000">15.4 What happens at 10×, 100×, 1,000×?</h2>
+<p>Assumed baseline for a mid-size AMS: <strong>1,000 integration incidents/day</strong> (~0.7/min average, peaks at 10× the average). The share answered without an LLM (rules) is unknown until a pilot; the scenarios assume <strong>50 %</strong>. 🧮</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Scale</th>
+<th>Volume</th>
+<th>What breaks first</th>
+<th>What the architecture already gives</th>
+<th>What must change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1×</strong></td>
+<td>1k/day; peaks ~7/min</td>
+<td>Nothing</td>
+<td>2 pods (8 slots), single worker, local or cloud LLM</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>10×</strong></td>
+<td>10k/day; peaks ~70/min, ~35/min needing LLM</td>
+<td>Local LLM (≈ 11/min per 4 slots); single worker</td>
+<td>HPA to 6 pods; queue absorbs bursts; cloud fallback for <strong>public</strong> data</td>
+<td>Worker autoscaling on queue depth (KEDA); 2–3 inference nodes or cloud capacity allowlisted for confidential data; record SLOs</td>
+</tr>
+<tr>
+<td><strong>100×</strong></td>
+<td>100k/day; peaks ~700/min</td>
+<td>LLM capacity and cost; reranker CPU; Postgres write/retention</td>
+<td>Stateless API; Redis-shared state; real metering</td>
+<td><strong>Alert-storm deduplication</strong> before diagnosis (fingerprint = interface + identifier + error code; diagnose once per cluster, fan out the answer); a dedicated inference tier (vLLM, batching); reranker as a separate service or GPU; <code>incidents</code> partitioned by month + retention; semantic cache for repeated fingerprints</td>
+</tr>
+<tr>
+<td><strong>1,000×</strong></td>
+<td>1M/day</td>
+<td>Not a diagnosis problem any more: it is noise. No AMS needs a million diagnoses; it needs a few thousand distinct problems found inside a million events</td>
+<td>Event-driven entry (AEM/AMQP) and idempotency already in place</td>
+<td>Correlation tier upstream (stream processing over the broker); topic partitioning per tenant/system; multi-region inference; per-tenant quotas and isolation; GraphRAG as the incident-cluster memory</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Order-of-magnitude cost check at 100×</strong> 🧮: 50k LLM diagnoses/day × ~3k tokens ≈ 150M tokens/day (~4.5B/month). That is far above the 50–100M tokens/month break-even cited in <a href="referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a> (single-source, order of magnitude), so a self-hosted inference tier, combined with deduplication, becomes the economic answer.</p>
+<h2 id="15-5-scaling-levers-available-today">15.5 Scaling levers available today</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Lever</th>
+<th>Type</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HPA on API pods</td>
+<td>Horizontal</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Redis-backed circuit breaker, idempotency and A2A tasks</td>
+<td>Enables horizontal scale</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Async queue (RQ)</td>
+<td>Load levelling</td>
+<td>✅ (worker scaling ⚠️)</td>
+</tr>
+<tr>
+<td>Rule engine short-circuit</td>
+<td>Demand reduction</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>HITL pre-check (no LLM on weak evidence)</td>
+<td>Demand reduction</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Per-diagnosis budget</td>
+<td>Cost containment</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Policy engine scoring (cost/latency preferences)</td>
+<td>Route to a cheaper or faster eligible model</td>
+<td>✅ (registry mode)</td>
+</tr>
+<tr>
+<td>Response or semantic caching</td>
+<td>Demand reduction</td>
+<td>❌ Not implemented (only model singletons are cached)</td>
+</tr>
+<tr>
+<td>Incident deduplication before diagnosis</td>
+<td>Demand reduction</td>
+<td>❌ Only event-level idempotency</td>
+</tr>
+<tr>
+<td>Vertical scaling</td>
+<td>Bigger GPU host for local inference</td>
+<td>Manual</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="15-6-performance-test-plan-to-close-the-gap">15.6 Performance test plan (to close the gap)</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Profile</th>
+<th>Target environment</th>
+<th>Pass criterion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Baseline latency</td>
+<td>100 sequential, 50 % rule / 50 % LLM</td>
+<td>k3d + local Ollama</td>
+<td>Publish p50/p95 per path</td>
+</tr>
+<tr>
+<td>Load</td>
+<td>10 concurrent sustained 15 min, async API</td>
+<td>k3d, 2→6 pods, worker scaled</td>
+<td>No 5xx except 503 with <code>Retry-After</code>; queue drains</td>
+</tr>
+<tr>
+<td>Stress</td>
+<td>Ramp until 503 rate &gt; 5 %</td>
+<td>k3d</td>
+<td>Identify the ceiling and the first bottleneck</td>
+</tr>
+<tr>
+<td>Soak</td>
+<td>4 h at 50 % of the ceiling</td>
+<td>k3d</td>
+<td>No memory growth (reranker + torch), stable p95</td>
+</tr>
+<tr>
+<td>Spike</td>
+<td>0 → 200 events in 10 s (alert storm)</td>
+<td>Event webhook + RQ</td>
+<td>Exactly-once diagnoses per event, no loss, backlog drains</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="14-observability-and-operations.html">Previous · 14 — Observability &amp; Operations</a><a href="16-resilience.html">Next · 16 — Resilience, Fault Isolation &amp; Recovery</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#15-1-where-the-time-goes">15.1 Where the time goes</a></li><li class="h2"><a href="#15-2-concurrency-model-and-current-limits">15.2 Concurrency model and current limits</a></li><li class="h2"><a href="#15-3-bottlenecks-in-order">15.3 Bottlenecks, in order</a></li><li class="h2"><a href="#15-4-what-happens-at-10-100-1-000">15.4 What happens at 10×, 100×, 1,000×?</a></li><li class="h2"><a href="#15-5-scaling-levers-available-today">15.5 Scaling levers available today</a></li><li class="h2"><a href="#15-6-performance-test-plan-to-close-the-gap">15.6 Performance test plan (to close the gap)</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

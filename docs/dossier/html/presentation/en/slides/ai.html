@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidence over self-assessment · IIC</title>
+<link rel="stylesheet" href="../../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../../index.html">Índice</a><a href="../../../index.html#capitulos">Capítulos</a><a href="../../../index.html#defesa">Defesa</a><a href="../../../index.html#apresentacoes">Apresentações</a><a href="../../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout wide"><div class="content"><div class="crumb"><a href="../../../index.html">Index</a><span>Slides EN</span><a href="../../pt-BR/slides/ai.html">Português (Brasil)</a></div><div class="slide"><section id="ai" style="background:#14213D;color:#F7F6F2;font-family:'IBM Plex Sans', Arial, sans-serif;padding:clamp(1rem,6cqw,5rem) 128px 160px;display:grid;grid-template-columns:640px 1fr;gap:96px;align-items:center">
+<div style="display:flex;flex-direction:column;gap:24px">
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);letter-spacing:3px;text-transform:uppercase;color:#E9A56B;font-weight:600">05 · AI architecture</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,3.27cqw,41.76px);font-weight:700;line-height:1.1;color:#F7F6F2">Evidence over self-assessment</h2>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.4;color:#C9D4E5">The model’s own confidence is never trusted. What the pipeline observed decides.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,2.00cqw,25.52px);font-weight:700;color:#E9A56B;width:72px">1</p>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.35">Rules first: 28 known errors answered without an LLM</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,2.00cqw,25.52px);font-weight:700;color:#E9A56B;width:72px">2</p>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.35">Weak evidence goes to a human before any LLM call</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,2.00cqw,25.52px);font-weight:700;color:#E9A56B;width:72px">3</p>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.35">Hybrid search with a multilingual reranker; one verifiable source in the prompt</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,2.00cqw,25.52px);font-weight:700;color:#E9A56B;width:72px">4</p>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.35">Confidence capped by evidence; invented sources discarded</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,2.00cqw,25.52px);font-weight:700;color:#E9A56B;width:72px">5</p>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.35">Model chosen on the real pipeline: 17 of 17 cases passed</p>
+</div>
+</div>
+<p style="position:absolute;left:clamp(1rem,6cqw,5rem);bottom:64px;width:1200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#A9B6CC">Integration Incident Copilot · Executive presentation</p>
+<p style="position:absolute;right:clamp(1rem,6cqw,5rem);bottom:64px;width:200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#A9B6CC;text-align:right">6</p>
+<details class="speaker"><summary>Speaker notes</summary><p>Tell the model story in two sentences. qwen3.6 was rejected once because it failed the critical case three times in a row with invalid JSON; after the prompt and structured-output path evolved, it passed 17 of 17 and became canonical. Same method both times: compared on the real pipeline, and a reproducible failure on a critical case disqualifies a model whatever its average.</p></details>
+</section>
+</div><nav class="pager" aria-label="Navegação entre documentos"><a href="architecture.html">Previous · A deterministic pipeline with the AI boxed into one step</a><a href="integration.html">Next · Multi-vendor by design, SAP-native where it matters</a></nav></div></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

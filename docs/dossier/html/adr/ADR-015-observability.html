@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-015 — Observability: Three Planes — SQL Records, Prometheus Metrics, Langfuse LLM Traces · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-015-observability-three-planes-sql-records-prometheus-metrics-langfuse-llm-traces">ADR-015 — Observability: Three Planes — SQL Records, Prometheus Metrics, Langfuse LLM Traces</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted; alerting and OTel pending</td>
+<td>Informal note 5 (Langfuse), DA-50, DA-51, DA-53, DA-70, DA-87</td>
+<td>ADR-004, ADR-021</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>Langfuse was configured from the start, but no code sent data to it (informal note 5). Dashboard SQL bugs silently broke whole panels (DA-50/51). An AI system needs to answer questions generic APM cannot: which prompt and model produced this answer, how confident was it and why, what did it cost, was it correct?</p>
+<h2 id="decision">Decision</h2>
+<p>Observe on three complementary planes:</p>
+<ol>
+<li><strong>Operational records</strong> in PostgreSQL (<code>incidents</code> with provenance, cost, latency, escalation, verification), visualised by <strong>Grafana dashboards over SQL</strong>. Their queries run in CI against a migrated DB.</li>
+<li><strong>Service metrics</strong> with Prometheus (<code>iic_*</code>: throughput, latency, rule hits, fallback, circuit opens, tokens, cost, budget deviation, PII/redaction counters).</li>
+<li><strong>LLM traces</strong> in Langfuse: spans per node, confidence scores, masked by <code>redact_pii_deep</code>, with <code>trace_id</code> returned in the response for feedback correlation.</li>
+</ol>
+<p>Telemetry is <strong>never</strong> on the critical path: missing Langfuse means a no-op decorator.</p>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Records + Prometheus + Langfuse</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>OpenTelemetry end to end (traces, metrics, logs)</td>
+<td>Dossier analysis; planned as an evolution</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Generic APM only (Datadog/New Relic)</td>
+<td>Dossier analysis; lacks prompt/score semantics, adds SaaS egress</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Logs only</td>
+<td>Dossier analysis</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>AI-specific insight (prompt, score, cost) · Business KPIs (accuracy, deflection) · Self-hostability/sovereignty · Cost · Correlation with external systems.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>Business KPIs (verified accuracy, deflection, cost per incident) live naturally in SQL rows with provenance; Grafana-on-Postgres needs no extra pipeline.</li>
+<li>Prometheus is the K8s-native standard for service health and SLOs.</li>
+<li>Langfuse provides LLM-specific trace semantics and is self-hostable.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AI-aware, sovereign observability</td>
+<td>Three tools instead of one</td>
+</tr>
+<tr>
+<td>KPIs from the same rows that form the audit trail</td>
+<td>No cross-system trace correlation (no W3C context)</td>
+</tr>
+<tr>
+<td>Tested dashboards</td>
+<td>No alerting rules yet</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Four Grafana dashboards (COI/IOC, iPaaS, SOC, Systems) read through a read-only DB role.</li>
+<li><code>/admin/metrics/domains</code> complements dashboards for per-domain hit@1, latency and cost.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>Detection in production depends on humans watching dashboards until alerts exist.</li>
+<li>Plain-text logs without a correlation id on every line.</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-metrics-py"><code>packages/core/src/app/metrics.py</code></a>, <a href="../referencias.html#deploy-grafana-dashboards"><code>deploy/grafana/dashboards/</code></a>, <a href="../referencias.html#deploy-grafana-provisioning-datasources-postgres-yml"><code>deploy/grafana/provisioning/datasources/postgres.yml</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py</code></a> (<code>observe_span</code>, <code>score_current_trace</code>), <a href="../referencias.html#packages-core-src-app-redaction-py"><code>packages/core/src/app/redaction.py::redact_pii_deep</code></a></li>
+<li>📏 CI <code>migrations_and_dashboards</code> (45 queries)</li>
+<li>✅ <a href="../referencias.html#tests-test-metrics-finops-py"><code>tests/test_metrics_finops.py</code></a>, <a href="../referencias.html#tests-test-domain-metrics-py"><code>tests/test_domain_metrics.py</code></a></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Pilot with on-call duty → versioned alert rules (PrometheusRule) and SLO burn-rate alerts.</li>
+<li>Need to join IIC traces with CPI/ITSM → OTel instrumentation; Langfuse can ingest OTel.</li>
+<li>Kyma go-live → ship logs to the Kyma telemetry module / SAP Cloud Logging.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-014-identity.html">Previous · ADR-014 — Identity: Credential per Surface, Session Cookies for Humans, No Silent Open Mode</a><a href="ADR-016-cicd.html">Next · ADR-016 — CI/CD: GitHub Actions with Machine-Verified Invariants (&quot;Documentation as Tested Code&quot;)</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

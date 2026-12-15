@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 2 — Solution Architecture Questions · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/02-perguntas-arquitetura.html">Português (Brasil)</a></div><article><h1 id="level-2-solution-architecture-questions">Level 2 — Solution Architecture Questions</h1>
+<h2 id="q2-1-explain-the-architecture">Q2.1 — Explain the architecture.</h2>
+<p><strong>Short answer.</strong> It's a modular monolith with a deterministic agentic pipeline. Five channels feed one LangGraph state machine: supervisor → connector → retrieval → specialist → report. The specialist runs the rule engine, then an evidence check, then (only if justified) a bounded ReAct LLM call through a single AI Gateway, then guardrails. Everything around the LLM is code. Optional services (Postgres, Redis, Neo4j, Langfuse) add capabilities without being required to run.</p>
+<p><strong>Deep answer.</strong></p>
+<ul>
+<li><strong>Edge:</strong> REST, events, MCP, A2A, admin; a credential per surface; rate limits; bulkhead of 4 per pod.</li>
+<li><strong>Orchestration:</strong> <code>run_diagnosis</code> with admission control and a 180 s watchdog; the graph shape is decided once at build time (GraphRAG on/off).</li>
+<li><strong>Knowledge:</strong> Qdrant hybrid (dense + BM25, RRF), cross-encoder rerank, calibrated admission, reference fallback.</li>
+<li><strong>Reasoning:</strong> 28 rules; escalation pre-check; personas; versioned prompt; structured output.</li>
+<li><strong>AI control plane:</strong> sensitivity × real origin policy, budget per diagnosis, circuit breakers, typed failover, real metering.</li>
+<li><strong>Trust layer:</strong> evidence list with trust levels, two confidences, escalation reason, XAI explanation, AI warning.</li>
+<li><strong>Persistence:</strong> incident provenance (optional Postgres), Fernet-encrypted evidence.</li>
+</ul>
+<p><strong>Rationale.</strong> The LLM is the least reliable component, so it is boxed in: one call site, one gateway, checks before and after.</p>
+<p><strong>Trade-offs.</strong> One deployable unit means no independent scaling per stage, but the stages share state and are sequential anyway.</p>
+<p><strong>Evidence.</strong> ch. 04 (generated graph), ADR-001, <a href="../referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::build_graph</code></a>.</p>
+<p><strong>Follow-ups.</strong> &quot;Why a monolith?&quot; (Q2.2) · &quot;Why LangGraph?&quot; (Q3.2)</p>
+<hr />
+<h2 id="q2-2-why-did-you-choose-this-architecture">Q2.2 — Why did you choose this architecture?</h2>
+<p><strong>Short answer.</strong> Because the requirements were auditability, reproducibility, low cost for known errors, deployability without SAP AI Core, and operability by one person. A deterministic state machine in one deployable meets all five. Microservices would have added distributed failure modes with no scaling benefit, and an autonomous agent would have made behaviour and cost unpredictable.</p>
+<p><strong>Rationale.</strong> The decisions that must be identical on replay (routing, rules, evidence, escalation, data policy) are code. The one thing rules cannot do, explaining novel incidents, is delegated to the LLM under constraints.</p>
+<p><strong>Evidence.</strong> ADR-001 (criteria table); ch. 05 §5.1.</p>
+<p><strong>Follow-ups.</strong> &quot;When would you split it?&quot; → when one stage needs its own scaling or runtime, e.g. reranker on GPU or a shared inference tier (ADR-001 revisit criteria).</p>
+<hr />
+<h2 id="q2-3-what-alternatives-did-you-evaluate">Q2.3 — What alternatives did you evaluate?</h2>
+<p><strong>Short answer.</strong> Five families. (1) Microservices per stage. (2) An autonomous LLM agent planning its own tools. (3) Rules or workflow only. (4) SaaS AIOps or a fully SAP AI Core-native build. (5) The chosen hybrid: deterministic pipeline with a bounded LLM. Within the design, many component alternatives are recorded in the decision log, including models compared with promptfoo, <code>aiormq</code> replaced by qpid-proton, label-based vs origin-based sovereignty, and threshold before vs after the reranker.</p>
+<p><strong>Why not AI Core-native.</strong> It requires BTP plus HANA Cloud, which excludes the ECC-on-premise and no-budget segment the product exists for. It remains reachable: Generative AI Hub could become another origin behind the gateway.</p>
+<p><strong>Evidence.</strong> ADR-001 alternatives; ADR-007; ADR-005; ADR-013; ADR-008.</p>
+<p><strong>Follow-ups.</strong> &quot;Which alternative was closest?&quot; → pgvector instead of Qdrant (ADR-009); I'd reconsider it if consolidating stores became the priority.</p>
+<hr />
+<h2 id="q2-4-what-are-the-major-architectural-trade-offs">Q2.4 — What are the major architectural trade-offs?</h2>
+<p><strong>Short answer.</strong> Five:</p>
+<ol>
+<li><strong>Determinism over autonomy:</strong> predictable and auditable, less flexible on novel investigations.</li>
+<li><strong>Top-1 context over recall:</strong> verifiable citations, but no multi-document reasoning.</li>
+<li><strong>Fail-closed sovereignty over availability:</strong> some requests fail rather than leak.</li>
+<li><strong>Optional infrastructure over guarantees:</strong> &quot;clone and run&quot;, but weaker guarantees without Redis/Postgres.</li>
+<li><strong>Recommend over act:</strong> no operational risk, but no automated remediation.</li>
+</ol>
+<p><strong>Evidence.</strong> ADR-001, ADR-008, ADR-013, ADR-019, ADR-011 (trade-off tables).</p>
+<p><strong>Follow-ups.</strong> &quot;Which trade-off would you revisit first?&quot; → top-1 context, once the corpus is large enough to measure multi-chunk benefit (TD-09).</p>
+<hr />
+<h2 id="q2-5-draw-the-deployment">Q2.5 — Draw the deployment.</h2>
+<p><strong>Short answer.</strong> One image, two roles (API and RQ worker). On Kyma: APIRule → Service → API pods (HPA 2–6), one worker, ConfigMap and Secret, with Qdrant and Redis provisioned separately and the LLM external (OpenAI primary, Azure OpenAI allowlisted for confidential data). Locally it's Compose profiles; on k3d, the same Kyma base with an overlay that adds Qdrant and Redis.</p>
+<p><strong>Trade-offs.</strong> The Kyma profile currently has no Postgres, so there's no audit trail there; that's the first thing to add for a pilot.</p>
+<p><strong>Evidence.</strong> ch. 04 §4.6; <a href="../referencias.html#deploy-kyma"><code>deploy/kyma/</code></a>; <a href="../referencias.html#deploy-local"><code>deploy/local/</code></a>.</p>
+<hr />
+<h2 id="q2-6-what-is-the-most-important-architecture-principle-in-iic">Q2.6 — What is the most important architecture principle in IIC?</h2>
+<p><strong>Short answer.</strong> <em>Evidence over self-assessment.</em> The LLM's confidence is never trusted on its own. Confidence is capped by what the pipeline observed, a cited source must have been retrieved, and escalation is decided from observable facts. Everything else follows from that.</p>
+<p><strong>Evidence.</strong> invariant 4; <a href="../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_assemble_evidence</code></a>; <a href="../referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py::compute_escalation_signal</code></a>.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="01-executive-questions.html">Previous · Level 1 — Executive Questions</a><a href="03-software-questions.html">Next · Level 3 — Software Architecture Questions</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#q2-1-explain-the-architecture">Q2.1 — Explain the architecture.</a></li><li class="h2"><a href="#q2-2-why-did-you-choose-this-architecture">Q2.2 — Why did you choose this architecture?</a></li><li class="h2"><a href="#q2-3-what-alternatives-did-you-evaluate">Q2.3 — What alternatives did you evaluate?</a></li><li class="h2"><a href="#q2-4-what-are-the-major-architectural-trade-offs">Q2.4 — What are the major architectural trade-offs?</a></li><li class="h2"><a href="#q2-5-draw-the-deployment">Q2.5 — Draw the deployment.</a></li><li class="h2"><a href="#q2-6-what-is-the-most-important-architecture-principle-in-iic">Q2.6 — What is the most important architecture principle in IIC?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

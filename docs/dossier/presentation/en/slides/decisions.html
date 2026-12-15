@@ -1,0 +1,16 @@
+<section id="decisions" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:28px;letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">10 · Architecture decisions</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:700;line-height:1.1;color:#14213D">Every major choice is recorded and revisitable</h2>
+</div>
+<p style="font-size:32px;line-height:1.4;color:#4A5568">About 90 decision records, consolidated into 21 ADRs. Three that changed the design after a real defect:</p>
+<table style="font-family:'IBM Plex Sans', Arial, sans-serif;font-size:28px;color:#14213D">
+<tr style="background:#E4E8F0"><th style="width:22%">Area</th><th style="width:39%">Before</th><th style="width:39%">After</th></tr>
+<tr><td>Retrieval</td><td>Score threshold applied before the reranker</td><td>Every candidate reranked; threshold applied after</td></tr>
+<tr><td>Data policy</td><td>Provider chosen by its label</td><td>Decided on the real endpoint, fail-closed</td></tr>
+<tr><td>Human review</td><td>LLM called, then its answer discarded</td><td>Human asked before any LLM call</td></tr>
+</table>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#5A6478">Integration Incident Copilot · Executive presentation</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;color:#5A6478;text-align:right">11</p>
+<aside>Each row is a decision that fixed a defect found in practice. Before the change, a document with a strong keyword match but a moderate vector score never reached the reranker. A provider label like “openai” could hide a different endpoint, and an unknown mode used to fail open. And the graph paid for LLM answers that weak evidence then forced it to discard. Each ADR records the options, the criteria, the trade-off and when to revisit.</aside>
+</section>

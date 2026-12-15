@@ -1,0 +1,52 @@
+<section id="architecture" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:28px;letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">04 · Architecture</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:700;line-height:1.1;color:#14213D">A deterministic pipeline with the AI boxed into one step</h2>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:24px">
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">1 · code</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Supervisor</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Routes to SAP, SaaS or generic</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">2 · code</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Connector</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Facts from the source system</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">3 · models, no sampling</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Hybrid RAG</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Dense + BM25, reranked</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">4 · code</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Rule engine</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">28 known errors, no LLM</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">5 · code</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Evidence check</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Weak evidence goes to a human</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#14213D;padding:28px 32px;border-radius:12px">
+<p style="font-size:24px;color:#E9A56B;font-weight:600">6 · probabilistic</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600;color:#F7F6F2">LLM via gateway</h3>
+<p style="font-size:24px;line-height:1.35;color:#C9D4E5">Policy, budget, failover</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">7 · code</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Guardrails</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Caps and source check</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">8 · code</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Report</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Sources and trust levels</p>
+</div>
+</div>
+<p style="font-size:32px;line-height:1.4;color:#14213D">One image, two roles (API and worker). Kubernetes-ready for SAP BTP Kyma.</p>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#5A6478">Integration Incident Copilot · Executive presentation</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;color:#5A6478;text-align:right">5</p>
+<aside>Walk left to right, top to bottom. Seven of the eight steps are code; only step 6 is probabilistic. The key line: everything that must be identical on replay is code, and the LLM writes the explanation. It is a modular monolith on purpose: the stages share one state and run in seconds, so splitting them into services would add failure modes without a scaling benefit.</aside>
+</section>

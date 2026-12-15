@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-010 — Agent Architecture: Deterministic Supervisor, Domain Specialists, Bounded ReAct, Human-in-the-Loop · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-010-agent-architecture-deterministic-supervisor-domain-specialists-bounded-react-human-in-the-loop">ADR-010 — Agent Architecture: Deterministic Supervisor, Domain Specialists, Bounded ReAct, Human-in-the-Loop</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-22, DA-44, DA-63, DA-69, DA-75</td>
+<td>ADR-001, ADR-011, ADR-012</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>A single diagnosis node with a fixed &quot;SAP integration specialist&quot; persona handled every incident, so a Salesforce webhook incident got OData/IDoc/RFC expertise (DA-22). Later, when evidence was weak the graph still called the LLM and then discarded its result, paying for inference that was never used (DA-75).</p>
+<h2 id="decision">Decision</h2>
+<ul>
+<li><strong>Supervisor</strong> classifies the domain (<code>sap</code> / <code>saas</code> / <code>generic</code>) <strong>deterministically</strong> from the YAML skill index (no LLM), before the connector runs.</li>
+<li><strong>Three specialists</strong> share one core (<code>_run_diagnosis_agent</code>) and differ only in persona.</li>
+<li>Inside each specialist, the sequence is <strong>rule engine → escalation pre-check → (HITL) or bounded ReAct (≤ 8 steps, one optional tool) → guardrails</strong>.</li>
+<li><strong>HITL:</strong> when the escalation signal fires, the node calls <code>interrupt()</code> <strong>before</strong> any LLM call (with checkpointing). A reviewer resumes via <code>POST /incidents/{id}/review</code> with approve, edit or reject.</li>
+</ul>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Deterministic supervisor + persona specialists + bounded ReAct + HITL before LLM</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>LLM-based router/supervisor</td>
+<td>Rejected in DA-22 (cost, non-determinism)</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Single generic agent</td>
+<td>Original design; rejected in DA-22</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Collaborative multi-agent (debate, critic agents)</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>E</td>
+<td>HITL after the LLM call</td>
+<td>Previous behaviour, rejected in DA-75 (paid inference discarded)</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Escalation driven by the LLM's self-reported confidence</td>
+<td>Rejected (DA-16/44: self-assessment unreliable)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Reproducible routing · Domain-appropriate expertise · Cost per incident · Human accountability on weak evidence · Testability · Latency.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>Routing is a lookup on <code>interface_type</code> (plus keyword fallback). An LLM router would add cost and variance to a decision code can make perfectly.</li>
+<li>Personas are the cheapest way to get domain expertise: one prompt template, three expert framings.</li>
+<li>Agency is confined to deciding whether external context is needed (web tool), with a step limit, so cost and runtime stay bounded.</li>
+<li>Deciding to involve a human <strong>before</strong> spending on inference both saves cost and keeps the reviewer from anchoring on a weak AI answer.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Deterministic, testable routing</td>
+<td>Classification limited to <code>interface_type</code> and ~11 SAP keywords (DA-22 limitation)</td>
+</tr>
+<tr>
+<td>Bounded cost and runtime</td>
+<td>Less autonomous investigation</td>
+</tr>
+<tr>
+<td>Human accountability on weak evidence</td>
+<td>Real pause requires <code>CHECKPOINTING_ENABLED</code> (Postgres); otherwise a pending report</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Adding a domain = YAML + persona, no graph change (DA-63).</li>
+<li><code>agent_domain</code>, <code>llm_provider_used</code>, escalation reason are exposed in the response (transparency).</li>
+<li>With a demo connector and no RAG hit, the pre-check routes to HITL without calling the LLM (expected; visible in demos).</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>No measurement yet that the SAP persona beats the generic one on real SAP cases (DA-22 limitation 3).</li>
+<li>Escalation thresholds uncalibrated (TD-07).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-agent-supervisor-py"><code>packages/core/src/app/agent/supervisor.py::classify_domain</code></a>, <a href="../referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::_route_to_specialist</code></a>, <a href="../referencias.html#packages-core-src-app-agent-prompts-py"><code>packages/core/src/app/agent/prompts.py::persona_for</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py::compute_escalation_signal</code></a>, <a href="../referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py::Reason</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py::review_incident_endpoint</code></a>, <a href="../referencias.html#packages-core-src-app-models-models-py"><code>packages/core/src/app/models/models.py::ReviewIncidentRequest</code></a></li>
+<li>✅ <a href="../referencias.html#tests-test-supervisor-py"><code>tests/test_supervisor.py</code></a>, <a href="../referencias.html#tests-test-nodes-multiagent-py"><code>tests/test_nodes_multiagent.py</code></a>, <a href="../referencias.html#tests-test-hitl-py"><code>tests/test_hitl.py</code></a>, <a href="../referencias.html#tests-test-escalation-py"><code>tests/test_escalation.py</code></a></li>
+<li>📏 DA-44 empirical run (2026-09-28): weak curated evidence caught by <code>curated_tier_weak</code>; IDoc 51 control <code>grounded</code></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Evaluation shows persona specialists add no measurable value → collapse to one specialist (simpler).</li>
+<li>A class of incidents needs multi-step investigation across systems → add a dedicated investigative sub-agent with its own bounded loop and evaluation.</li>
+<li>Verified data allows calibrating escalation → replace thresholds with a fitted model.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-009-vector-store.html">Previous · ADR-009 — Vector Store: Qdrant with Native Hybrid (Dense + Sparse) Search</a><a href="ADR-011-tool-architecture.html">Next · ADR-011 — Tool Architecture: Minimal Read-Only Tools, Declarative Capability Contracts, Fail-Closed Enforcement</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-020 — Resilience: Fail-Soft for Availability, Fail-Closed for Security, Typed Failure Handling · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-020-resilience-fail-soft-for-availability-fail-closed-for-security-typed-failure-handling">ADR-020 — Resilience: Fail-Soft for Availability, Fail-Closed for Security, Typed Failure Handling</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-20, DA-21, DA-35, DA-41, DA-65, DA-68, DA-69, connector contract (DA-59)</td>
+<td>ADR-013, ADR-019</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>IIC depends on up to eight external services (LLM providers, Qdrant, Neo4j, Redis, Postgres, Langfuse, source systems, brokers). Lessons recorded:</p>
+<ul>
+<li>Broad <code>except</code> clauses would hide real bugs behind fallbacks. A malformed JSON response or a Cypher syntax error is <strong>our</strong> defect, not an outage (DA-20/21).</li>
+<li><code>/health</code> originally always probed Ollama, so pods using OpenAI stayed NotReady forever (DA-39).</li>
+<li>A Qdrant outage made <code>/diagnose</code> fail even though rules could still answer (DA-65).</li>
+</ul>
+<h2 id="decision">Decision</h2>
+<ol>
+<li><strong>Classify failures</strong> into a closed taxonomy (<code>transient</code>, <code>rate_limited</code>, <code>unavailable</code>, <code>timeout</code>, <code>context_limit</code>, <code>output_limit</code>, <code>budget_exhausted</code>, <code>validation_error</code>, <code>quality_failure</code>). Only the first four are retried, with backoff and failover.</li>
+<li><strong>Fallback only on transport/availability failures</strong>; application errors always propagate. Neo4j degradation is limited to <code>(DriverError, TransientError)</code>.</li>
+<li><strong>Circuit breakers</strong> per LLM provider and per source system (Redis-shared). 401/403 never open a circuit.</li>
+<li><strong>Graceful degradation</strong> of optional knowledge sources (Qdrant → <code>[]</code>, Neo4j → skip), with confidence caps reflecting the missing evidence.</li>
+<li><strong>Fail-closed for security</strong> even during outages: no eligible provider ⇒ explicit error, never a non-allowlisted cloud.</li>
+<li><strong>Provider-aware readiness</strong> probing only configured dependencies; liveness separate.</li>
+</ol>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Typed failures, transport-only fallback, circuits, degradation, fail-closed security</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Catch-all fallback on any exception</td>
+<td>Rejected in DA-20/21 (masks bugs)</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Fail fast on any dependency outage</td>
+<td>Dossier analysis; poor availability</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Retry everything with backoff</td>
+<td>Rejected in DA-68 (context/budget errors cannot be fixed by retrying)</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Fallback to any provider during outages</td>
+<td>Rejected in DA-26/43 (leak risk)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Availability of useful answers · Bug visibility · Data-protection guarantees under failure · Cost of retries · Operational clarity.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>Distinguishing <em>outage</em> from <em>bug</em> is the core of the design: outages degrade, bugs surface.</li>
+<li>Retrying a non-retryable class only burns budget and latency; a closed taxonomy makes the policy explicit and testable.</li>
+<li>Availability never outranks sovereignty.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Useful answers in degraded modes</td>
+<td>Answers with lower confidence and more HITL during outages</td>
+</tr>
+<tr>
+<td>Visible defects</td>
+<td>Some requests fail that a permissive fallback would have &quot;answered&quot;</td>
+</tr>
+<tr>
+<td>No leak under failure</td>
+<td>Explicit errors when no eligible provider exists</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Degradation ladder L0–L4 (chapter 16) is a direct result of these rules.</li>
+<li>Graph watchdog (180 s) bounds client wait, but cannot cancel the worker thread (TD-05).</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>No chaos experiments or DR drills yet; no backups (chapter 16).</li>
+<li>Single local inference host and single worker are SPOFs.</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-llm-failures-py"><code>packages/core/src/app/llm/failures.py::classify_failure</code></a>, <a href="../referencias.html#packages-core-src-app-llm-factory-py"><code>packages/core/src/app/llm/factory.py::TRANSPORT_FAILURE_EXCEPTIONS</code></a>, <a href="../referencias.html#packages-core-src-app-circuit-breaker-py"><code>packages/core/src/app/circuit_breaker.py</code></a>, <a href="../referencias.html#packages-core-src-app-connectors-base-py"><code>packages/core/src/app/connectors/base.py::circuit_breaker_guard</code></a></li>
+<li>✅ <a href="../referencias.html#tests-test-llm-failures-py"><code>tests/test_llm_failures.py</code></a>, <a href="../referencias.html#tests-test-llm-factory-py"><code>tests/test_llm_factory.py</code></a>, <a href="../referencias.html#tests-test-da65-rag-degradation-py"><code>tests/test_da65_rag_degradation.py</code></a>, <a href="../referencias.html#tests-test-nodes-graph-degradation-py"><code>tests/test_nodes_graph_degradation.py</code></a>, <a href="../referencias.html#tests-test-connector-circuit-breaker-py"><code>tests/test_connector_circuit_breaker.py</code></a>, <a href="../referencias.html#tests-test-graph-timeout-py"><code>tests/test_graph_timeout.py</code></a></li>
+<li>📏 k3d: readiness gating during rollout</li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Pilot SLOs defined → chaos tests (kill Qdrant/Redis/Ollama under load) and failover drills as release criteria.</li>
+<li>Async LLM client with cancellation available → replace the thread watchdog.</li>
+<li>Multi-region → regional failover of inference and stores.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-019-scalability.html">Previous · ADR-019 — Scalability: Stateless API Replicas, Shared State in Redis, Bulkheads, Queue-Based Load Levelling</a><a href="ADR-021-cost-optimization.html">Next · ADR-021 — Cost Optimization: Avoid the Call, Budget Before It, Meter After It, Route by Cost Within Policy</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

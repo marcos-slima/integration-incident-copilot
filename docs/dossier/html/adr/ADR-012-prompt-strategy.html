@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-012 — Prompt Strategy: Versioned Prompt Artefact, Persona Template, Structured Output, Guardrails in Code · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-012-prompt-strategy-versioned-prompt-artefact-persona-template-structured-output-guardrails-in-code">ADR-012 — Prompt Strategy: Versioned Prompt Artefact, Persona Template, Structured Output, Guardrails in Code</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-1, DA-3, DA-15/16, DA-25, DA-53, DA-71, DA-74, DA-76, DA-83</td>
+<td>ADR-007, ADR-008, ADR-010</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>Several lessons came from real failures:</p>
+<ul>
+<li>Instructions in the prompt did not reliably stop the model from overstating confidence or citing documents it never received (DA-3).</li>
+<li><code>Field(description=...)</code> metadata did not influence Ollama's structured output, while explicit prompt instructions did.</li>
+<li>Prompt text was edited without re-evaluation, so a &quot;measured&quot; quality claim silently stopped being true (DA-53).</li>
+<li>Answers had to come back in the user's language (DA-74).</li>
+</ul>
+<h2 id="decision">Decision</h2>
+<ol>
+<li>The prompt is a <strong>versioned artefact</strong> (<code>PromptSpec</code>: version + SHA digest over template, slots, schema fingerprint and locale). Provenance (<code>llm_model</code>, <code>prompt_version</code>, <code>prompt_digest</code>) is returned and persisted. A gate fails if the digest differs from the measured baseline.</li>
+<li><strong>One template + three personas.</strong> The output language comes from a per-locale instruction.</li>
+<li><strong>Structured output</strong> (<code>DiagnosisModel</code>) via <code>response_format</code>, with field descriptions written deliberately because they are the model's only semantic guidance.</li>
+<li><strong>Context engineering:</strong> top-1 chunk, connector facts, smart log truncation, and untrusted blocks sanitised and delimited.</li>
+<li><strong>Guardrails live in code, not in the prompt:</strong> evidence ceiling, fallback cap, no-context cap, cited-source verification.</li>
+<li>When the rule engine answers, <code>prompt_version</code> and <code>prompt_digest</code> are <strong>NULL</strong>, because no prompt produced the answer (invariant 21).</li>
+</ol>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Versioned prompt + persona template + structured output + code guardrails</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Prompt-only guardrails (&quot;only cite retrieved documents&quot;, &quot;be conservative&quot;)</td>
+<td>Rejected in DA-3</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Free-text output parsed by regex</td>
+<td>Kept only as a fallback chain</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Prompt management in an external tool (e.g. Langfuse prompts) without digest gating</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Few-shot examples per domain</td>
+<td>Dossier analysis; not adopted (context cost, top-1 strategy)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Reliability of constraints · Detectability of changes · Reproducibility · Token cost · Language support · Auditability per answer.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>A constraint that must hold every time belongs in code, where it can be tested. The prompt only asks for the best explanation.</li>
+<li>A digest-gated prompt turns &quot;we measured this prompt&quot; from a claim into an invariant.</li>
+<li>Structured output makes downstream guardrails possible (typed fields) and validates confidence ranges at the source.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Guarantees independent of model obedience</td>
+<td>Some answers are capped even when the model was right</td>
+</tr>
+<tr>
+<td>Change detection</td>
+<td>Every prompt edit costs a promptfoo run</td>
+</tr>
+<tr>
+<td>Typed, parseable output</td>
+<td>Models with weak JSON adherence are disqualified (DA-8 history)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>The fallback chain for structured output (schema → schema-less → regex → <code>_fallback_diagnosis</code>) guarantees an answer.</li>
+<li><code>ai_warning</code> and the XAI <code>explanation</code> are part of the response contract (DA-76/83).</li>
+<li>The prompt baseline file stores per-locale digests.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>Guardrail thresholds (<code>+0.25</code> margin, 0.4, 0.3) are policy choices, not learned values.</li>
+<li>Delimiting untrusted content reduces injection risk but cannot eliminate it.</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-agent-prompts-py"><code>packages/core/src/app/agent/prompts.py::PromptSpec</code></a>, <a href="../referencias.html#packages-core-src-app-agent-prompts-py"><code>packages/core/src/app/agent/prompts.py::compute_digest</code></a>, <a href="../referencias.html#packages-core-src-app-agent-prompts-py"><code>packages/core/src/app/agent/prompts.py::persona_for</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-agent-state-py"><code>packages/core/src/app/agent/state.py::DiagnosisModel</code></a>, <a href="../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_apply_confidence_guardrails</code></a>, <a href="../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_fallback_diagnosis</code></a></li>
+<li>✅ <a href="../referencias.html#data-eval-prompt-baseline-json"><code>data/eval/prompt_baseline.json</code></a>; gate <code>prompt_digest_measured</code></li>
+<li>✅ <a href="../referencias.html#tests-test-prompt-versioning-py"><code>tests/test_prompt_versioning.py</code></a>, <a href="../referencias.html#tests-test-nodes-structured-output-py"><code>tests/test_nodes_structured_output.py</code></a>, <a href="../referencias.html#tests-test-evidence-py"><code>tests/test_evidence.py</code></a></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Verified accuracy shows caps are too strict or too lax → recalibrate thresholds from data.</li>
+<li>Providers with prompt caching are used at scale → reorder the template to maximise the cacheable prefix.</li>
+<li>Domain-specific failure patterns emerge → evaluate few-shot examples per persona under the same digest discipline.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-011-tool-architecture.html">Previous · ADR-011 — Tool Architecture: Minimal Read-Only Tools, Declarative Capability Contracts, Fail-Closed Enforcement</a><a href="ADR-013-security.html">Next · ADR-013 — Security: Confidential by Default, Sovereignty by Real Origin, Fail-Closed Policies, Encryption at Rest</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

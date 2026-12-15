@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nível 3 — Perguntas de Arquitetura de Software · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/03-software-questions.html">English</a></div><article><h1 id="nivel-3-perguntas-de-arquitetura-de-software">Nível 3 — Perguntas de Arquitetura de Software</h1>
+<h2 id="p3-1-por-que-essa-estrutura-de-aplicacao">P3.1 — Por que essa estrutura de aplicação?</h2>
+<p><strong>Resposta curta.</strong> É organizada em camadas por papel: interface → aplicação (grafo do agente, fila, serviços) → serviços de domínio (RAG, controle de LLM, contratos, redação) → adaptadores de infraestrutura (conectores, banco, métricas, configuração). O diagnóstico é uma funcionalidade alcançada por vários canais, então agrupar por papel mantém cada canal fino. MCP, A2A e o consumidor de eventos só montam um <code>IncidentRequest</code> e chamam <code>run_diagnosis</code>.</p>
+<p><strong>Trade-offs.</strong> As camadas são convenção, não regra imposta: não há import-linter; o mypy cobre 9 módulos (IIC-AUD-316). Alguns módulos cresceram muito (<code>nodes.py</code>, ~1,6 mil linhas).</p>
+<p><strong>Evidência.</strong> cap. 06 §6.2; árvore <a href="../../referencias.html#packages-core-src-app"><code>packages/core/src/app/</code></a>.</p>
+<p><strong>Próximas perguntas.</strong> &quot;Como você imporia isso?&quot; → contrato de import-linter mais mypy/pyright no CI (cap. 12 §12.8).</p>
+<hr />
+<h2 id="p3-2-por-que-langgraph-e-nao-python-puro-ou-outro-orquestrador">P3.2 — Por que LangGraph e não Python puro, ou outro orquestrador?</h2>
+<p><strong>Resposta curta.</strong> O pipeline <em>é</em> uma máquina de estados, e o LangGraph a torna explícita: estado tipado, arestas condicionais, forma definida na compilação, checkpointing para human-in-the-loop (<code>interrupt</code> / <code>Command(resume)</code>), e uma estrutura da qual consigo gerar e testar o diagrama. Com Python puro eu teria de construir à mão o mecanismo de checkpoint e retomada do HITL.</p>
+<p><strong>Trade-offs.</strong> Instabilidade de API no ecossistema LangChain, que mitigo com lock file e superfície de uso pequena; os nós são funções comuns, então migrar para outro orquestrador levaria dias, não meses.</p>
+<p><strong>Alternativas / por que não.</strong> Temporal ou Airflow são para workflows longos e seriam pesados de operar para transações de segundos. Um loop próprio significaria reinventar o checkpointing.</p>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py</code></a>; DA-69/75; <a href="../../referencias.html#tests-test-diagramas-py"><code>tests/test_diagramas.py</code></a>.</p>
+<hr />
+<h2 id="p3-3-que-padroes-de-projeto-voce-usou-e-por-que">P3.3 — Que padrões de projeto você usou, e por quê?</h2>
+<p><strong>Resposta curta.</strong></p>
+<ul>
+<li><strong>Máquina de estados</strong> (fluxo de controle).</li>
+<li><strong>Registry + Strategy</strong> (conectores, skills).</li>
+<li><strong>Chain of responsibility</strong> (regra → escalonamento → LLM → guardrails).</li>
+<li><strong>Facade</strong> (o AI Gateway como ponto único de entrada no LLM).</li>
+<li><strong>Policy engine</strong> (elegibilidade primeiro, pontuação depois).</li>
+<li><strong>Circuit breaker</strong> e <strong>bulkhead</strong> (resiliência).</li>
+<li><strong>Idempotent consumer</strong> (eventos).</li>
+<li><strong>Repository</strong> (persistência).</li>
+<li><strong>Value objects imutáveis</strong> (<code>EscalationDecision</code>, <code>ConnectorResult</code>, <code>RoutingDecision</code>).</li>
+<li><strong>Null object</strong> (fallbacks graciosos).</li>
+</ul>
+<p>Cada um resolve um problema concreto; nenhum está ali de enfeite.</p>
+<p><strong>Resposta aprofundada: o que eu escolheria explicar.</strong> As duas fases do policy engine. As restrições rígidas (soberania, capacidade, circuito, orçamento) eliminam candidatos; só então as preferências (custo, latência) ordenam os que sobraram. Assim é impossível um provider barato &quot;ganhar na pontuação&quot; de uma regra de proteção de dados.</p>
+<p><strong>Evidência.</strong> cap. 06 §6.4; <a href="../../referencias.html#packages-core-src-app-llm-routing-py"><code>packages/core/src/app/llm/routing.py::evaluate_routing</code></a>.</p>
+<hr />
+<h2 id="p3-4-como-o-acoplamento-e-controlado">P3.4 — Como o acoplamento é controlado?</h2>
+<p><strong>Resposta curta.</strong> Com contratos estáveis nas bordas que mudam:</p>
+<ul>
+<li><code>ConnectorResult</code> para todo sistema.</li>
+<li>O <code>BaseChatModel</code> do LangChain para todo LLM.</li>
+<li>Uma interface de embedding para Ollama ou fastembed.</li>
+<li><code>IncidentRequest</code>/<code>DiagnosisResponse</code> para todo canal.</li>
+<li>Contratos de skill em YAML para as capacidades.</li>
+</ul>
+<p>O núcleo nunca importa um SDK de fornecedor diretamente, só dentro do respectivo adaptador.</p>
+<p><strong>Trade-offs.</strong> As configurações são um singleton global em vez de injetadas. É mais simples num monólito, mas os testes precisam de fixtures para isolá-lo (TD-04).</p>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#packages-core-src-app-connectors-base-py"><code>packages/core/src/app/connectors/base.py</code></a>, <a href="../../referencias.html#packages-core-src-app-llm-factory-py"><code>packages/core/src/app/llm/factory.py</code></a>, <a href="../../referencias.html#packages-core-data-skills"><code>packages/core/data/skills/</code></a>.</p>
+<hr />
+<h2 id="p3-5-como-a-extensibilidade-e-obtida">P3.5 — Como a extensibilidade é obtida?</h2>
+<p><strong>Resposta curta.</strong> Acrescentar um conector é uma classe mais uma entrada no registro, e depois ligar nove superfícies; um gate quebra o build se faltar alguma. Acrescentar um domínio é uma skill em YAML mais uma persona. Acrescentar uma origem de LLM é configuração (registro ou <code>.env</code>) sob a mesma política. Acrescentar uma regra é dado na taxonomia SKOS ou uma entrada de regra.</p>
+<p><strong>Evidência.</strong> DA-59 (checklist das 9 superfícies), gate <code>connector_reachable</code>, DA-63.</p>
+<p><strong>Próximas perguntas.</strong> &quot;O que mais quebra ao estender?&quot; → esquecer uma superfície. É exatamente por isso que o gate existe.</p>
+<hr />
+<h2 id="p3-6-como-voce-trata-erros">P3.6 — Como você trata erros?</h2>
+<p><strong>Resposta curta.</strong> Por classe:</p>
+<ul>
+<li>Entrada inválida → 422 apontando o campo.</li>
+<li>Autenticação → 401 e contadores contra força bruta.</li>
+<li>Capacidade → 503 + <code>Retry-After</code>.</li>
+<li>Infraestrutura fora → a funcionalidade degrada.</li>
+<li>Falha de transporte do LLM → circuito, backoff, fallback elegível.</li>
+<li>Erro de aplicação do LLM → propaga, nunca é mascarado.</li>
+<li>Violação de política → erro explícito.</li>
+<li>Erro inesperado → o cliente recebe só um <code>error_id</code>.</li>
+<li>Falha de persistência → registrada em log; o diagnóstico é devolvido mesmo assim.</li>
+</ul>
+<p><strong>Racional.</strong> Indisponibilidade deve degradar; bug deve aparecer.</p>
+<p><strong>Evidência.</strong> cap. 06 §6.6; ADR-020.</p>
+<hr />
+<h2 id="p3-7-o-codigo-e-limpo-onde-nao-e">P3.7 — O código é limpo? Onde não é?</h2>
+<p><strong>Resposta curta.</strong> Os contratos centrais são limpos, mas eu mesmo aponto a dívida:</p>
+<ul>
+<li><code>nodes.py</code> mistura guardrails, evidência, busca web e XAI.</li>
+<li>As rotas de admin e o módulo de quality gates são grandes.</li>
+<li>Não há verificador de tipos.</li>
+<li>Algumas funcionalidades entraram como módulos antes de serem ligadas de ponta a ponta: o validador NER (DA-80) e as tabelas de rollback (DA-82).</li>
+</ul>
+<p>Tudo isso está num registro de dívida técnica com gatilhos de pagamento.</p>
+<p><strong>Evidência.</strong> cap. 18, TD-01…TD-12.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="02-perguntas-arquitetura.html">Anterior · Nível 2 — Perguntas de Arquitetura de Solução</a><a href="04-perguntas-integracao.html">Próximo · Nível 4 — Perguntas de Integração</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>Nesta página</h2><ul><li class="h2"><a href="#p3-1-por-que-essa-estrutura-de-aplicacao">P3.1 — Por que essa estrutura de aplicação?</a></li><li class="h2"><a href="#p3-2-por-que-langgraph-e-nao-python-puro-ou-outro-orquestrador">P3.2 — Por que LangGraph e não Python puro, ou outro orquestrador?</a></li><li class="h2"><a href="#p3-3-que-padroes-de-projeto-voce-usou-e-por-que">P3.3 — Que padrões de projeto você usou, e por quê?</a></li><li class="h2"><a href="#p3-4-como-o-acoplamento-e-controlado">P3.4 — Como o acoplamento é controlado?</a></li><li class="h2"><a href="#p3-5-como-a-extensibilidade-e-obtida">P3.5 — Como a extensibilidade é obtida?</a></li><li class="h2"><a href="#p3-6-como-voce-trata-erros">P3.6 — Como você trata erros?</a></li><li class="h2"><a href="#p3-7-o-codigo-e-limpo-onde-nao-e">P3.7 — O código é limpo? Onde não é?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

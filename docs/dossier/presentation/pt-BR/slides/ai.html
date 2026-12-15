@@ -1,0 +1,32 @@
+<section id="ai" style="background:#14213D;color:#F7F6F2;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:grid;grid-template-columns:640px 1fr;gap:96px;align-items:center">
+<div style="display:flex;flex-direction:column;gap:24px">
+<p style="font-size:28px;letter-spacing:3px;text-transform:uppercase;color:#E9A56B;font-weight:600">05 · Arquitetura de IA</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:700;line-height:1.1;color:#F7F6F2">Evidência em vez de autoavaliação</h2>
+<p style="font-size:32px;line-height:1.4;color:#C9D4E5">A confiança declarada pelo modelo nunca é aceita. Decide o que o pipeline observou.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:44px;font-weight:700;color:#E9A56B;width:72px">1</p>
+<p style="font-size:32px;line-height:1.35">Regras primeiro: 28 erros conhecidos respondidos sem LLM</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:44px;font-weight:700;color:#E9A56B;width:72px">2</p>
+<p style="font-size:32px;line-height:1.35">Evidência fraca vai para uma pessoa antes de qualquer chamada ao LLM</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:44px;font-weight:700;color:#E9A56B;width:72px">3</p>
+<p style="font-size:32px;line-height:1.35">Busca híbrida com reranker multilíngue; uma fonte verificável no prompt</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:44px;font-weight:700;color:#E9A56B;width:72px">4</p>
+<p style="font-size:32px;line-height:1.35">Confiança limitada pela evidência; fontes inventadas descartadas</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:44px;font-weight:700;color:#E9A56B;width:72px">5</p>
+<p style="font-size:32px;line-height:1.35">Modelo escolhido no pipeline real: 17 de 17 casos aprovados</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#A9B6CC">Integration Incident Copilot · Apresentação executiva</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;color:#A9B6CC;text-align:right">6</p>
+<aside>Conte a história do modelo em duas frases. O qwen3.6 foi rejeitado uma vez porque falhou no caso crítico três vezes seguidas, com JSON inválido; depois que o prompt e a saída estruturada evoluíram, passou em 17 de 17 e virou o modelo canônico. O mesmo método nas duas vezes: comparação no pipeline real, e falha reproduzível num caso crítico desclassifica o modelo, seja qual for a média.</aside>
+</section>

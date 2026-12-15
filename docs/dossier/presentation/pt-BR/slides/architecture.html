@@ -1,0 +1,52 @@
+<section id="architecture" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:28px;letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">04 · Arquitetura</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:700;line-height:1.1;color:#14213D">Um pipeline determinístico com a IA confinada a um passo</h2>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:24px">
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">1 · código</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Supervisor</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Roteia para SAP, SaaS ou genérico</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">2 · código</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Conector</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Fatos do sistema de origem</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">3 · modelos fixos</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">RAG híbrido</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Denso + BM25, com rerank</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">4 · código</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Rule engine</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">28 erros conhecidos, sem LLM</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">5 · código</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Evidência</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Evidência fraca vai para uma pessoa</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#14213D;padding:28px 32px;border-radius:12px">
+<p style="font-size:24px;color:#E9A56B;font-weight:600">6 · probabilístico</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600;color:#F7F6F2">LLM via gateway</h3>
+<p style="font-size:24px;line-height:1.35;color:#C9D4E5">Política, orçamento, failover</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">7 · código</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Guardrails</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Tetos e checagem da fonte</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:28px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<p style="font-size:24px;color:#1F5FAD;font-weight:600">8 · código</p>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Relatório</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Fontes e níveis de confiança</p>
+</div>
+</div>
+<p style="font-size:32px;line-height:1.4;color:#14213D">Uma imagem, dois papéis (API e worker). Pronto para Kubernetes no SAP BTP Kyma.</p>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#5A6478">Integration Incident Copilot · Apresentação executiva</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;color:#5A6478;text-align:right">5</p>
+<aside>Percorra da esquerda para a direita, de cima para baixo. Sete dos oito passos são código; só o passo 6 é probabilístico. A frase-chave: tudo o que precisa ser idêntico a cada repetição é código, e o LLM escreve a explicação. É um monólito modular de propósito: as etapas compartilham um estado e rodam em segundos, então dividir em serviços acrescentaria modos de falha sem ganho de escala.</aside>
+</section>

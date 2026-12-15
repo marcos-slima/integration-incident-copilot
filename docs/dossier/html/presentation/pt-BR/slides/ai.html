@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidência em vez de autoavaliação · IIC</title>
+<link rel="stylesheet" href="../../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../../index.html">Índice</a><a href="../../../index.html#capitulos">Capítulos</a><a href="../../../index.html#defesa">Defesa</a><a href="../../../index.html#apresentacoes">Apresentações</a><a href="../../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout wide"><div class="content"><div class="crumb"><a href="../../../index.html">Índice</a><span>Slides PT-BR</span><a href="../../en/slides/ai.html">English</a></div><div class="slide"><section id="ai" style="background:#14213D;color:#F7F6F2;font-family:'IBM Plex Sans', Arial, sans-serif;padding:clamp(1rem,6cqw,5rem) 128px 160px;display:grid;grid-template-columns:640px 1fr;gap:96px;align-items:center">
+<div style="display:flex;flex-direction:column;gap:24px">
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);letter-spacing:3px;text-transform:uppercase;color:#E9A56B;font-weight:600">05 · Arquitetura de IA</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,3.27cqw,41.76px);font-weight:700;line-height:1.1;color:#F7F6F2">Evidência em vez de autoavaliação</h2>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.4;color:#C9D4E5">A confiança declarada pelo modelo nunca é aceita. Decide o que o pipeline observou.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,2.00cqw,25.52px);font-weight:700;color:#E9A56B;width:72px">1</p>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.35">Regras primeiro: 28 erros conhecidos respondidos sem LLM</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,2.00cqw,25.52px);font-weight:700;color:#E9A56B;width:72px">2</p>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.35">Evidência fraca vai para uma pessoa antes de qualquer chamada ao LLM</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,2.00cqw,25.52px);font-weight:700;color:#E9A56B;width:72px">3</p>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.35">Busca híbrida com reranker multilíngue; uma fonte verificável no prompt</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center;border-bottom:1px solid #34456A;padding:0 0 20px 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,2.00cqw,25.52px);font-weight:700;color:#E9A56B;width:72px">4</p>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.35">Confiança limitada pela evidência; fontes inventadas descartadas</p>
+</div>
+<div style="display:flex;gap:24px;align-items:center">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,2.00cqw,25.52px);font-weight:700;color:#E9A56B;width:72px">5</p>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.35">Modelo escolhido no pipeline real: 17 de 17 casos aprovados</p>
+</div>
+</div>
+<p style="position:absolute;left:clamp(1rem,6cqw,5rem);bottom:64px;width:1200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#A9B6CC">Integration Incident Copilot · Apresentação executiva</p>
+<p style="position:absolute;right:clamp(1rem,6cqw,5rem);bottom:64px;width:200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#A9B6CC;text-align:right">6</p>
+<details class="speaker"><summary>Notas do apresentador</summary><p>Conte a história do modelo em duas frases. O qwen3.6 foi rejeitado uma vez porque falhou no caso crítico três vezes seguidas, com JSON inválido; depois que o prompt e a saída estruturada evoluíram, passou em 17 de 17 e virou o modelo canônico. O mesmo método nas duas vezes: comparação no pipeline real, e falha reproduzível num caso crítico desclassifica o modelo, seja qual for a média.</p></details>
+</section>
+</div><nav class="pager" aria-label="Navegação entre documentos"><a href="architecture.html">Anterior · Um pipeline determinístico com a IA confinada a um passo</a><a href="integration.html">Próximo · Multi-fornecedor por desenho, nativo SAP onde importa</a></nav></div></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

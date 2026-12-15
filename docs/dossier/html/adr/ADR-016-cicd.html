@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-016 — CI/CD: GitHub Actions with Machine-Verified Invariants (&quot;Documentation as Tested Code&quot;) · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-016-ci-cd-github-actions-with-machine-verified-invariants-documentation-as-tested-code">ADR-016 — CI/CD: GitHub Actions with Machine-Verified Invariants (&quot;Documentation as Tested Code&quot;)</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted; CD pending</td>
+<td>Informal note 7, DA-38, DA-51, DA-53, DA-58, DA-59, audits R1–R5 process</td>
+<td>ADR-017, ADR-018</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>The project is built by one architect with several AI coding agents. The strongest claims in the README (&quot;10/10 in promptfoo&quot;, &quot;hit@1 0.923&quot;, &quot;45 dashboard queries&quot;, migrations) were verified once by hand and never again; nothing in CI would break if they regressed (DA-51). Documentation described code that did not exist (removed <code>docs/UC_*</code>). An AI-generated change once overwrote work from a parallel session.</p>
+<h2 id="decision">Decision</h2>
+<ul>
+<li><strong>GitHub Actions</strong>, two workflows:
+<ul>
+<li><code>tests.yml</code>: lint/format, pytest with an 80 % coverage floor, <code>pip-audit</code> + bandit + gitleaks, compose smoke, RAG quality on real Qdrant, Neo4j smoke, frontend build, docker build.</li>
+<li><code>quality.yml</code>: 24 deterministic gates on every push/PR plus nightly; migrations + dashboard queries on Postgres; manual LLM evaluation.</li>
+</ul>
+</li>
+<li><strong>Quality gates turn claims into invariants:</strong> DA index/prose/registration, <code>file.py::symbol</code> references and env vars cited in docs, prompt digest vs measured baseline, reranker significance, connector reachability across 9 surfaces, coverage map, i18n, deployed-model evaluation.</li>
+<li><strong>Pre-commit</strong> (ruff, format, gitleaks, YAML, large files). Conventional Commits with DA/finding IDs.</li>
+<li><strong>CD stays manual</strong> until a production environment exists.</li>
+</ul>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>GitHub Actions + invariant gates in the test suite</td>
+<td>Chosen (DA-51)</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Unit tests + coverage only</td>
+<td>Previous state; insufficient (DA-51)</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Human review checklists</td>
+<td>Not viable with one maintainer</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Full CD to Kyma now</td>
+<td>No environment available</td>
+</tr>
+<tr>
+<td>E</td>
+<td>GitLab CI / Azure DevOps / SAP CI/CD service</td>
+<td>Dossier analysis; repo is on GitHub</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Catch drift between code, docs and measurements · Feasibility without LLM/GPU in CI · Single-maintainer workload · Speed of feedback.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>&quot;Testing everything in CI&quot; is not possible without an LLM and infrastructure, so the gates split into deterministic checks (seconds, every push), service-backed checks (CI containers) and LLM evaluation (manual, with an explicit &quot;NOT EXECUTED&quot;).</li>
+<li>A gate is added whenever a class of drift has bitten once. This scales review capacity without headcount.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drift is caught mechanically</td>
+<td>Gate maintenance cost (~1.95k-line module)</td>
+</tr>
+<tr>
+<td>Honest &quot;not executed&quot; signalling</td>
+<td>LLM quality not gated on every push</td>
+</tr>
+<tr>
+<td>Fast feedback</td>
+<td>No automated delivery yet</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Documentation can be cited as evidence because gates keep its code references valid.</li>
+<li>Independent audits (R1–R5) complement gates for design-level issues; findings are tracked to fix commits.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>No DAST, image scan, history secret scan, SBOM/signing, or registry push.</li>
+<li>Gate hermeticity issues (needs <code>.git</code>, IIC-AUD-309).</li>
+<li>Non-monotonic tags (TD-19).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#github-workflows-tests-yml"><code>.github/workflows/tests.yml</code></a>, <a href="../referencias.html#github-workflows-quality-yml"><code>.github/workflows/quality.yml</code></a>, <code>.pre-commit-config.yaml</code></li>
+<li>✅ <a href="../referencias.html#scripts-quality-gate-py"><code>scripts/quality_gate.py</code></a>, <a href="../referencias.html#packages-core-src-app-evaluation-gates-py"><code>packages/core/src/app/evaluation/gates.py</code></a>, <a href="../referencias.html#tests-test-quality-gate-py"><code>tests/test_quality_gate.py</code></a></li>
+<li>📏 Gate run 2026-10-21: 23 gates, 0 FAIL from the code base, 2 WARN (<code>reranker_invariant</code>, <code>deployed_model_evaluated</code>)</li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>First production environment → deploy job with GitHub environments and approvals, or GitOps (Argo CD/Flux) on Kyma.</li>
+<li>Team grows → required reviewers, CODEOWNERS, type checker and import contracts as gates.</li>
+<li>Self-hosted GPU runner available → schedule <code>llm_eval</code> nightly.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-015-observability.html">Previous · ADR-015 — Observability: Three Planes — SQL Records, Prometheus Metrics, Langfuse LLM Traces</a><a href="ADR-017-deployment.html">Next · ADR-017 — Deployment: One Immutable Image, Compose Profiles Locally, Kustomize Base + Overlays for Kubernetes</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

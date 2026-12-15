@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IIC — Guia de Entrevista e Defesa Arquitetural do Arquiteto · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/README.html">English</a></div><article><h1 id="iic-guia-de-entrevista-e-defesa-arquitetural-do-arquiteto">IIC — Guia de Entrevista e Defesa Arquitetural do Arquiteto</h1>
+<blockquote>
+<p><strong>Nota de revisão.</strong> As medições abaixo são resultados históricos datados. Consulte o <a href="../../REVISAO.html">registro da revisão</a>.</p>
+</blockquote>
+<blockquote>
+<p>Versão em português (pt-BR) de <a href="../../defense/README.html"><code>docs/dossier/defense/</code></a>. Os capítulos do dossiê, as ADRs e as evidências citadas estão em inglês; os caminhos de código são os mesmos. Se esta versão e a inglesa divergirem, valem o código e a versão inglesa.</p>
+</blockquote>
+<p>Simulação de um <strong>Architecture Review Board / Technical Deep Dive</strong>. As perguntas ficam mais difíceis a cada nível, do executivo (Nível 1) às perguntas de pressão (Nível 10). O objetivo não é decorar respostas: é entender o raciocínio bem o bastante para responder perguntas que <em>não</em> estão neste guia.</p>
+<p><strong>Sobre os termos.</strong> Termos que o mercado SAP brasileiro usa em inglês ficam em inglês: <em>trade-off</em>, <em>pipeline</em>, <em>fallback</em>, <em>guardrails</em>, <em>rollback</em>, <em>deploy</em>, <em>circuit breaker</em>, <em>quality gate</em>. Em entrevista no Brasil, falar &quot;trade-off&quot; soa natural; traduzir para &quot;compromisso&quot; soa estranho.</p>
+<h2 id="conteudo">Conteúdo</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Arquivo</th>
+<th>Nível</th>
+<th>Público simulado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="01-perguntas-executivas.html">01 Perguntas executivas</a></td>
+<td>N1</td>
+<td>CIO, CTO, patrocinador do cliente, recrutador</td>
+</tr>
+<tr>
+<td><a href="02-perguntas-arquitetura.html">02 Perguntas de arquitetura de solução</a></td>
+<td>N2</td>
+<td>Arquiteto corporativo / de soluções</td>
+</tr>
+<tr>
+<td><a href="03-perguntas-software.html">03 Perguntas de arquitetura de software</a></td>
+<td>N3</td>
+<td>Arquiteto de software, desenvolvedor sênior</td>
+</tr>
+<tr>
+<td><a href="04-perguntas-integracao.html">04 Perguntas de integração</a></td>
+<td>N4</td>
+<td>Arquiteto de integração (SAP BTP / Integration Suite)</td>
+</tr>
+<tr>
+<td><a href="05-perguntas-ia.html">05 Perguntas de IA</a></td>
+<td>N5</td>
+<td>Arquiteto de IA, engenheiro de ML</td>
+</tr>
+<tr>
+<td><a href="06-perguntas-dados.html">06 Perguntas de dados</a></td>
+<td>N6</td>
+<td>Arquiteto de dados / cloud</td>
+</tr>
+<tr>
+<td><a href="07-perguntas-seguranca.html">07 Perguntas de segurança</a></td>
+<td>N7</td>
+<td>Arquiteto de segurança, CISO</td>
+</tr>
+<tr>
+<td><a href="08-perguntas-devops.html">08 Perguntas de DevOps</a></td>
+<td>N8</td>
+<td>Engenheiro de DevOps / plataforma</td>
+</tr>
+<tr>
+<td><a href="09-perguntas-confiabilidade-escalabilidade.html">09 Confiabilidade e escalabilidade</a></td>
+<td>N9</td>
+<td>SRE, arquiteto cloud</td>
+</tr>
+<tr>
+<td><a href="10-perguntas-custo.html">10 Perguntas de custo</a></td>
+<td>—</td>
+<td>FinOps, CIO</td>
+</tr>
+<tr>
+<td><a href="11-perguntas-desafio.html">11 Perguntas de desafio (red team)</a></td>
+<td>N10</td>
+<td>Arquiteto principal / CTO sob pressão</td>
+</tr>
+<tr>
+<td><a href="12-matriz-defesa-arquitetural.html">12 Matriz de Defesa Arquitetural</a></td>
+<td>—</td>
+<td>Folha de revisão em uma página</td>
+</tr>
+<tr>
+<td><a href="13-revisao-red-team.html">13 Revisão Red Team da arquitetura</a></td>
+<td>—</td>
+<td>Autocrítica com severidade</td>
+</tr>
+<tr>
+<td><a href="14-avaliacao-maturidade.html">14 Avaliação de maturidade</a></td>
+<td>—</td>
+<td>Maturidade por dimensão</td>
+</tr>
+<tr>
+<td><a href="15-apresentacao-executiva.html">15 Apresentação executiva</a></td>
+<td>—</td>
+<td>Roteiro de 10–15 minutos</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="estrutura-das-respostas">Estrutura das respostas</h2>
+<p>Toda resposta começa com uma <strong>resposta curta</strong> e aponta a <strong>evidência</strong>. As outras partes aparecem quando a pergunta pede; nas perguntas centrais, todas estão presentes:</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Parte</th>
+<th>Para quê</th>
+<th>Duração</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Resposta curta</strong></td>
+<td>O que você fala primeiro</td>
+<td>30–60 s</td>
+</tr>
+<tr>
+<td><strong>Resposta aprofundada</strong></td>
+<td>Se pedirem &quot;aprofunde&quot;</td>
+<td>2–5 min</td>
+</tr>
+<tr>
+<td><strong>Racional</strong></td>
+<td>Por que a decisão foi tomada</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Trade-offs</strong></td>
+<td>O que se abriu mão; diga antes que encontrem</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Alternativas / por que não</strong></td>
+<td>Mostra que a decisão foi uma escolha</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Evidência</strong></td>
+<td>Código, teste, medição ou DA/ADR que você pode mostrar</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Próximas perguntas</strong></td>
+<td>O que o entrevistador provavelmente pergunta em seguida</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="cinco-regras-para-defender-o-iic">Cinco regras para defender o IIC</h2>
+<ol>
+<li><strong>Comece pelo princípio, depois o mecanismo, depois a evidência.</strong> &quot;Determinístico primeiro. O rule engine responde erros conhecidos antes de qualquer chamada ao LLM. O UC-01 mostra o IDoc 51 respondido com zero chamadas ao LLM.&quot;</li>
+<li><strong>Separe o que foi validado do que foi projetado.</strong> Diga &quot;validado no k3d&quot; e &quot;projetado para o Kyma, ainda não aplicado&quot;. Misturar os dois é como se perde credibilidade.</li>
+<li><strong>Nomeie o trade-off antes deles.</strong> Toda escolha abriu mão de algo; assumir isso mostra que foi decisão, não acidente.</li>
+<li><strong>Use números só quando souber a fonte.</strong> 17/17 no promptfoo (2026-10-13); Hit@1 0,978 com n=90, sem diferença significativa; 1.943 testes, 84 % de cobertura (R5); HPA de 1 para 2 pods no k3d.</li>
+<li><strong>&quot;Ainda não sei, e é assim que eu descobriria&quot;</strong> é uma resposta forte. Exemplos: teste de carga, avaliação no Kyma, dataset de calibração.</li>
+</ol>
+<h2 id="numeros-para-saber-de-cor">Números para saber de cor</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Fato</th>
+<th>Valor</th>
+<th>Fonte</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Conectores</td>
+<td>10 (5 famílias SAP + 4 SaaS + APIM)</td>
+<td><a href="../../referencias.html#packages-core-src-app-connectors-init-py"><code>packages/core/src/app/connectors/__init__.py</code></a></td>
+</tr>
+<tr>
+<td>Canais</td>
+<td>REST síncrono/assíncrono, webhook CloudEvents, AMQP 1.0, MCP, A2A</td>
+<td>cap. 07</td>
+</tr>
+<tr>
+<td>Regras</td>
+<td>28 (22 em código + 6 da SKOS)</td>
+<td><a href="../../referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py</code></a>, <a href="../../referencias.html#packages-core-src-app-ontology-error-codes-ttl"><code>packages/core/src/app/ontology/error_codes.ttl</code></a></td>
+</tr>
+<tr>
+<td>Modelo canônico</td>
+<td><code>qwen3.6:35b-a3b</code>, 17/17 no promptfoo</td>
+<td><a href="../../referencias.html#data-eval-promptfoo-baseline-json"><code>data/eval/promptfoo_baseline.json</code></a></td>
+</tr>
+<tr>
+<td>Reranker</td>
+<td><code>mmarco-mMiniLMv2-L12-H384-v1</code>; n=90, Hit@1 0,978, sem diferença significativa</td>
+<td><a href="../../referencias.html#docs-reranker-benchmark-md"><code>docs/RERANKER_BENCHMARK.md</code></a></td>
+</tr>
+<tr>
+<td>Testes / cobertura</td>
+<td>1.943 / 84 % (piso de 80 %)</td>
+<td>Auditoria R5</td>
+</tr>
+<tr>
+<td>Quality gates</td>
+<td>23</td>
+<td><a href="../../referencias.html#scripts-quality-gate-py"><code>scripts/quality_gate.py</code></a></td>
+</tr>
+<tr>
+<td>Decisões</td>
+<td>~90 DAs → 21 ADRs</td>
+<td><a href="../../referencias.html#docs-decisoes-de-arquitetura-md"><code>docs/DECISOES_DE_ARQUITETURA.md</code></a>, <a href="../../referencias.html#docs-dossier-adr"><code>docs/dossier/adr/</code></a></td>
+</tr>
+<tr>
+<td>Prova em Kubernetes</td>
+<td>k3d: rollout, probes, 401, diagnósticos por regra e por LLM, HPA de 1 para 2</td>
+<td><a href="../../referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a></td>
+</tr>
+<tr>
+<td>Latência do LLM local</td>
+<td>~22 s em média por caso do promptfoo (sequencial)</td>
+<td><a href="../../referencias.html#data-eval-promptfoo-qwen36-results-json"><code>data/eval/promptfoo_qwen36_results.json</code></a></td>
+</tr>
+<tr>
+<td>Concorrência</td>
+<td>4 diagnósticos por pod; HPA de 2 a 6</td>
+<td><a href="../../referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py</code></a>, <a href="../../referencias.html#deploy-kyma-hpa-yaml"><code>deploy/kyma/hpa.yaml</code></a></td>
+</tr>
+</tbody>
+</table></div>
+</article></div><aside class="toc" aria-label="Sumário desta página"><h2>Nesta página</h2><ul><li class="h2"><a href="#conteudo">Conteúdo</a></li><li class="h2"><a href="#estrutura-das-respostas">Estrutura das respostas</a></li><li class="h2"><a href="#cinco-regras-para-defender-o-iic">Cinco regras para defender o IIC</a></li><li class="h2"><a href="#numeros-para-saber-de-cor">Números para saber de cor</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

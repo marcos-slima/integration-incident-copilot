@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red Team Architecture Review · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/13-revisao-red-team.html">Português (Brasil)</a></div><article><h1 id="red-team-architecture-review">Red Team Architecture Review</h1>
+<blockquote>
+<p><strong>Review note.</strong> Historical assessment at its stated baseline. See the <a href="../REVISAO.html">review register</a> for current evidence and follow-up.</p>
+</blockquote>
+<p><strong>Roles assumed:</strong> Principal Architect, CTO, Security Architect and AI Architect, each trying to find problems.</p>
+<p><strong>Baseline:</strong> <code>cde10c9</code> (2026-10-21). Uncommitted fixes in the working tree at writing time are marked <strong>(fix in progress)</strong>.</p>
+<p><strong>Format:</strong> Finding → Severity → Why it matters → Evidence → Recommendation → Expected interview question.</p>
+<p>Severity: <strong>Critical</strong> (blocks any production use) · <strong>High</strong> (must fix before a pilot) · <strong>Medium</strong> (fix during the pilot) · <strong>Low</strong> (backlog).</p>
+<h2 id="summary">Summary</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Severity</th>
+<th>Count</th>
+<th>IDs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Critical</td>
+<td>0</td>
+<td>—</td>
+</tr>
+<tr>
+<td>High</td>
+<td>5</td>
+<td>RT-01 … RT-05</td>
+</tr>
+<tr>
+<td>Medium</td>
+<td>10</td>
+<td>RT-06 … RT-15</td>
+</tr>
+<tr>
+<td>Low</td>
+<td>7</td>
+<td>RT-16 … RT-22</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="high">High</h2>
+<h3 id="rt-01-secret-like-values-in-public-git-history-ci-scans-only-the-working-tree">RT-01 — Secret-like values in public git history; CI scans only the working tree</h3>
+<ul>
+<li><strong>Why it matters:</strong> A public repository with recoverable credentials is an immediate exposure, and it would end a security review.</li>
+<li><strong>Evidence:</strong> Audit IIC-AUD-204; history purged on 2026-10-21, branches/tags scan clean, CI now scans tree + full history. Residual GitHub-managed <code>refs/pull/4..8/head</code> accepted by the maintainer on 2026-10-21.</li>
+<li><strong>Recommendation:</strong> Rotate every affected credential; ask GitHub Support to purge the residual <code>refs/pull/*</code>; enable GitHub push protection. Done: history purge and full-history CI scan (2026-10-21).</li>
+<li><strong>Expected question:</strong> Q7.3 &quot;How are secrets managed?&quot;</li>
+</ul>
+<h3 id="rt-02-encryption-master-key-design">RT-02 — Encryption master key design</h3>
+<ul>
+<li><strong>Why it matters:</strong> Fernet protects credentials and evidence, but the master key comes from an env var, and <code>llm_runtime_config</code> has a <code>llm_credentials_master_key</code> column. If ever populated, key and ciphertext would sit in the same database.</li>
+<li><strong>Evidence:</strong> <a href="../referencias.html#packages-core-src-app-admin-models-py"><code>packages/core/src/app/admin/models.py</code></a> (<code>llm_runtime_config</code> columns); ch. 10 §10.4.</li>
+<li><strong>Recommendation:</strong> Drop the column (migration) or enforce NULL with a check constraint; source the key from a KMS or secret store (BTP Credential Store, Vault, cloud KMS) using envelope encryption; document key rotation.</li>
+<li><strong>Expected question:</strong> Q6.6, Q11.7.</li>
+</ul>
+<h3 id="rt-03-production-model-not-evaluated">RT-03 — Production model not evaluated</h3>
+<ul>
+<li><strong>Why it matters:</strong> All measured quality refers to the local model. Kyma uses <code>gpt-4o-mini</code>, and with confidential-by-default policy most traffic actually goes to Azure OpenAI. Quality in the intended production is unknown.</li>
+<li><strong>Evidence:</strong> Gate <code>deployed_model_evaluated</code> WARN; <a href="../referencias.html#deploy-kyma-configmap-yaml"><code>deploy/kyma/configmap.yaml</code></a>.</li>
+<li><strong>Recommendation:</strong> Run the promptfoo suite against the Azure deployment that actually serves; make the gate FAIL for production tags.</li>
+<li><strong>Expected question:</strong> Q5.1.</li>
+</ul>
+<h3 id="rt-04-no-backups-retention-or-dr">RT-04 — No backups, retention or DR</h3>
+<ul>
+<li><strong>Why it matters:</strong> Operational records (incidents, verifications, usage) are the audit trail and the future training and calibration data. Losing them loses the product's learning loop.</li>
+<li><strong>Evidence:</strong> ch. 08 §8.6; ch. 16 §16.5.</li>
+<li><strong>Recommendation:</strong> Managed Postgres with PITR; retention job; DR restore drill; Qdrant snapshot for the floor tier.</li>
+<li><strong>Expected question:</strong> Q9.8.</li>
+</ul>
+<h3 id="rt-05-no-alerting-no-recorded-load-test">RT-05 — No alerting; no recorded load test</h3>
+<ul>
+<li><strong>Why it matters:</strong> Without alerts a production degradation is found by users. Without a load test, capacity claims are derived, not measured.</li>
+<li><strong>Evidence:</strong> ch. 14 §14.7; ch. 15 (honesty note).</li>
+<li><strong>Recommendation:</strong> PrometheusRule set (readiness, fallback spike, circuit open, budget exceeded, SLO burn, queue backlog); recorded k3d load and spike tests.</li>
+<li><strong>Expected question:</strong> Q11.6.</li>
+</ul>
+<h2 id="medium">Medium</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Finding</th>
+<th>Why it matters</th>
+<th>Evidence</th>
+<th>Recommendation</th>
+<th>Question</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RT-06</td>
+<td><strong>Dead or unwired features</strong>: NER validator (DA-80), ontology node (fix in progress, now disconnected), rollback tables (DA-82), DA-86 &quot;rollback&quot; without RAG effect</td>
+<td>Over-engineering; a false sense of capability; reviewers find it fast</td>
+<td>IIC-AUD-205/206/304</td>
+<td>Definition of done = &quot;on the real path + validated&quot;; wire or delete</td>
+<td>Q11.5</td>
+</tr>
+<tr>
+<td>RT-07</td>
+<td><code>tenant_id</code> persisted but isolation not fail-closed</td>
+<td>Contract still promises isolation that isn't enforced</td>
+<td>IIC-AUD-208/DA-79</td>
+<td>Implement row-level isolation or remove from the public model</td>
+<td>Q7.2</td>
+</tr>
+<tr>
+<td>RT-08</td>
+<td>No roles, no IdP federation; APIRule <code>noop</code></td>
+<td>Enterprise access control expectation</td>
+<td>ch. 10 §10.3</td>
+<td>OIDC + roles; APIRule v2 JWT</td>
+<td>Q7.2, Q7.5</td>
+</tr>
+<tr>
+<td>RT-09</td>
+<td>Escalation thresholds and reference threshold uncalibrated; reference threshold tied to <code>nomic-embed-text</code> while Kyma uses fastembed</td>
+<td>HITL precision and fallback behaviour differ from what was measured</td>
+<td>TD-07, TD-08</td>
+<td>Calibrate on verified incidents; re-measure per embedding backend</td>
+<td>Q11.7</td>
+</tr>
+<tr>
+<td>RT-10</td>
+<td>Retrieval benchmark saturated (15 docs, n=90 not significant)</td>
+<td>Cannot validate future retrieval or model changes</td>
+<td><a href="../referencias.html#docs-reranker-benchmark-md"><code>docs/RERANKER_BENCHMARK.md</code></a></td>
+<td>Harder evaluation set; grow the curated corpus</td>
+<td>Q11.12</td>
+</tr>
+<tr>
+<td>RT-11</td>
+<td>Single worker; local inference host is a SPOF</td>
+<td>Throughput and availability limits</td>
+<td>ch. 16 §16.4</td>
+<td>KEDA on queue depth; second inference node or managed endpoint</td>
+<td>Q9.1</td>
+</tr>
+<tr>
+<td>RT-12</td>
+<td>Dependency hygiene: known CVEs (IIC-AUD-203), loose floors (<code>mcp&gt;=1.9.0</code>, IIC-AUD-307)</td>
+<td>Supply-chain exposure; fresh installs can break</td>
+<td>Audit R4/R5</td>
+<td><strong>Fixed:</strong> <code>mcp&gt;=2.0,&lt;3</code>; <code>certifi 2026.10.19</code>; <code>pillow 13.0.0</code> via override (fastembed only uses Pillow for image models). <code>pip-audit</code>/<code>bandit</code> remain green</td>
+<td>Q8.1</td>
+</tr>
+<tr>
+<td>RT-13</td>
+<td>Watchdog cannot cancel a hung LLM call</td>
+<td>A stuck call holds a bulkhead slot</td>
+<td>TD-05</td>
+<td>Async gateway with cancellable clients</td>
+<td>Q9.4</td>
+</tr>
+<tr>
+<td>RT-14</td>
+<td>Documentation drift in prose: <a href="../referencias.html#docs-security-md"><code>docs/SECURITY.md</code></a> STRIDE table, TCO doc, README test metrics, EN translations</td>
+<td>Reviewers check prose against code; one wrong statement taints the rest</td>
+<td>IIC-AUD-207/211/214; ch. 10 note</td>
+<td>Correct the docs; extend gates to known-claims tables</td>
+<td>Q8.3</td>
+</tr>
+<tr>
+<td>RT-15</td>
+<td>No W3C trace context; plain-text logs without correlation id</td>
+<td>Integration incidents cross systems; traces stop at IIC</td>
+<td>ch. 14 §14.1/§14.3</td>
+<td>OTel instrumentation; JSON logs with <code>incident_id</code>/<code>trace_id</code></td>
+<td>Q4.4</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="low">Low</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Finding</th>
+<th>Recommendation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RT-16</td>
+<td>Non-monotonic tags (<code>v2.0.x</code> before <code>v1.4.0</code>)</td>
+<td>Delete or annotate stray tags</td>
+</tr>
+<tr>
+<td>RT-17</td>
+<td>No image push, SBOM, signing; CD manual</td>
+<td>GHCR + syft + cosign on tags</td>
+</tr>
+<tr>
+<td>RT-18</td>
+<td>No DAST or image scan; <code>readOnlyRootFilesystem: false</code>; no <code>NetworkPolicy</code></td>
+<td>ZAP baseline, Trivy, tighten manifests</td>
+</tr>
+<tr>
+<td>RT-19</td>
+<td>Kyma worker: Redis password on the command line, no probes (IIC-AUD-314)</td>
+<td>Env/secret file; liveness probe</td>
+</tr>
+<tr>
+<td>RT-20</td>
+<td>Gate hermeticity needs <code>.git</code> (IIC-AUD-309); AMQP test fails without SSL-enabled proton (IIC-AUD-310)</td>
+<td>Fix in progress (AMQP test); <code>root</code>-aware gate</td>
+</tr>
+<tr>
+<td>RT-21</td>
+<td>mypy covers 9 modules; no import-layer contract (IIC-AUD-316)</td>
+<td>Expand mypy + import-linter in CI</td>
+</tr>
+<tr>
+<td>RT-22</td>
+<td>Flat default price (USD 0.01/1K) for cloud models without registry prices</td>
+<td>Load real prices; warn when defaults are used</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="over-vs-under-engineering-verdict">Over- vs under-engineering verdict</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Verdict</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AI governance (gateway, policy, sovereignty, budget, failure taxonomy)</td>
+<td>Right-sized for the stated constraints</td>
+<td>Each piece closes a recorded gap</td>
+</tr>
+<tr>
+<td>Quality gates (23)</td>
+<td>Slightly heavy, justified</td>
+<td>Single maintainer + AI agents; each gate fixes a drift that happened</td>
+</tr>
+<tr>
+<td>Ontology / SKOS / Neo4j</td>
+<td>Over-engineered for current data</td>
+<td>No verified data to exploit yet; keep opt-in or remove</td>
+</tr>
+<tr>
+<td>Five API surfaces</td>
+<td>Justified</td>
+<td>Thin adapters, one pipeline</td>
+</tr>
+<tr>
+<td>Operations (alerts, backups, DR, CD)</td>
+<td>Under-engineered</td>
+<td>Built for development; needs a pilot-readiness sprint</td>
+</tr>
+<tr>
+<td>Identity and tenancy</td>
+<td>Under-engineered for enterprise</td>
+<td>Fine for a pilot with one customer and a small user base</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="decisions-without-enough-evidence">Decisions without enough evidence</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Missing evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SAP persona beats generic persona on SAP cases</td>
+<td>No comparative evaluation (DA-22 limitation 3)</td>
+</tr>
+<tr>
+<td>Escalation thresholds 0.45 / 0.62</td>
+<td>No calibration dataset</td>
+</tr>
+<tr>
+<td>Business value (MTTR)</td>
+<td>No pilot</td>
+</tr>
+<tr>
+<td>Capacity at 10×</td>
+<td>No load test</td>
+</tr>
+<tr>
+<td>Kyma readiness</td>
+<td>No real cluster run</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="12-architecture-defense-matrix.html">Previous · Architecture Defense Matrix</a><a href="14-maturity-assessment.html">Next · Architecture Maturity Assessment</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#summary">Summary</a></li><li class="h2"><a href="#high">High</a></li><li class="h3"><a href="#rt-01-secret-like-values-in-public-git-history-ci-scans-only-the-working-tree">RT-01 — Secret-like values in public git history; CI scans only the working tree</a></li><li class="h3"><a href="#rt-02-encryption-master-key-design">RT-02 — Encryption master key design</a></li><li class="h3"><a href="#rt-03-production-model-not-evaluated">RT-03 — Production model not evaluated</a></li><li class="h3"><a href="#rt-04-no-backups-retention-or-dr">RT-04 — No backups, retention or DR</a></li><li class="h3"><a href="#rt-05-no-alerting-no-recorded-load-test">RT-05 — No alerting; no recorded load test</a></li><li class="h2"><a href="#medium">Medium</a></li><li class="h2"><a href="#low">Low</a></li><li class="h2"><a href="#over-vs-under-engineering-verdict">Over- vs under-engineering verdict</a></li><li class="h2"><a href="#decisions-without-enough-evidence">Decisions without enough evidence</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

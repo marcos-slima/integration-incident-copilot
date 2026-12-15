@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cost Questions · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/10-perguntas-custo.html">Português (Brasil)</a></div><article><h1 id="cost-questions">Cost Questions</h1>
+<h2 id="q10-1-how-much-does-a-diagnosis-cost">Q10.1 — How much does a diagnosis cost?</h2>
+<p><strong>Short answer.</strong> It depends mostly on <strong>how often the LLM is called</strong>, not on which model:</p>
+<ul>
+<li>Rule-engine answers cost zero tokens.</li>
+<li>Weak-evidence cases go to a human without an LLM call.</li>
+<li>Local inference has zero marginal token cost.</li>
+<li>Cloud cost = tokens × price, metered from the provider's real usage and stored per incident (<code>cost_usd</code>).</li>
+</ul>
+<p>The figure I'd commit to after a pilot is the p95 cost per incident; the safety net is a USD 1.00 budget per diagnosis.</p>
+<p><strong>Deep answer.</strong> Cost per incident = infrastructure share + P(LLM path) × Σ tokens × price. Each percentage point of deterministic deflection removes LLM cost linearly. That's why the rule engine and the pre-LLM human-review gate are cost features as much as quality features.</p>
+<p><strong>Evidence.</strong> ch. 17; ADR-021; <a href="../referencias.html#packages-core-src-app-llm-budget-py"><code>packages/core/src/app/llm/budget.py</code></a>.</p>
+<hr />
+<h2 id="q10-2-how-do-you-prevent-a-runaway-agent-from-burning-budget">Q10.2 — How do you prevent a runaway agent from burning budget?</h2>
+<p><strong>Short answer.</strong> Each diagnosis opens a budget. Before every call, the estimated cost (tokens via <code>cl100k_base</code> × registry price) times 1.25 (reserve) must fit in what remains, or that candidate is ineligible. After the call, real usage is charged. ReAct is limited to 8 steps; non-retryable failure classes stop immediately; per-model monthly token limits exist in the registry.</p>
+<p><strong>Self-critique.</strong> Without real prices in the registry, a flat USD 0.01/1K tokens default overestimates small cloud models and can wrongly reject them. Production must load real prices.</p>
+<hr />
+<h2 id="q10-3-local-vs-cloud-vs-sap-ai-core-which-is-cheaper">Q10.3 — Local vs cloud vs SAP AI Core: which is cheaper?</h2>
+<p><strong>Short answer.</strong> It depends on volume and constraints:</p>
+<ul>
+<li><strong>Local:</strong> one-time hardware plus energy; break-even against cloud APIs in 6–12 months at moderate use, and above ~50–100M tokens/month.</li>
+<li><strong>The customer's existing Azure/OpenAI contract:</strong> no new fixed cost.</li>
+<li><strong>AI Core:</strong> pays for SAP-native governance, but requires HANA Cloud, which the third-party figures put at €130k–€270k in year 1.</li>
+</ul>
+<p>I treat those figures as orders of magnitude from a single source; the TCO document needs refreshing.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a>; ch. 17 §17.4.</p>
+<hr />
+<h2 id="q10-4-what-would-you-optimise-first-at-scale">Q10.4 — What would you optimise first at scale?</h2>
+<p><strong>Short answer.</strong></p>
+<ol>
+<li>Deduplicate alert storms (the biggest lever).</li>
+<li>Measure and raise the rule-engine deflection rate.</li>
+<li>Prompt caching on the stable, versioned prefix.</li>
+<li>Route cheaper eligible models for low-risk domains through the policy engine's cost scoring.</li>
+<li>A retention policy, so storage stops growing unbounded.</li>
+</ol>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="09-reliability-scalability-questions.html">Previous · Level 9 — Reliability &amp; Scalability Questions</a><a href="11-red-team-challenge-questions.html">Next · Level 10 — Architecture Challenge (Pressure Questions)</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#q10-1-how-much-does-a-diagnosis-cost">Q10.1 — How much does a diagnosis cost?</a></li><li class="h2"><a href="#q10-2-how-do-you-prevent-a-runaway-agent-from-burning-budget">Q10.2 — How do you prevent a runaway agent from burning budget?</a></li><li class="h2"><a href="#q10-3-local-vs-cloud-vs-sap-ai-core-which-is-cheaper">Q10.3 — Local vs cloud vs SAP AI Core: which is cheaper?</a></li><li class="h2"><a href="#q10-4-what-would-you-optimise-first-at-scale">Q10.4 — What would you optimise first at scale?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-vendor by design, SAP-native where it matters · IIC</title>
+<link rel="stylesheet" href="../../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../../index.html">Índice</a><a href="../../../index.html#capitulos">Capítulos</a><a href="../../../index.html#defesa">Defesa</a><a href="../../../index.html#apresentacoes">Apresentações</a><a href="../../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout wide"><div class="content"><div class="crumb"><a href="../../../index.html">Index</a><span>Slides EN</span><a href="../../pt-BR/slides/integration.html">Português (Brasil)</a></div><div class="slide"><section id="integration" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:clamp(1rem,6cqw,5rem) 128px 160px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">06 · Integration architecture</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,3.27cqw,41.76px);font-weight:700;line-height:1.1;color:#14213D">Multi-vendor by design, SAP-native where it matters</h2>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border-top:4px solid #1F5FAD;padding:24px 0 0 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,4.36cqw,55.68px);font-weight:700;line-height:1;color:#1F5FAD">10</p>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.35;color:#4A5568">connectors: CPI, RFC, PO/PI, CAP, SuccessFactors, APIM, Ariba, ServiceNow, Salesforce, Workday</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border-top:4px solid #1F5FAD;padding:24px 0 0 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,4.36cqw,55.68px);font-weight:700;line-height:1;color:#1F5FAD">5</p>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.35;color:#4A5568">channels, one pipeline: UI, REST, CloudEvents, AMQP 1.0, MCP and A2A</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border-top:4px solid #E07A2E;padding:24px 0 0 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,4.36cqw,55.68px);font-weight:700;line-height:1;color:#A84F14">1×</p>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.35;color:#4A5568">diagnosis per event: idempotent consumers on SAP Event Mesh</p>
+</div>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FFFFFF;padding:32px;border:1px solid #DCDFE6;border-radius:12px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,1.64cqw,20.88px);font-weight:600">Contract drift</h3>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.35;color:#4A5568">Watches OData $metadata and opens an incident on breaking changes, before consumers fail.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FFFFFF;padding:32px;border:1px solid #DCDFE6;border-radius:12px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,1.64cqw,20.88px);font-weight:600">Agent-ready</h3>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.35;color:#4A5568">A2A and MCP let Joule-class orchestrators delegate integration diagnosis to IIC.</p>
+</div>
+</div>
+<p style="position:absolute;left:clamp(1rem,6cqw,5rem);bottom:64px;width:1200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#5A6478">Integration Incident Copilot · Executive presentation</p>
+<p style="position:absolute;right:clamp(1rem,6cqw,5rem);bottom:64px;width:200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#5A6478;text-align:right">7</p>
+<details class="speaker"><summary>Speaker notes</summary><p>Position IIC next to the SAP portfolio: Cloud ALM and the CPI monitor detect that something failed; IIC explains why and what to do. Event Mesh is the event channel, Kyma the runtime, Joule an agent that can call IIC. Be precise: four connectors are validated against real tenants (ServiceNow, Salesforce, CAP, RFC logon); the rest run on recorded vendor responses.</p></details>
+</section>
+</div><nav class="pager" aria-label="Navegação entre documentos"><a href="ai.html">Previous · Evidence over self-assessment</a><a href="security.html">Next · Data goes only where policy allows</a></nav></div></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

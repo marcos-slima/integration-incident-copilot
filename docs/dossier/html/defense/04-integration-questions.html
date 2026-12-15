@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 4 — Integration Questions · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/04-perguntas-integracao.html">Português (Brasil)</a></div><article><h1 id="level-4-integration-questions">Level 4 — Integration Questions</h1>
+<h2 id="q4-1-why-synchronous-for-some-channels-and-asynchronous-for-others">Q4.1 — Why synchronous for some channels and asynchronous for others?</h2>
+<p><strong>Short answer.</strong> Sync where someone is waiting: a human in the UI, or an agent's tool call. Async where bursts happen and nobody is waiting: monitors and brokers. A cascade of integration failures can fire hundreds of events in seconds. On the sync path that would hit the 10/min limit and the 4-slot bulkhead; on the async path it's levelled by the RQ queue with retries and a DLQ.</p>
+<p><strong>Deep answer.</strong> <code>/diagnose/async</code> and the event webhook return 202 with a <code>job_id</code>. The worker runs <code>run_diagnosis</code>, and RQ retries 3× (10/60/300 s), then parks the job in <code>FailedJobRegistry</code>. AMQP consumption uses manual credit, MODIFIED for redelivery and REJECTED to the broker's DMQ after 3 attempts. A2A also has a non-blocking mode with <code>tasks/get</code>.</p>
+<p><strong>Evidence.</strong> ADR-005; <a href="../referencias.html#packages-core-src-app-queue-py"><code>packages/core/src/app/queue.py::enqueue_incident_event</code></a>; <a href="../referencias.html#packages-core-src-app-events-amqp-consumer-py"><code>packages/core/src/app/events/amqp_consumer.py</code></a>.</p>
+<p><strong>Follow-ups.</strong> &quot;What if Redis is down?&quot; → the async API returns 503; the webhook falls back to in-process background tasks only in development (not durable, documented).</p>
+<hr />
+<h2 id="q4-2-how-do-you-handle-failures-in-source-systems">Q4.2 — How do you handle failures in source systems?</h2>
+<p><strong>Short answer.</strong> Connectors never raise. A failure becomes <code>ConnectorResult(status=&quot;error&quot;, is_fallback=True)</code>, which the evidence layer treats as <strong>simulated</strong> data and caps confidence at 0.4. A per-system circuit breaker (5 failures / 30 s, shared via Redis) stops hammering a system that is down. Only availability errors (5xx, 429, network) count; 401/403 never open the circuit, because a wrong credential isn't an outage.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#packages-core-src-app-connectors-base-py"><code>packages/core/src/app/connectors/base.py::circuit_breaker_guard</code></a>; <a href="../referencias.html#tests-test-connector-circuit-breaker-py"><code>tests/test_connector_circuit_breaker.py</code></a>; ADR-003.</p>
+<hr />
+<h2 id="q4-3-how-do-you-guarantee-idempotency">Q4.3 — How do you guarantee idempotency?</h2>
+<p><strong>Short answer.</strong> On the event key <code>(source, id)</code>. The first delivery claims it in Redis with <code>SET NX</code> and a processing lease; on success it's marked completed for 24 hours; on failure it's released, so the retry can reprocess. RQ's <code>job_id</code> adds a second level. The result is one diagnosis per event, even under at-least-once delivery.</p>
+<p><strong>Trade-offs.</strong> If Redis is unavailable it fails <em>open</em>: it prefers a duplicate diagnosis to a lost event. The code logs a warning when there are several replicas without Redis.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#packages-core-src-app-events-idempotency-py"><code>packages/core/src/app/events/idempotency.py::is_duplicate</code></a>, <a href="../referencias.html#packages-core-src-app-events-idempotency-py"><code>packages/core/src/app/events/idempotency.py::mark_completed</code></a>; <a href="../referencias.html#tests-test-idempotency-py"><code>tests/test_idempotency.py</code></a>; UC-07.</p>
+<p><strong>Follow-ups.</strong> &quot;Is the diagnosis itself idempotent?&quot; → read-only, so a duplicate costs inference but changes nothing in source systems.</p>
+<hr />
+<h2 id="q4-4-how-do-you-correlate-an-incident-across-systems">Q4.4 — How do you correlate an incident across systems?</h2>
+<p><strong>Short answer.</strong> Today, with three keys:</p>
+<ul>
+<li><code>incident_id</code>, generated once per run, returned, persisted and used as the HITL thread id.</li>
+<li>The Langfuse <code>trace_id</code>, returned and persisted.</li>
+<li>The CloudEvents <code>(source, id)</code>.</li>
+</ul>
+<p>Incidents are linked to the systems catalogue by <code>system_key</code>, which fails closed when ambiguous (DA-50). <strong>Gap:</strong> no W3C <code>traceparent</code> propagation, so traces don't join with CPI or ITSM traces. That's the first observability improvement I'd make.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::run_diagnosis</code></a>; DA-50; ch. 14 §14.3.</p>
+<hr />
+<h2 id="q4-5-why-cloudevents-and-amqp-1-0">Q4.5 — Why CloudEvents and AMQP 1.0?</h2>
+<p><strong>Short answer.</strong> CloudEvents is the envelope SAP Event Mesh uses for webhook push and it's vendor-neutral. AMQP 1.0 is the native protocol of Solace / Advanced Event Mesh. I learned the protocol point the hard way: the first consumer used <code>aiormq</code>, which speaks AMQP 0.9.1. The TLS handshake worked, but nothing was ever consumed. The lesson I keep: verify an integration at a data operation, not at the handshake.</p>
+<p><strong>Evidence.</strong> DA-40; ADR-005.</p>
+<hr />
+<h2 id="q4-6-where-does-iic-sit-relative-to-integration-suite-event-mesh-apim-cloud-alm">Q4.6 — Where does IIC sit relative to Integration Suite, Event Mesh, APIM, Cloud ALM?</h2>
+<p><strong>Short answer.</strong> IIC complements them; it isn't middleware.</p>
+<ul>
+<li><strong>Integration Suite / CPI:</strong> a source of facts (OData connector) and of incident events.</li>
+<li><strong>Event Mesh / AEM:</strong> the event channel.</li>
+<li><strong>APIM:</strong> a source of throttling and auth analytics.</li>
+<li><strong>Cloud ALM:</strong> the detection hub; IIC answers <em>why</em> and <em>what to do</em>.</li>
+<li><strong>Kyma:</strong> the runtime.</li>
+<li><strong>Joule:</strong> an agent that can call IIC through A2A/MCP.</li>
+</ul>
+<p><strong>Evidence.</strong> ch. 07 §7.4.</p>
+<p><strong>Follow-ups.</strong> &quot;Why not build it as an iFlow?&quot; → CPI is the wrong place for retrieval, LLM governance and evidence scoring, and it would make the tool depend on the middleware it diagnoses.</p>
+<hr />
+<h2 id="q4-7-how-do-you-protect-against-contract-changes-in-sap-apis">Q4.7 — How do you protect against contract changes in SAP APIs?</h2>
+<p><strong>Short answer.</strong> OData <code>$metadata</code> drift detection. The contract is normalised and hashed canonically, then diffed against an append-only baseline (trigger-protected) and classified as breaking or additive. Only breaking changes open an incident, through a single emission point. If SAP is unreachable the state is <code>unverified</code>, which never opens an incident or touches the baseline.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#packages-core-src-app-contracts-diff-py"><code>packages/core/src/app/contracts/diff.py::diff_contracts</code></a>; <a href="../referencias.html#tests-test-contracts-e2e-py"><code>tests/test_contracts_e2e.py</code></a>; DA-52; UC-09.</p>
+<hr />
+<h2 id="q4-8-how-many-connectors-are-validated-against-real-systems">Q4.8 — How many connectors are validated against real systems?</h2>
+<p><strong>Short answer.</strong> Four:</p>
+<ul>
+<li>ServiceNow, on a Personal Developer Instance.</li>
+<li>Salesforce, on a Developer Edition.</li>
+<li>CAP, on a BTP trial.</li>
+<li>RFC, logon only, against the ABAP Cloud Developer Trial.</li>
+</ul>
+<p>The others run in demo mode against recorded vendor responses. APIM's schema is speculative and PO uses a non-public API. I say this up front, and <code>/health</code> reports each connector's real mode.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#docs-en-connectors-md"><code>docs/en/CONNECTORS.md</code></a>; <a href="../referencias.html#packages-core-src-app-connectors-init-py"><code>packages/core/src/app/connectors/__init__.py::connector_status</code></a>.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="03-software-questions.html">Previous · Level 3 — Software Architecture Questions</a><a href="05-ai-questions.html">Next · Level 5 — AI Questions</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#q4-1-why-synchronous-for-some-channels-and-asynchronous-for-others">Q4.1 — Why synchronous for some channels and asynchronous for others?</a></li><li class="h2"><a href="#q4-2-how-do-you-handle-failures-in-source-systems">Q4.2 — How do you handle failures in source systems?</a></li><li class="h2"><a href="#q4-3-how-do-you-guarantee-idempotency">Q4.3 — How do you guarantee idempotency?</a></li><li class="h2"><a href="#q4-4-how-do-you-correlate-an-incident-across-systems">Q4.4 — How do you correlate an incident across systems?</a></li><li class="h2"><a href="#q4-5-why-cloudevents-and-amqp-1-0">Q4.5 — Why CloudEvents and AMQP 1.0?</a></li><li class="h2"><a href="#q4-6-where-does-iic-sit-relative-to-integration-suite-event-mesh-apim-cloud-alm">Q4.6 — Where does IIC sit relative to Integration Suite, Event Mesh, APIM, Cloud ALM?</a></li><li class="h2"><a href="#q4-7-how-do-you-protect-against-contract-changes-in-sap-apis">Q4.7 — How do you protect against contract changes in SAP APIs?</a></li><li class="h2"><a href="#q4-8-how-many-connectors-are-validated-against-real-systems">Q4.8 — How many connectors are validated against real systems?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

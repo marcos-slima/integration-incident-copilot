@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 6 — Data Questions · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/06-perguntas-dados.html">Português (Brasil)</a></div><article><h1 id="level-6-data-questions">Level 6 — Data Questions</h1>
+<h2 id="q6-1-why-this-database">Q6.1 — Why this database?</h2>
+<p><strong>Short answer.</strong> PostgreSQL. The registry and budget ledger need ACID transactions, and contract history needs a <strong>database-enforced</strong> append-only guarantee (a trigger). Grafana dashboards are SQL over the same tables; the 45 queries are validated in CI against a freshly migrated DB. It's also optional: without <code>DATABASE_URL</code>, IIC runs and simply doesn't record.</p>
+<p><strong>Trade-offs.</strong> Correlation between incidents, systems and contracts is logical rather than foreign-key-enforced, so incidents can be recorded even when the catalogue is incomplete.</p>
+<p><strong>Evidence.</strong> ADR-004; migration 011; CI <code>migrations_and_dashboards</code>.</p>
+<hr />
+<h2 id="q6-2-why-not-postgresql-for-vectors-too-pgvector">Q6.2 — Why not PostgreSQL for vectors too (pgvector)?</h2>
+<p><strong>Short answer.</strong> It was the closest alternative. I chose Qdrant because it fuses dense and sparse (BM25) vectors server-side in one query, and exact error codes need the sparse side. With pgvector I'd need a separate lexical strategy and would tie retrieval availability to the records DB. If store consolidation became the priority, I'd revisit it with <code>tsvector</code> for the lexical part.</p>
+<p><strong>Evidence.</strong> ADR-009 (criteria table).</p>
+<hr />
+<h2 id="q6-3-why-vector-storage-at-all">Q6.3 — Why vector storage at all?</h2>
+<p><strong>Short answer.</strong> Incidents are described in natural language, in Portuguese and English, with paraphrases (&quot;SM59 won't connect&quot; ≈ &quot;RFC connection refused&quot;). Dense vectors catch the meaning, BM25 catches the codes, and the reranker judges the pair. Keyword search alone misses paraphrases; vectors alone blur codes.</p>
+<hr />
+<h2 id="q6-4-what-is-the-retention-strategy">Q6.4 — What is the retention strategy?</h2>
+<p><strong>Short answer.</strong> Partial, and I flag it as a gap:</p>
+<ul>
+<li>Idempotency keys and A2A tasks: 24 h.</li>
+<li>Ontology feedback: 7 days.</li>
+<li>Unverified GraphRAG hypotheses: pruned; verified ones are never deleted.</li>
+<li><code>incidents</code> and usage tables: currently <strong>unbounded</strong>.</li>
+</ul>
+<p>For a pilot I'd set 13 months online, then archive or delete by job, and add PITR backups.</p>
+<p><strong>Evidence.</strong> ch. 08 §8.6; TD-22.</p>
+<hr />
+<h2 id="q6-5-how-does-the-data-layer-scale">Q6.5 — How does the data layer scale?</h2>
+<p><strong>Short answer.</strong> Qdrant scales by shards and replicas; the curated corpus is small and the floor tier is ~29k chunks. Postgres writes are one insert per diagnosis, so partition <code>incidents</code> by month at volume. Redis holds short-lived coordination keys. The real scaling problem at 100× is not storage but <strong>deduplicating alert storms before diagnosis</strong>.</p>
+<p><strong>Evidence.</strong> ch. 15 §15.4.</p>
+<hr />
+<h2 id="q6-6-how-do-you-protect-stored-data">Q6.6 — How do you protect stored data?</h2>
+<p><strong>Short answer.</strong></p>
+<ul>
+<li>Descriptions are redacted before persistence.</li>
+<li>Evidence (<code>evidence_json</code>) and LLM credentials are Fernet-encrypted.</li>
+<li>The app refuses to start with a DB but no master key.</li>
+<li>Grafana reads through a read-only role.</li>
+<li>Checkpoints are redacted before <code>put</code>.</li>
+</ul>
+<p><strong>Self-critique:</strong> the master key should come from an external KMS, and a <code>llm_credentials_master_key</code> column exists in <code>llm_runtime_config</code> that must be removed (TD-14).</p>
+<p><strong>Evidence.</strong> ADR-013; <a href="../referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py::_ensure_evidence_key_configured</code></a>.</p>
+<hr />
+<h2 id="q6-7-what-happens-if-you-change-the-embedding-model">Q6.7 — What happens if you change the embedding model?</h2>
+<p><strong>Short answer.</strong> Vector dimensions and score scales change (768-d <code>nomic-embed-text</code> vs 384-d <code>bge-small</code>). An embedding-identity guard and an index manifest detect the mismatch instead of returning wrong neighbours; you re-ingest, which is idempotent with deterministic IDs. Thresholds measured for one model (e.g. 0.665) must be re-measured, a dependency I call out explicitly.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#packages-core-src-app-rag-embedding-guard-py"><code>packages/core/src/app/rag/embedding_guard.py</code></a>; DA-45; TD-08.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="05-ai-questions.html">Previous · Level 5 — AI Questions</a><a href="07-security-questions.html">Next · Level 7 — Security Questions</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#q6-1-why-this-database">Q6.1 — Why this database?</a></li><li class="h2"><a href="#q6-2-why-not-postgresql-for-vectors-too-pgvector">Q6.2 — Why not PostgreSQL for vectors too (pgvector)?</a></li><li class="h2"><a href="#q6-3-why-vector-storage-at-all">Q6.3 — Why vector storage at all?</a></li><li class="h2"><a href="#q6-4-what-is-the-retention-strategy">Q6.4 — What is the retention strategy?</a></li><li class="h2"><a href="#q6-5-how-does-the-data-layer-scale">Q6.5 — How does the data layer scale?</a></li><li class="h2"><a href="#q6-6-how-do-you-protect-stored-data">Q6.6 — How do you protect stored data?</a></li><li class="h2"><a href="#q6-7-what-happens-if-you-change-the-embedding-model">Q6.7 — What happens if you change the embedding model?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

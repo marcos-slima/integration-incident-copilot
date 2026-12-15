@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-009 — Vector Store: Qdrant with Native Hybrid (Dense + Sparse) Search · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-009-vector-store-qdrant-with-native-hybrid-dense-sparse-search">ADR-009 — Vector Store: Qdrant with Native Hybrid (Dense + Sparse) Search</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-1, DA-25, DA-38, DA-45, DA-65, ingestion design (<a href="../referencias.html#packages-core-src-app-rag-ingest-py"><code>packages/core/src/app/rag/ingest.py</code></a>)</td>
+<td>ADR-004, ADR-008</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>Retrieval needs dense vectors <strong>and</strong> BM25-style sparse vectors in one query with fusion, payload filters, idempotent upserts and an easy self-hosted deployment (workstation, Compose, K8s). The curated corpus is small (15 playbooks, 70 points on k3d); the floor tier is ~29k chunks.</p>
+<h2 id="decision">Decision</h2>
+<p>Use <strong>Qdrant</strong> (server) with two collections, <code>sap_incident_docs</code> (hybrid) and <code>sap_reference_library</code> (dense). Point IDs are deterministic (<code>uuid5(document_id::chunk::i)</code>), ingestion state is tracked by content hash, and keyword payload indexes exist on <code>source</code> and <code>document_id</code>.</p>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Qdrant</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>PostgreSQL + pgvector</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Elasticsearch / OpenSearch</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Managed vector DB (Pinecone, etc.)</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>E</td>
+<td>SAP HANA Cloud Vector Engine</td>
+<td>Dossier analysis</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Native sparse + dense fusion · Self-hostable single binary · Operational weight · Sovereignty (data stays in customer infra) · Idempotent upsert by ID · Scale headroom.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>Qdrant</th>
+<th>pgvector</th>
+<th>OpenSearch</th>
+<th>Managed</th>
+<th>HANA VE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Native hybrid + RRF</td>
+<td>++</td>
+<td>− (needs separate FTS/BM25 tuning)</td>
+<td>++</td>
+<td>±</td>
+<td>±</td>
+</tr>
+<tr>
+<td>Self-hosted, light</td>
+<td>++</td>
+<td>++ (if Postgres exists)</td>
+<td>−</td>
+<td>−−</td>
+<td>−−</td>
+</tr>
+<tr>
+<td>Sovereignty</td>
+<td>++</td>
+<td>++</td>
+<td>++</td>
+<td>−</td>
+<td>+ (if on BTP)</td>
+</tr>
+<tr>
+<td>Requires SAP licence</td>
+<td>no</td>
+<td>no</td>
+<td>no</td>
+<td>no</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>Exact error codes need sparse retrieval, and Qdrant fuses sparse and dense server-side in one call, with no second engine.</li>
+<li>One container locally and in K8s; no JVM cluster.</li>
+<li>Keeps data inside the customer's infrastructure and does not require HANA Cloud, which is the mandatory cost component the product avoids (TCO).</li>
+<li>pgvector would be attractive to consolidate stores, but would need a separate lexical strategy and couple retrieval availability to the records database.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hybrid search out of the box</td>
+<td>One more stateful service</td>
+</tr>
+<tr>
+<td>Simple, sovereign deployment</td>
+<td>Fewer enterprise features than OpenSearch (security plugins, multi-tenancy)</td>
+</tr>
+<tr>
+<td>Idempotent ingestion</td>
+<td>Re-ingest required when the embedding model changes</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Kyma bundle does not include Qdrant; it is provisioned separately (k3d overlay provides manifests).</li>
+<li>Graceful degradation when unreachable (DA-65).</li>
+<li>Embedding identity guard prevents mixing 768-d and 384-d vectors.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>Single instance today; no backup (curated tier is rebuildable from Git; floor tier from local sources).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py</code></a> (<code>COLLECTIONS</code>, <code>HYBRID_TARGETS</code>, <code>SPARSE_MODEL_NAME</code>), <a href="../referencias.html#packages-core-src-app-rag-ingest-py"><code>packages/core/src/app/rag/ingest.py::deterministic_point_id</code></a></li>
+<li>✅ <a href="../referencias.html#docker-compose-yml"><code>docker-compose.yml</code></a> (<code>qdrant</code>), <a href="../referencias.html#deploy-local-qdrant-deployment-yaml"><code>deploy/local/qdrant-deployment.yaml</code></a></li>
+<li>📏 k3d: 15/15 documents indexed in-pod, 70 points; CI <code>rag-quality</code> against real Qdrant</li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>A customer already runs HANA Cloud with Vector Engine and wants a single platform → adapter behind <code>retrieve()</code>.</li>
+<li>Consolidation onto Postgres becomes an operational priority and a sparse/lexical alternative is acceptable → pgvector + <code>tsvector</code>.</li>
+<li>Multi-tenant SaaS → collection per tenant or payload-based isolation with filters enforced in code.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-008-rag.html">Previous · ADR-008 — RAG: Hybrid Retrieval, Cross-Encoder Rerank, Score-Based Admission, Top-1 Context</a><a href="ADR-010-agent-architecture.html">Next · ADR-010 — Agent Architecture: Deterministic Supervisor, Domain Specialists, Bounded ReAct, Human-in-the-Loop</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

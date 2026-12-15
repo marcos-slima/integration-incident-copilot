@@ -1,0 +1,30 @@
+<section id="devops" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:56px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:28px;letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">08 · DevOps</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:700;line-height:1.1;color:#14213D">Qualidade imposta por máquinas</h2>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border-top:4px solid #1F5FAD;padding:24px 0 0 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:96px;font-weight:700;line-height:1;color:#1F5FAD">1.943</p>
+<p style="font-size:28px;line-height:1.35;color:#4A5568">testes automatizados, 84 % de cobertura</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border-top:4px solid #1F5FAD;padding:24px 0 0 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:96px;font-weight:700;line-height:1;color:#1F5FAD">24</p>
+<p style="font-size:28px;line-height:1.35;color:#4A5568">quality gates que transformam afirmações da documentação em falhas de build</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border-top:4px solid #1F5FAD;padding:24px 0 0 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:96px;font-weight:700;line-height:1;color:#1F5FAD">3</p>
+<p style="font-size:28px;line-height:1.35;color:#4A5568">serviços reais no CI: Qdrant, Neo4j, PostgreSQL</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border-top:4px solid #E07A2E;padding:24px 0 0 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:96px;font-weight:700;line-height:1;color:#A84F14">1→2</p>
+<p style="font-size:28px;line-height:1.35;color:#4A5568">pods escalados pelo HPA em Kubernetes real (k3d)</p>
+</div>
+</div>
+<div style="display:flex;align-items:center;gap:24px;border-left:8px solid #1F5FAD;padding:16px 32px">
+<p style="font-size:32px;line-height:1.4;color:#14213D">Um gate é acrescentado toda vez que um tipo de desvio acontece uma vez: um prompt alterado sem reavaliação, um conector sem uma superfície, um documento citando código que não existe mais.</p>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#5A6478">Integration Incident Copilot · Apresentação executiva · Testes e cobertura: auditoria R5, outubro de 2026</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;color:#5A6478;text-align:right">9</p>
+<aside>É assim que um arquiteto trabalhando com agentes de código de IA mantém a qualidade: os invariantes ficam escritos e as máquinas os verificam a cada push. Auditorias independentes complementam os gates nas questões de desenho, e cada achado é rastreado até o commit que o corrige. A execução no k3d exercitou a base Kubernetes com um overlay local: rollout, probes, autenticação, diagnósticos por regra e por LLM, e autoescala.</aside>
+</section>

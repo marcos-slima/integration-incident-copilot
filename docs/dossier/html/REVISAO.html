@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisão técnica do dossiê do IIC · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Índice</a><span>Capítulos</span></div><article><h1 id="revisao-tecnica-do-dossie-do-iic">Revisão técnica do dossiê do IIC</h1>
+<h2 id="baseline-e-alcance">Baseline e alcance</h2>
+<p>A revisão usou a branch local <code>feat/dfe-runtime-existing-kb</code>, commit
+<code>e57e42f8c654d25b28ae18cd4aa9a8a1672dc42b</code>, e as alterações da árvore de
+trabalho pertinentes à propriedade dos componentes, às dependências e à CI.
+O inventário de entrada contém 107 arquivos. O Git rastreava apenas o capítulo
+05 nesta baseline. A árvore revisada e o patch foram preparados sobre os
+arquivos locais existentes, incluindo os ainda não rastreados.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Coleção</th>
+<th>Conteúdo de entrada</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dossiê principal</td>
+<td>Índice e 21 capítulos em inglês</td>
+</tr>
+<tr>
+<td>Decisões</td>
+<td>Catálogo e 21 ADRs em inglês</td>
+</tr>
+<tr>
+<td>Defesa arquitetural</td>
+<td>16 documentos em inglês e 16 equivalentes em português</td>
+</tr>
+<tr>
+<td>Apresentações</td>
+<td>Guia, dois manifests e 14 slides por idioma</td>
+</tr>
+</tbody>
+</table></div>
+<p>As avaliações red team, a maturidade e as medições antigas conservam o sentido
+histórico das respectivas baselines. Evidência quantitativa local desta revisão
+aparece abaixo. Documentos em inglês e português são pareados quando têm o
+mesmo escopo. O dossiê principal e os ADRs existentes são em inglês.</p>
+<h2 id="correcoes-verificadas">Correções verificadas</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Tema</th>
+<th>Alteração</th>
+<th>Evidência</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Propriedade e runtime</td>
+<td>IIC possui o shell e a entrega. Copilot Platform possui o core, UI e operações compartilhados. O checkout ainda consome snapshots por workspaces.</td>
+<td><a href="referencias.html#docs-repository-ownership-md">Matriz de propriedade</a> · <a href="referencias.html#iic-copilot-main-py">Entrada ASGI</a> · <a href="referencias.html#architecture-boundaries-toml">Fronteiras</a></td>
+</tr>
+<tr>
+<td>Grafo e revisão humana</td>
+<td><code>ontology_enrich</code> executa antes de <code>report</code>. <code>domain_tools</code> é condicional antes da busca. A pendência antes da inferência pode existir sem retomada.</td>
+<td><a href="referencias.html#packages-core-src-app-agent-graph-py">Grafo</a> · <a href="referencias.html#packages-core-src-app-agent-nodes-py">Nós</a> · <a href="referencias.html#tests-test-hitl-py">Teste HITL</a></td>
+</tr>
+<tr>
+<td>RAG</td>
+<td>A admissão usa o score do reranker quando disponível, com cosseno denso de fallback. O score serve à seleção, e a avaliação de acerto precisa de outra medida.</td>
+<td><a href="referencias.html#packages-core-src-app-rag-retriever-py">Retriever</a> · <a href="referencias.html#docs-reranker-benchmark-md">Benchmark</a></td>
+</tr>
+<tr>
+<td>API e dados</td>
+<td>Contratos distintos para diagnóstico, tasks, jobs e confirmação. REST e MCP compartilham chave. DA-86 troca a versão ativa no SQL, e restauração vetorial requer validação própria.</td>
+<td><a href="referencias.html#packages-core-src-app-main-py">API</a> · <a href="referencias.html#packages-core-src-app-mcp-server-py">MCP</a> · <a href="referencias.html#packages-core-src-app-admin-routes-py">Admin</a></td>
+</tr>
+<tr>
+<td>Operação e infraestrutura</td>
+<td>Buckets SlowAPI por processo, métricas opcionais com token e diferenças entre k3d e Kyma. O manifesto do worker Kyma passa <code>REDIS_URL</code> ao RQ por argumento e não declara liveness.</td>
+<td><a href="referencias.html#packages-core-src-app-rate-limit-py">Rate limiter</a> · <a href="referencias.html#packages-core-src-app-metrics-py">Métricas</a> · <a href="referencias.html#deploy-kyma-worker-yaml">Worker</a> · <a href="referencias.html#docs-evidencia-k3d-2026-10-18-md">Evidência k3d</a></td>
+</tr>
+<tr>
+<td>CI e apresentação</td>
+<td>24 gates registrados, fronteiras de importação e workflow reutilizável <code>shared-artifacts</code>. Estatísticas R5 rotuladas como históricas. Imagem da apresentação disponível localmente.</td>
+<td><a href="referencias.html#packages-core-src-app-evaluation-gates-py">Gates</a> · <a href="referencias.html#docs-ci-produtos-md">Workflows por produto</a> · <a href="assets/diagnostico-idoc51.png">Imagem do IDoc</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="lacunas-e-verificacao">Lacunas e verificação</h2>
+<ul>
+<li><strong>Ambiente real.</strong> Confirmação por operação de conector, rota cloud no
+deployment alvo, broker CloudEvents/AMQP, Kyma gerenciado, restauração
+de índices e ciclo de retenção dependem de ensaios do ambiente.</li>
+<li><strong>Operação de IA.</strong> A revalidação do modelo continua vinculada a provedor,
+prompt, embeddings e corpus. Capacidade, SLOs e ganho de MTTR exigem
+dados operacionais. A cobertura de autorização por tenant permanece parcial.</li>
+<li><strong>Testes da baseline.</strong> Foram executados testes de diagramas, escalonamento,
+skills, fila, degradação da ontologia, overlay e política MCP na cópia de
+verificação. Resultado inicial de <strong>88 aprovados e 1 falha</strong>. O teste de
+sincronização da documentação de CI encontrou o job <code>shared-artifacts</code>
+no workflow local, ausente no diagrama de <a href="referencias.html#docs-quality-gates-md"><code>docs/QUALITY_GATES.md</code></a>. O
+capítulo 12 deste dossiê foi alinhado. O arquivo externo ao dossiê
+permanece como pendência identificada. Um recorte adicional de HITL e
+admissão RAG concluiu com <strong>16 aprovados</strong> e dois testes HTTP não selecionados.</li>
+<li><strong>Portal HTML.</strong> Verificação de 110 páginas alcançáveis pelo índice, 26
+diagramas SVG e 3.027 referências internas a páginas, âncoras e recursos.
+O Firefox abriu amostras a 420 e 1.260 pixels. A busca no índice, a troca
+de idioma e as notas de apresentação foram verificadas.</li>
+<li><strong>Autoridade das evidências.</strong> A leitura da árvore e a execução local
+sustentam as afirmações acima. Os resultados remotos de CI e as regras de
+branches exigem verificação no ambiente remoto.</li>
+</ul>
+<p>Abra o <a href="index.html">índice HTML</a> para consultar a coleção completa,
+com os diagramas estáticos, os índices por assunto e a navegação entre idiomas.</p>
+</article></div><aside class="toc" aria-label="Sumário desta página"><h2>Nesta página</h2><ul><li class="h2"><a href="#baseline-e-alcance">Baseline e alcance</a></li><li class="h2"><a href="#correcoes-verificadas">Correções verificadas</a></li><li class="h2"><a href="#lacunas-e-verificacao">Lacunas e verificação</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IIC — Architect Interview &amp; Architecture Defense Guide · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/README.html">Português (Brasil)</a></div><article><h1 id="iic-architect-interview-architecture-defense-guide">IIC — Architect Interview &amp; Architecture Defense Guide</h1>
+<blockquote>
+<p><strong>Review note.</strong> The metrics below are dated historical results. Read the current <a href="../REVISAO.html">review register</a>.</p>
+</blockquote>
+<blockquote>
+<p>Portuguese version for interviews in Brazil: <a href="../pt-BR/defense/README.html"><code>../pt-BR/defense/</code></a>.</p>
+</blockquote>
+<p>A simulated <strong>Architecture Review Board / Technical Deep Dive</strong>. Questions get progressively harder, from executive (Level 1) to pressure questions (Level 10). The goal is to understand the reasoning well enough to answer questions that are <em>not</em> in this guide, not to memorise answers.</p>
+<h2 id="contents">Contents</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Level</th>
+<th>Audience it simulates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="01-executive-questions.html">01 Executive questions</a></td>
+<td>L1</td>
+<td>CIO, CTO, client sponsor, recruiter</td>
+</tr>
+<tr>
+<td><a href="02-architecture-questions.html">02 Architecture questions</a></td>
+<td>L2</td>
+<td>Enterprise / solution architect</td>
+</tr>
+<tr>
+<td><a href="03-software-questions.html">03 Software questions</a></td>
+<td>L3</td>
+<td>Software architect, senior developer</td>
+</tr>
+<tr>
+<td><a href="04-integration-questions.html">04 Integration questions</a></td>
+<td>L4</td>
+<td>Integration architect (SAP BTP / Integration Suite)</td>
+</tr>
+<tr>
+<td><a href="05-ai-questions.html">05 AI questions</a></td>
+<td>L5</td>
+<td>AI architect, ML engineer</td>
+</tr>
+<tr>
+<td><a href="06-data-questions.html">06 Data questions</a></td>
+<td>L6</td>
+<td>Data / cloud architect</td>
+</tr>
+<tr>
+<td><a href="07-security-questions.html">07 Security questions</a></td>
+<td>L7</td>
+<td>Security architect, CISO</td>
+</tr>
+<tr>
+<td><a href="08-devops-questions.html">08 DevOps questions</a></td>
+<td>L8</td>
+<td>DevOps / platform engineer</td>
+</tr>
+<tr>
+<td><a href="09-reliability-scalability-questions.html">09 Reliability &amp; scalability questions</a></td>
+<td>L9</td>
+<td>SRE, cloud architect</td>
+</tr>
+<tr>
+<td><a href="10-cost-questions.html">10 Cost questions</a></td>
+<td>—</td>
+<td>FinOps, CIO</td>
+</tr>
+<tr>
+<td><a href="11-red-team-challenge-questions.html">11 Red-team challenge questions</a></td>
+<td>L10</td>
+<td>Principal architect / CTO under pressure</td>
+</tr>
+<tr>
+<td><a href="12-architecture-defense-matrix.html">12 Architecture Defense Matrix</a></td>
+<td>—</td>
+<td>One-page revision sheet</td>
+</tr>
+<tr>
+<td><a href="13-red-team-review.html">13 Red Team Architecture Review</a></td>
+<td>—</td>
+<td>Self-critique with severity</td>
+</tr>
+<tr>
+<td><a href="14-maturity-assessment.html">14 Architecture Maturity Assessment</a></td>
+<td>—</td>
+<td>Maturity per dimension</td>
+</tr>
+<tr>
+<td><a href="15-executive-presentation.html">15 Executive Presentation</a></td>
+<td>—</td>
+<td>10–15 minute talk track</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="answer-framework">Answer framework</h2>
+<p>Every answer starts with a <strong>short answer</strong> and points to <strong>evidence</strong>. The other parts appear where the question calls for them; for central questions, all of them are present:</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Purpose</th>
+<th>Length</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Short answer</strong></td>
+<td>What you say first</td>
+<td>30–60 s</td>
+</tr>
+<tr>
+<td><strong>Deep answer</strong></td>
+<td>If they say &quot;go deeper&quot;</td>
+<td>2–5 min</td>
+</tr>
+<tr>
+<td><strong>Rationale</strong></td>
+<td>Why the decision was taken</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Trade-offs</strong></td>
+<td>What was given up; say it before they find it</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Alternatives / why not</strong></td>
+<td>Shows the decision was a choice</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Evidence</strong></td>
+<td>Code, test, measurement or DA/ADR you can point to</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Follow-ups</strong></td>
+<td>What the interviewer will likely ask next</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="five-rules-for-defending-iic">Five rules for defending IIC</h2>
+<ol>
+<li><strong>Lead with the principle, then the mechanism, then the evidence.</strong> &quot;Deterministic first. The rule engine answers known errors before any LLM call. UC-01 shows IDoc 51 answered with zero LLM calls.&quot;</li>
+<li><strong>Separate what is validated from what is designed.</strong> Say &quot;validated on k3d&quot; and &quot;designed for Kyma, not yet applied&quot;. Confusing the two is how credibility is lost.</li>
+<li><strong>Name the trade-off before they do.</strong> Every choice gave something up; owning it shows it was a decision, not an accident.</li>
+<li><strong>Use numbers only when you can cite their source.</strong> 17/17 promptfoo (2026-10-13); Hit@1 0.978 at n=90, not significant; 1,943 tests, 84 % coverage (R5); HPA 1→2 on k3d.</li>
+<li><strong>&quot;I don't know yet, and here is how I would find out&quot;</strong> is a strong answer. Examples: load test, Kyma evaluation, calibration dataset.</li>
+</ol>
+<h2 id="numbers-to-know-by-heart">Numbers to know by heart</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Fact</th>
+<th>Value</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connectors</td>
+<td>10 (5 SAP families + 4 SaaS + APIM)</td>
+<td><a href="../referencias.html#packages-core-src-app-connectors-init-py"><code>packages/core/src/app/connectors/__init__.py</code></a></td>
+</tr>
+<tr>
+<td>Channels</td>
+<td>REST sync/async, CloudEvents webhook, AMQP 1.0, MCP, A2A</td>
+<td>ch. 07</td>
+</tr>
+<tr>
+<td>Rules</td>
+<td>28 (22 in code + 6 from SKOS)</td>
+<td><a href="../referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py</code></a>, <a href="../referencias.html#packages-core-src-app-ontology-error-codes-ttl"><code>packages/core/src/app/ontology/error_codes.ttl</code></a></td>
+</tr>
+<tr>
+<td>Canonical model</td>
+<td><code>qwen3.6:35b-a3b</code>, 17/17 promptfoo</td>
+<td><a href="../referencias.html#data-eval-promptfoo-baseline-json"><code>data/eval/promptfoo_baseline.json</code></a></td>
+</tr>
+<tr>
+<td>Reranker</td>
+<td><code>mmarco-mMiniLMv2-L12-H384-v1</code>; n=90 Hit@1 0.978, not significantly different</td>
+<td><a href="../referencias.html#docs-reranker-benchmark-md"><code>docs/RERANKER_BENCHMARK.md</code></a></td>
+</tr>
+<tr>
+<td>Tests / coverage</td>
+<td>1,943 / 84 % (floor 80 %)</td>
+<td>Audit R5</td>
+</tr>
+<tr>
+<td>Quality gates</td>
+<td>23</td>
+<td><a href="../referencias.html#scripts-quality-gate-py"><code>scripts/quality_gate.py</code></a></td>
+</tr>
+<tr>
+<td>Decisions</td>
+<td>~90 DAs → 21 ADRs</td>
+<td><a href="../referencias.html#docs-decisoes-de-arquitetura-md"><code>docs/DECISOES_DE_ARQUITETURA.md</code></a>, <a href="../referencias.html#docs-dossier-adr"><code>docs/dossier/adr/</code></a></td>
+</tr>
+<tr>
+<td>Kubernetes proof</td>
+<td>k3d: rollout, probes, 401, rule and LLM diagnoses, HPA 1→2</td>
+<td><a href="../referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a></td>
+</tr>
+<tr>
+<td>Local LLM latency</td>
+<td>~22 s average per promptfoo case (sequential)</td>
+<td><a href="../referencias.html#data-eval-promptfoo-qwen36-results-json"><code>data/eval/promptfoo_qwen36_results.json</code></a></td>
+</tr>
+<tr>
+<td>Concurrency</td>
+<td>4 diagnoses per pod; HPA 2–6</td>
+<td><a href="../referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py</code></a>, <a href="../referencias.html#deploy-kyma-hpa-yaml"><code>deploy/kyma/hpa.yaml</code></a></td>
+</tr>
+</tbody>
+</table></div>
+</article></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#contents">Contents</a></li><li class="h2"><a href="#answer-framework">Answer framework</a></li><li class="h2"><a href="#five-rules-for-defending-iic">Five rules for defending IIC</a></li><li class="h2"><a href="#numbers-to-know-by-heart">Numbers to know by heart</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

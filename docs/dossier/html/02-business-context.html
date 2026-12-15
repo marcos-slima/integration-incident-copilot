@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 — Business Context · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="02-business-context">02 — Business Context</h1>
+<h2 id="2-1-business-setting">2.1 Business setting</h2>
+<p>Large SAP customers run <strong>hybrid integration landscapes</strong>: SAP Integration Suite (CPI), SAP PO/PI on-premise, IDoc/RFC into ECC or S/4HANA, CAP extensions on BTP, SuccessFactors replication, and SaaS endpoints such as Salesforce, ServiceNow, Workday and Ariba. Integration incidents are the costliest kind of support work for three reasons:</p>
+<ul>
+<li><strong>They cross ownership boundaries.</strong> The sender, the middleware and the receiver often belong to three teams or vendors.</li>
+<li><strong>The evidence is scattered.</strong> Message monitors, ITSM tickets, application logs, OData <code>$metadata</code>, and runbooks kept in wikis or people's heads.</li>
+<li><strong>The same error keeps coming back.</strong> Expired credentials, certificate rotations, IDoc status 51, gateway pool exhaustion and contract changes recur, yet each occurrence is re-diagnosed from scratch.</li>
+</ul>
+<p>IIC is <strong>multi-vendor by design</strong>: SAP is one connector family among equals, not the architectural axis (DA-22 and DA-59; principle recorded in <a href="referencias.html#docs-decisoes-de-arquitetura-md"><code>docs/DECISOES_DE_ARQUITETURA.md</code></a>).</p>
+<h2 id="2-2-stakeholders">2.2 Stakeholders</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stakeholder</th>
+<th>Interest</th>
+<th>What IIC gives them</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Head of AMS / Integration CoE</td>
+<td>MTTR, backlog, cost per ticket, knowledge retention</td>
+<td>Faster triage, reusable knowledge base, a measurable verification loop</td>
+</tr>
+<tr>
+<td>L1/L2 integration analysts</td>
+<td>Know what to check first and why</td>
+<td>Root cause, next steps and sources with trust levels</td>
+</tr>
+<tr>
+<td>L3 / integration architects</td>
+<td>Fewer escalations for known errors; early warning of contract changes</td>
+<td>Rule engine for known errors, OData drift detection (DA-52)</td>
+</tr>
+<tr>
+<td>ITSM / monitoring owners</td>
+<td>Automation without opaque AI</td>
+<td>Event ingestion (CloudEvents, AMQP 1.0), deterministic escalation signal</td>
+</tr>
+<tr>
+<td>CISO / Data Protection Officer</td>
+<td>No uncontrolled egress of production data to cloud LLMs</td>
+<td>Sovereignty policy by real origin (DA-43), PII redaction (DA-30), encryption at rest (DA-47, DA-60)</td>
+</tr>
+<tr>
+<td>CIO / CTO</td>
+<td>AI adoption without lock-in or a mandatory BTP AI budget</td>
+<td>Local or customer-owned LLM, provider-agnostic gateway, TCO analysis</td>
+</tr>
+<tr>
+<td>Platform / DevOps</td>
+<td>Operable, observable, deployable</td>
+<td>Docker Compose, Kyma/K8s manifests, health/readiness probes, Prometheus/Grafana/Langfuse</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-3-personas-derived-from-the-implemented-surfaces">2.3 Personas (derived from the implemented surfaces)</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Persona</th>
+<th>Goal</th>
+<th>Main surface</th>
+<th>Authentication</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Ana, L2 integration analyst</strong></td>
+<td>Diagnose a failed message in minutes and know whether to escalate</td>
+<td>Web UI → <code>POST /diagnose</code></td>
+<td>Session cookie (DA-54) or <code>X-API-Key</code></td>
+</tr>
+<tr>
+<td><strong>ITSM automation</strong></td>
+<td>Get a diagnosis when an incident is created, before a human picks it up</td>
+<td><code>POST /events/incident</code> (CloudEvents), AMQP 1.0 consumer</td>
+<td><code>X-Event-Mesh-Api-Key</code> (dedicated key, DA-18)</td>
+</tr>
+<tr>
+<td><strong>Partner AI agent</strong> (Joule-class or custom)</td>
+<td>Use IIC as a specialised diagnostic skill</td>
+<td>MCP <code>/mcp</code>, A2A <code>/a2a</code>, agent card <code>/.well-known/agent-card.json</code></td>
+<td>Dedicated A2A key; MCP behind the capability registry (DA-27)</td>
+</tr>
+<tr>
+<td><strong>Reviewer / L3 expert</strong></td>
+<td>Approve, edit or reject low-evidence diagnoses; confirm the real root cause</td>
+<td><code>POST /incidents/{id}/review</code> (DA-75), <code>POST /incidents/{id}/verify</code> (DA-28)</td>
+<td>Session or API key</td>
+</tr>
+<tr>
+<td><strong>Platform admin</strong></td>
+<td>Manage models, credentials, systems, users and budgets without editing <code>.env</code></td>
+<td><code>/admin</code> UI and <code>/admin/api/*</code></td>
+<td><code>ADMIN_API_KEY</code></td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>Personas are derived from the surfaces and auth model that exist in the code. They have <strong>not</strong> been validated with real users. ⚠️ Gap</p>
+</blockquote>
+<h2 id="2-4-business-objectives">2.4 Business objectives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Objective</th>
+<th>How the architecture serves it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BO-1</td>
+<td>Reduce time-to-diagnosis for integration incidents</td>
+<td>Rule engine short-circuit, connector facts fetched automatically, top evidence in the prompt</td>
+</tr>
+<tr>
+<td>BO-2</td>
+<td>Make AI-assisted diagnosis trustworthy enough to act on</td>
+<td>Evidence/Trust layer, confidence caps, <code>diagnosis_confidence</code> computed by the pipeline rather than the model</td>
+</tr>
+<tr>
+<td>BO-3</td>
+<td>Allow AI adoption where SAP AI Core/BTP is not viable</td>
+<td>Local-first inference (Ollama), provider-agnostic gateway, Compose and K8s deployment</td>
+</tr>
+<tr>
+<td>BO-4</td>
+<td>Protect confidential production data</td>
+<td>Confidential by default, egress by real origin only, redaction, encryption</td>
+</tr>
+<tr>
+<td>BO-5</td>
+<td>Capture and reuse diagnostic knowledge</td>
+<td>Curated RAG corpus, human verification loop, GraphRAG history (opt-in), SKOS error taxonomy</td>
+</tr>
+<tr>
+<td>BO-6</td>
+<td>Integrate into existing operations</td>
+<td>Webhook, AMQP 1.0, MCP, A2A; ITSM connector (ServiceNow)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-5-business-process-supported">2.5 Business process supported</h2>
+<figure class="diagram"><a href="assets/02-business-context-1.svg"><img src="assets/02-business-context-1.svg" alt="02 — Business Context · 1"></a><figcaption><a href="assets/02-business-context-1.svg">Open diagram · SVG</a></figcaption></figure><p>IIC <strong>recommends; humans resolve.</strong> The current version has no tool that writes to a source system. The capability registry is fail-closed, so a write tool would be denied until it is registered with a risk level and an approval requirement (<a href="referencias.html#packages-core-src-app-mcp-policy-py"><code>packages/core/src/app/mcp/policy.py</code></a>, <code>packages/core/data/skills/*.yaml</code>).</p>
+<h2 id="2-6-kpis-and-how-they-would-be-measured">2.6 KPIs and how they would be measured</h2>
+<p>The instrumentation exists, but <strong>no production data exists yet</strong>. The KPIs below are measurable from what the code already persists; their values are pending a pilot. ⚠️ Gap</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>KPI</th>
+<th>Definition</th>
+<th>Data source already in the code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Diagnosis latency (p50/p95)</td>
+<td>Request to response time</td>
+<td><code>incidents.latency_ms</code>; Prometheus <code>iic_diagnosis_latency_seconds</code> (DA-70); <a href="referencias.html#packages-core-src-app-scripts-load-test-py"><code>packages/core/src/app/scripts/load_test.py</code></a> (DA-88)</td>
+</tr>
+<tr>
+<td>Rule-engine deflection rate</td>
+<td>Share of incidents answered with no LLM call</td>
+<td><code>incidents.llm_provider_used = 'rule_engine'</code></td>
+</tr>
+<tr>
+<td>Grounded rate</td>
+<td>Share of answers not flagged for escalation</td>
+<td><code>incidents.should_escalate</code>, <code>incidents.escalation_reason</code> (DA-44)</td>
+</tr>
+<tr>
+<td>Diagnosis accuracy</td>
+<td>Share of verified diagnoses confirmed correct</td>
+<td><code>incidents.diagnosis_correct</code>, <code>verified_root_cause</code> via <code>/incidents/{id}/verify</code> (DA-28/50)</td>
+</tr>
+<tr>
+<td>Cost per diagnosis</td>
+<td>Real token cost per incident</td>
+<td><code>incidents.cost_usd</code>, <code>llm_calls</code>; <code>llm_usage</code>, <code>llm_cost</code> tables (DA-48/70)</td>
+</tr>
+<tr>
+<td>Domain performance</td>
+<td>Count, hit@1, latency and cost per domain</td>
+<td><code>/admin/metrics/domains</code> (DA-87)</td>
+</tr>
+<tr>
+<td>Retrieval quality</td>
+<td>Hit@1, MRR@5, nDCG@5 on the evaluation set</td>
+<td><a href="referencias.html#data-eval-rag-eval-dataset-json"><code>data/eval/rag_eval_dataset.json</code></a>, CI job <code>rag-quality</code>, DA-29</td>
+</tr>
+</tbody>
+</table></div>
+<p>Recommended pilot baseline: measure MTTR and the escalation rate for 4–6 weeks <strong>without</strong> IIC, then compare on the same incident classes. Without a baseline, any value claim is anecdotal.</p>
+<h2 id="2-7-expected-benefits">2.7 Expected benefits</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Benefit</th>
+<th>Mechanism</th>
+<th>Confidence today</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lower MTTR for recurring errors</td>
+<td>Rule engine plus curated playbooks</td>
+<td>Plausible, mechanism verified (UC-01, UC-04); not measured in production</td>
+</tr>
+<tr>
+<td>Fewer wrong actions taken on AI output</td>
+<td>Confidence capped by evidence, abstention, HITL</td>
+<td>Mechanism verified by tests (<a href="referencias.html#tests-test-evidence-py"><code>tests/test_evidence.py</code></a>, DA-75 tests)</td>
+</tr>
+<tr>
+<td>No data-protection incident from AI usage</td>
+<td>Fail-closed sovereignty policy</td>
+<td>Policy verified by tests; not certified ⚠️</td>
+</tr>
+<tr>
+<td>Lower AI cost</td>
+<td>Deterministic path, local model, budget per diagnosis (DA-67)</td>
+<td>Mechanism verified; TCO is an analysis, not a measured bill</td>
+</tr>
+<tr>
+<td>Knowledge retention</td>
+<td>Verified root causes stored and re-used</td>
+<td>Implemented (DA-28); GraphRAG opt-in, not exercised in production</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="01-executive-summary.html">Previous · 01 — Executive Summary</a><a href="03-problem-and-requirements.html">Next · 03 — Problem &amp; Requirements</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#2-1-business-setting">2.1 Business setting</a></li><li class="h2"><a href="#2-2-stakeholders">2.2 Stakeholders</a></li><li class="h2"><a href="#2-3-personas-derived-from-the-implemented-surfaces">2.3 Personas (derived from the implemented surfaces)</a></li><li class="h2"><a href="#2-4-business-objectives">2.4 Business objectives</a></li><li class="h2"><a href="#2-5-business-process-supported">2.5 Business process supported</a></li><li class="h2"><a href="#2-6-kpis-and-how-they-would-be-measured">2.6 KPIs and how they would be measured</a></li><li class="h2"><a href="#2-7-expected-benefits">2.7 Expected benefits</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

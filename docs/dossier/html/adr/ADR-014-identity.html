@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-014 — Identity: Credential per Surface, Session Cookies for Humans, No Silent Open Mode · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-014-identity-credential-per-surface-session-cookies-for-humans-no-silent-open-mode">ADR-014 — Identity: Credential per Surface, Session Cookies for Humans, No Silent Open Mode</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted; IdP federation pending</td>
+<td>DA-18, DA-23, DA-27, DA-46, DA-54, DA-55, DA-91</td>
+<td>ADR-006, ADR-013</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>Early on, <code>/diagnose</code> and <code>/a2a</code> were usable without authentication when no key was configured. Later the web UI reused the machine <code>X-API-Key</code>, forcing end users to copy a server secret from <code>.env</code> into the browser (DA-54). The deployment targets may not have an enterprise IdP available (local, k3d), but BTP customers will have IAS/XSUAA.</p>
+<h2 id="decision">Decision</h2>
+<ul>
+<li><strong>Machines:</strong> a dedicated key per surface (REST/MCP <code>API_KEY</code>, <code>A2A_API_KEY</code>, <code>EVENT_MESH_API_KEY</code>, <code>ADMIN_API_KEY</code>), compared with <code>compare_digest</code>, with per-IP failure counters.</li>
+<li><strong>Humans:</strong> <code>POST /auth/login</code> → HMAC-signed session cookie (<code>HttpOnly</code>, <code>SameSite=Strict</code>, TTL 8 h) accepted <strong>only</strong> on <code>/diagnose</code> and the human-loop endpoints. PBKDF2-SHA256 at 600k iterations. Admin-managed users with two-step activation (e-mail token, phone code). Session revocation per session and per user.</li>
+<li><strong>No silent open mode:</strong> without keys, development gets ephemeral keys plus a warning; <code>REQUIRE_AUTH=true</code> refuses to start; login with no users is closed.</li>
+</ul>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Key per surface + session for humans</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>One shared API key everywhere, including the UI</td>
+<td>Rejected in DA-54</td>
+</tr>
+<tr>
+<td>C</td>
+<td>OIDC/SAML federation (IAS, Entra ID) from the start</td>
+<td>Dossier analysis; deferred (no IdP in dev/k3d targets)</td>
+</tr>
+<tr>
+<td>D</td>
+<td>MCP OAuth via SDK <code>TokenVerifier</code></td>
+<td>Rejected in DA-19 (single mechanism for HTTP surfaces)</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Open mode when unconfigured</td>
+<td>Rejected in DA-18</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Blast radius of credential leaks · Usability for end users · Works without an IdP · Path to enterprise IdP · Brute-force resistance.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A</strong>, with <strong>C</strong> as the planned evolution.</p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>Each credential lives in the layer it belongs to: users never see infrastructure secrets, and machine surfaces never accept browser cookies.</li>
+<li>Works in every environment without external dependencies, while the edge (APIRule JWT) can add federation without changing the app's model.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Isolated blast radius</td>
+<td>Several secrets to rotate</td>
+</tr>
+<tr>
+<td>Usable UI login</td>
+<td>Local user store instead of corporate identities</td>
+</tr>
+<tr>
+<td>Deployable anywhere</td>
+<td>No roles yet: every active user can diagnose, review and verify</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>RBAC test matrix across all endpoints (DA-91).</li>
+<li>Reviewer identity in HITL/verify is recorded as <code>human</code>/<code>system</code>, not a named user from an IdP.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>No role separation between analyst, reviewer and admin in the UI.</li>
+<li><code>tenant_id</code> persisted, but isolation is not fail-closed (IIC-AUD-208/DA-79).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-auth-py"><code>packages/core/src/app/auth.py::sign_session</code></a>, <a href="../referencias.html#packages-core-src-app-auth-py"><code>packages/core/src/app/auth.py::verify_session</code></a>, <a href="../referencias.html#packages-core-src-app-auth-py"><code>packages/core/src/app/auth.py::hash_password</code></a>, <a href="../referencias.html#packages-core-src-app-auth-guard-py"><code>packages/core/src/app/auth_guard.py::check_key</code></a>, <a href="../referencias.html#packages-core-src-app-admin-security-py"><code>packages/core/src/app/admin/security.py::verify_admin_key</code></a>, <a href="../referencias.html#packages-core-src-app-webusers-py"><code>packages/core/src/app/webusers.py</code></a></li>
+<li>✅ <a href="../referencias.html#tests-test-auth-py"><code>tests/test_auth.py</code></a>, <a href="../referencias.html#tests-test-rbac-py"><code>tests/test_rbac.py</code></a>, <a href="../referencias.html#tests-test-rbac-comprehensive-py"><code>tests/test_rbac_comprehensive.py</code></a>, <a href="../referencias.html#tests-test-webusers-py"><code>tests/test_webusers.py</code></a></li>
+<li>📏 k3d: <code>POST /diagnose</code> without key → 401</li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>First enterprise/BTP customer → OIDC login (IAS/Entra), roles <code>analyst</code>/<code>reviewer</code>/<code>admin</code>, APIRule JWT; named reviewer identities in the audit trail.</li>
+<li>Multi-tenant operation → tenant claim from the token, enforced in the pipeline and storage.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-013-security.html">Previous · ADR-013 — Security: Confidential by Default, Sovereignty by Real Origin, Fail-Closed Policies, Encryption at Rest</a><a href="ADR-015-observability.html">Next · ADR-015 — Observability: Three Planes — SQL Records, Prometheus Metrics, Langfuse LLM Traces</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

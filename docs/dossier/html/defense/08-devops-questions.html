@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 8 — DevOps Questions · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/08-perguntas-devops.html">Português (Brasil)</a></div><article><h1 id="level-8-devops-questions">Level 8 — DevOps Questions</h1>
+<h2 id="q8-1-explain-your-ci-cd">Q8.1 — Explain your CI/CD.</h2>
+<p><strong>Short answer.</strong> The IIC branch has two main GitHub Actions workflows. The reusable shared-artifacts check verifies compatibility packages. Official shared releases belong to Copilot Platform.</p>
+<ul>
+<li><code>tests.yml</code>: lint and format, about 1.94k tests with an 80 % coverage floor, pip-audit + bandit + gitleaks, a compose smoke test, RAG quality against a real Qdrant, a Neo4j smoke test, a frontend build and a Docker build.</li>
+<li><code>quality.yml</code>: 24 deterministic gates on every push and nightly, Alembic migrations plus the 45 dashboard queries on a real Postgres, and a manual LLM evaluation.</li>
+</ul>
+<p>CI is automated; delivery is manual for now, because there's no production environment yet.</p>
+<p><strong>Deep answer: what makes it unusual.</strong> The gates turn documentation and measurement <strong>claims</strong> into build failures:</p>
+<ul>
+<li>a DA referenced in code but not indexed;</li>
+<li>a <code>file.py::symbol</code> in docs that no longer exists;</li>
+<li>an env var cited in docs that the code doesn't read;</li>
+<li>a prompt changed without re-evaluation;</li>
+<li>a connector missing one of its 9 surfaces;</li>
+<li>a reranker change without statistical evidence.</li>
+</ul>
+<p>I added a gate every time a class of drift bit me once.</p>
+<p><strong>Evidence.</strong> ADR-016; ch. 12.</p>
+<hr />
+<h2 id="q8-2-what-happens-after-a-commit">Q8.2 — What happens after a commit?</h2>
+<p><strong>Short answer.</strong> Pre-commit runs ruff, formatting, gitleaks and YAML checks locally. A push or PR triggers both workflows; the changes selector controls job scope, and the configured status jobs summarize results. A release PR updates the changelog and tags. Deployment is <a href="../referencias.html#scripts-k3d-validate-sh"><code>scripts/k3d-validate.sh</code></a> for pre-production and <code>kubectl apply -k deploy/kyma</code> with an immutable tag for Kyma.</p>
+<p><strong>Self-critique.</strong> No registry push, SBOM or signing yet; k3d validation isn't in CI; tags <code>v2.0.x</code> predate <code>v1.4.0</code> and need cleaning up.</p>
+<hr />
+<h2 id="q8-3-what-are-your-quality-gates">Q8.3 — What are your quality gates?</h2>
+<p><strong>Short answer.</strong> Twenty-four registered checks; the main families are:</p>
+<ul>
+<li><strong>Evaluation data:</strong> dataset schema, difficulty mix, corpus coverage.</li>
+<li><strong>AI invariants:</strong> reranker significance, promptfoo configs, LLM baseline, deployed-model evaluation, prompt digest.</li>
+<li><strong>Decision log:</strong> DAs documented, registered, unique, index current, candidate freshness.</li>
+<li><strong>Docs integrity:</strong> markup, code references, env vars.</li>
+<li><strong>Product surfaces:</strong> connector reachability, coverage map, i18n and product import boundaries.</li>
+</ul>
+<p>Plus coverage ≥ 80 %, <code>alembic check</code>, and the dashboard SQL.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#scripts-quality-gate-py"><code>scripts/quality_gate.py</code></a>; <a href="../referencias.html#packages-core-src-app-evaluation-gates-py"><code>packages/core/src/app/evaluation/gates.py</code></a>.</p>
+<hr />
+<h2 id="q8-4-how-do-you-roll-back">Q8.4 — How do you roll back?</h2>
+<p><strong>Short answer.</strong> Application: <code>kubectl rollout undo</code>. Immutable image tags make it exact, and readiness gating means a bad version never receives traffic, because <code>/ready</code> returns 503 if its dependencies are unhealthy. Schema: forward-fix by default, with Alembic downgrades available. I removed a &quot;rollback endpoint&quot; (DA-82) because it didn't actually roll anything back. A placebo is worse than an honest gap.</p>
+<hr />
+<h2 id="q8-5-how-do-you-handle-failed-deployments">Q8.5 — How do you handle failed deployments?</h2>
+<p><strong>Short answer.</strong> A rolling update keeps old pods serving while new ones fail readiness. Liveness restarts crashed pods. The k3d script checks rollout, probes, auth and real diagnoses before I'd promote. Missing pieces for production: progress-deadline alerts and automated rollback on readiness failure.</p>
+<hr />
+<h2 id="q8-6-how-do-you-ship-safely-as-a-single-maintainer-working-with-ai-coding-agents">Q8.6 — How do you ship safely as a single maintainer working with AI coding agents?</h2>
+<p><strong>Short answer.</strong> Through machine-checked invariants. <a href="../referencias.html#claude-md"><code>CLAUDE.md</code></a> and <a href="../referencias.html#agents-md"><code>AGENTS.md</code></a> list the decisions agents must not change without a DA, the gates catch drift, and the diagrams are generated from code. Independent audits (R1–R5) review design, with numbered findings tracked to fix commits. I learned this after an AI-generated change overwrote work from a parallel session.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="07-security-questions.html">Previous · Level 7 — Security Questions</a><a href="09-reliability-scalability-questions.html">Next · Level 9 — Reliability &amp; Scalability Questions</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#q8-1-explain-your-ci-cd">Q8.1 — Explain your CI/CD.</a></li><li class="h2"><a href="#q8-2-what-happens-after-a-commit">Q8.2 — What happens after a commit?</a></li><li class="h2"><a href="#q8-3-what-are-your-quality-gates">Q8.3 — What are your quality gates?</a></li><li class="h2"><a href="#q8-4-how-do-you-roll-back">Q8.4 — How do you roll back?</a></li><li class="h2"><a href="#q8-5-how-do-you-handle-failed-deployments">Q8.5 — How do you handle failed deployments?</a></li><li class="h2"><a href="#q8-6-how-do-you-ship-safely-as-a-single-maintainer-working-with-ai-coding-agents">Q8.6 — How do you ship safely as a single maintainer working with AI coding agents?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

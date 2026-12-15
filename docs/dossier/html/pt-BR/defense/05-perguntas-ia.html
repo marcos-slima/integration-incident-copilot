@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nível 5 — Perguntas de IA · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/05-ai-questions.html">English</a></div><article><h1 id="nivel-5-perguntas-de-ia">Nível 5 — Perguntas de IA</h1>
+<h2 id="p5-1-por-que-esse-llm">P5.1 — Por que esse LLM?</h2>
+<p><strong>Resposta curta.</strong> O <code>qwen3.6:35b-a3b</code> é um MoE de pesos abertos (35B no total, ~3B ativos, contexto de 128k). Passou em 17 de 17 casos na minha suíte promptfoo sobre o pipeline real (2026-10-13), e cabe na memória local junto com o modelo de embedding e o reranker. A regra de seleção importa mais que o modelo: os candidatos são comparados no pipeline completo, não isolados, e uma falha reproduzível no caso crítico desclassifica o modelo, seja qual for a média.</p>
+<p><strong>Resposta aprofundada: a história que eu contaria.</strong></p>
+<ul>
+<li>O <code>qwen3:30b-a3b</code> perdeu para o <code>qwen2.5-coder:32b</code> porque vinculava um documento mesmo quando nada correspondia (DA-4).</li>
+<li>O <code>qwen3.6</code> foi <strong>rejeitado</strong> uma vez: falhou no caso crítico 3 de 3 vezes, com JSON inválido (DA-8).</li>
+<li>O <code>qwen3-coder-next</code> empatou em 10/10, mas com 51 GB causou falta de memória (DA-12).</li>
+<li>Depois que o prompt e o caminho de saída estruturada evoluíram, o <code>qwen3.6</code> passou em 17/17 e virou o modelo canônico (DA-92).</li>
+</ul>
+<p>A decisão de modelo é revisitada com o mesmo método, não fica congelada.</p>
+<p><strong>Trade-offs.</strong> Menos capacidade bruta que os modelos de fronteira; 17 casos são uma suíte de regressão, não um benchmark com poder estatístico. O modelo cloud usado no Kyma (<code>gpt-4o-mini</code>/Azure) <strong>ainda não foi avaliado</strong>, e um gate emite aviso sobre isso.</p>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#data-eval-promptfoo-baseline-json"><code>data/eval/promptfoo_baseline.json</code></a>; ADR-007.</p>
+<hr />
+<h2 id="p5-2-por-que-rag">P5.2 — Por que RAG?</h2>
+<p><strong>Resposta curta.</strong> Três motivos:</p>
+<ol>
+<li><strong>Atualização:</strong> edita o playbook, reindexa, pronto.</li>
+<li><strong>Rastreabilidade:</strong> a resposta cita uma fonte recuperável, e eu <em>verifico</em> se a fonte citada foi de fato recuperada.</li>
+<li><strong>Realidade dos dados:</strong> 15 playbooks curados bastam para RAG e estão longe de bastar para treinar um modelo.</li>
+</ol>
+<p><strong>Resposta aprofundada: o desenho do RAG.</strong></p>
+<ul>
+<li>Híbrido denso + BM25, porque códigos de erro como &quot;IDoc status 51&quot; precisam de token exato.</li>
+<li>Um cross-encoder multilíngue reordena <strong>todos</strong> os candidatos.</li>
+<li>Após o rerank, a admissão usa a sigmoide do reranker quando disponível e o cosseno denso no fallback.</li>
+<li>O trecho top-1 vai para o prompt.</li>
+<li>Fallback para a biblioteca de referência com threshold medido.</li>
+</ul>
+<p>Cada um desses itens é a correção de um defeito real: mistura de contexto, threshold aplicado antes do reranker, logits truncados, e um threshold justificado por um corpus que nunca existiu.</p>
+<p><strong>Evidência.</strong> ADR-008; <a href="../../referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py</code></a>.</p>
+<hr />
+<h2 id="p5-3-por-que-nao-fine-tuning">P5.3 — Por que não fine-tuning?</h2>
+<p><strong>Resposta curta.</strong> Ainda não existe dataset rotulado de incidente → diagnóstico verificado, conhecimento embutido por fine-tuning não pode ser citado nem verificado, e cada troca de modelo base exigiria retreinar. Fine-tuning passa a fazer sentido <strong>depois</strong>, para aderência a formato e estilo de um modelo local pequeno, treinado com diagnósticos verificados (<code>diagnosis_correct=true</code>). Seria um complemento ao RAG, não um substituto.</p>
+<p><strong>Evidência.</strong> cap. 09 §9.5.</p>
+<hr />
+<h2 id="p5-4-como-voce-mitiga-alucinacoes">P5.4 — Como você mitiga alucinações?</h2>
+<p><strong>Resposta curta.</strong> Em camadas, todas em código:</p>
+<ol>
+<li>Regras respondem os erros conhecidos sem LLM.</li>
+<li>Evidência fraca vai para uma pessoa <strong>antes</strong> de o LLM ser chamado.</li>
+<li>Contexto top-1 evita misturar documentos.</li>
+<li>Confiança limitada pela evidência (<code>≤ evidência + 0,25</code>; 0,4 com dado de fallback; 0,3 sem contexto).</li>
+<li>Fonte citada que não foi recuperada é anulada, a confiança cai para 0,3 e o escalonamento é marcado como <code>abstained</code>.</li>
+<li>Duas confianças na resposta: o que o modelo disse e o que o pipeline calculou.</li>
+</ol>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc02_fonte_inventada_pelo_llm_e_descartada</code></a>; armadilhas de guardrail no promptfoo; cap. 09 §9.7.</p>
+<p><strong>Próximas perguntas.</strong> &quot;Ele ainda pode alucinar?&quot; → sim, dentro de um documento recuperado, por exemplo um passo errado do playbook certo. Por isso as respostas são recomendações com fontes, e por isso existe o ciclo de verificação.</p>
+<hr />
+<h2 id="p5-5-como-voce-valida-as-respostas-da-ia">P5.5 — Como você valida as respostas da IA?</h2>
+<p><strong>Resposta curta.</strong> Na estrutura: esquema Pydantic para a saída estruturada, mais uma cadeia de fallback se o parse falhar. No conteúdo, com checagens determinísticas: a fonte citada precisa estar entre as recuperadas, e a confiança tem teto. Na operação: sinal de escalonamento a partir de fatos observáveis, revisão humana, e o <code>/verify</code> para registrar se o diagnóstico estava certo. Offline: promptfoo sobre o pipeline real e métricas de IR na recuperação.</p>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#packages-core-src-app-agent-state-py"><code>packages/core/src/app/agent/state.py::DiagnosisModel</code></a>; <a href="../../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_apply_confidence_guardrails</code></a>; DA-28/50.</p>
+<hr />
+<h2 id="p5-6-o-que-acontece-quando-a-ia-erra">P5.6 — O que acontece quando a IA erra?</h2>
+<p><strong>Resposta curta.</strong> Normalmente o sistema já sinalizou confiança baixa, porque a confiança acompanha a evidência. Nada é executado automaticamente; o analista vê as fontes e os níveis de confiança, e o aviso de IA é obrigatório. Quando o analista verifica, ficam registrados <code>diagnosis_correct=false</code> e a causa raiz real, o que alimenta o KPI de acurácia e, com GraphRAG, os prompts futuros como fato <strong>verificado</strong>.</p>
+<hr />
+<h2 id="p5-7-como-voce-previne-prompt-injection">P5.7 — Como você previne prompt injection?</h2>
+<p><strong>Resposta curta.</strong> Defesa em profundidade:</p>
+<ul>
+<li>Toda entrada não confiável (descrição, logs, payload, dados do conector, trechos do RAG, resultados da web) é normalizada, padrões de injeção são neutralizados, caracteres invisíveis removidos, dados pessoais redigidos, e o bloco é delimitado como dado.</li>
+<li>A defesa <strong>estrutural</strong> é a mais forte: o LLM não tem ferramentas de escrita, os conectores são chamados pelo código e não pelo modelo, e a única ferramenta que o modelo chama é uma busca web controlada por política.</li>
+</ul>
+<p>Uma injeção bem-sucedida, no pior caso, produz uma recomendação ruim, que os guardrails limitam.</p>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::sanitize_untrusted_input</code></a>; <a href="../../referencias.html#tests-test-prompt-injection-py"><code>tests/test_prompt_injection.py</code></a>, <a href="../../referencias.html#tests-test-web-search-injection-py"><code>tests/test_web_search_injection.py</code></a>; ADR-011.</p>
+<p><strong>Próximas perguntas.</strong> &quot;Listas de padrões são incompletas.&quot; → concordo; por isso o desenho somente leitura é o controle de verdade.</p>
+<hr />
+<h2 id="p5-8-o-que-acontece-se-o-llm-ficar-indisponivel">P5.8 — O que acontece se o LLM ficar indisponível?</h2>
+<p><strong>Resposta curta.</strong> Falhas de transporte abrem o circuito do provider, aplicam backoff e tentam o próximo provider <strong>elegível</strong>. A elegibilidade é decidida pela sensibilidade do dado e pela origem real do provider, então dado confidencial nunca cai para uma nuvem fora da allowlist; nesse caso a requisição falha de forma explícita. As regras continuam respondendo os erros conhecidos; falhas não reprocessáveis (limite de contexto, orçamento) param na hora.</p>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py</code></a>; ADR-020; DA-68.</p>
+<hr />
+<h2 id="p5-9-que-parte-e-deterministica-e-que-parte-e-probabilistica">P5.9 — Que parte é determinística e que parte é probabilística?</h2>
+<p><strong>Resposta curta.</strong> Probabilístico: a narrativa (causa raiz, passos, fonte citada) e, se habilitada, a decisão de usar busca web. Determinístico: todo o resto, incluindo validação, sensibilidade, roteamento, conectores, recuperação, regras, escalonamento, escolha de provider, guardrails, evidência e persistência. A recuperação usa modelos, mas sem amostragem, então é reproduzível.</p>
+<p><strong>Evidência.</strong> cap. 09 §9.1.</p>
+<hr />
+<h2 id="p5-10-por-que-um-agente-por-que-react">P5.10 — Por que um agente? Por que ReAct?</h2>
+<p><strong>Resposta curta.</strong> A autonomia fica restrita a uma decisão: se é preciso contexto externo de uma fonte web aprovada para explicar um erro desconhecido. É limitada a 8 passos com uma ferramenta. Sem fonte aprovada, o nó vira uma única chamada estruturada ao LLM. O roteamento, de propósito, <strong>não</strong> é agêntico, porque o código decide isso melhor.</p>
+<p><strong>Evidência.</strong> ADR-010; <a href="../../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_web_search_allowed</code></a>.</p>
+<hr />
+<h2 id="p5-11-como-voce-avalia-a-ia-ao-longo-do-tempo">P5.11 — Como você avalia a IA ao longo do tempo?</h2>
+<p><strong>Resposta curta.</strong></p>
+<ul>
+<li>Gate de digest do prompt: qualquer mudança no prompt obriga uma reavaliação.</li>
+<li>Linha de base do promptfoo por modelo.</li>
+<li>Métricas de IR do RAG no CI, contra um Qdrant real.</li>
+<li>Um invariante estatístico no reranker (McNemar). Ele mostrou, com n=90, que nenhum candidato é significativamente melhor, o que me diz que o corpus de benchmark está fácil demais e é o próximo a melhorar.</li>
+<li>Online, o ciclo de verificação e os scores no Langfuse.</li>
+</ul>
+<p><strong>Evidência.</strong> gates <code>prompt_digest_measured</code>, <code>reranker_invariant</code>, <code>deployed_model_evaluated</code>; ADR-018.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="04-perguntas-integracao.html">Anterior · Nível 4 — Perguntas de Integração</a><a href="06-perguntas-dados.html">Próximo · Nível 6 — Perguntas de Dados</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>Nesta página</h2><ul><li class="h2"><a href="#p5-1-por-que-esse-llm">P5.1 — Por que esse LLM?</a></li><li class="h2"><a href="#p5-2-por-que-rag">P5.2 — Por que RAG?</a></li><li class="h2"><a href="#p5-3-por-que-nao-fine-tuning">P5.3 — Por que não fine-tuning?</a></li><li class="h2"><a href="#p5-4-como-voce-mitiga-alucinacoes">P5.4 — Como você mitiga alucinações?</a></li><li class="h2"><a href="#p5-5-como-voce-valida-as-respostas-da-ia">P5.5 — Como você valida as respostas da IA?</a></li><li class="h2"><a href="#p5-6-o-que-acontece-quando-a-ia-erra">P5.6 — O que acontece quando a IA erra?</a></li><li class="h2"><a href="#p5-7-como-voce-previne-prompt-injection">P5.7 — Como você previne prompt injection?</a></li><li class="h2"><a href="#p5-8-o-que-acontece-se-o-llm-ficar-indisponivel">P5.8 — O que acontece se o LLM ficar indisponível?</a></li><li class="h2"><a href="#p5-9-que-parte-e-deterministica-e-que-parte-e-probabilistica">P5.9 — Que parte é determinística e que parte é probabilística?</a></li><li class="h2"><a href="#p5-10-por-que-um-agente-por-que-react">P5.10 — Por que um agente? Por que ReAct?</a></li><li class="h2"><a href="#p5-11-como-voce-avalia-a-ia-ao-longo-do-tempo">P5.11 — Como você avalia a IA ao longo do tempo?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

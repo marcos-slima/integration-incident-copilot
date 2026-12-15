@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Executive presentation — deck sources · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Apresentações</span></div><article><h1 id="executive-presentation-deck-sources">Executive presentation — deck sources</h1>
+<p>The <strong>repository is the source of truth</strong> for the executive presentation. The decks published in Claude are generated copies of these files.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Language</th>
+<th>Talk track</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="en/index.html"><code>en/</code></a></td>
+<td>English</td>
+<td><a href="../defense/15-executive-presentation.html"><code>../defense/15-executive-presentation.md</code></a></td>
+</tr>
+<tr>
+<td><a href="pt-BR/index.html"><code>pt-BR/</code></a></td>
+<td>Português (Brasil)</td>
+<td><a href="../pt-BR/defense/15-apresentacao-executiva.html"><code>../pt-BR/defense/15-apresentacao-executiva.md</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="structure-per-language">Structure (per language)</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deck.json</code></td>
+<td>Deck index: title, slide order, sections, typefaces (Space Grotesk + IBM Plex Sans)</td>
+</tr>
+<tr>
+<td><code>slides/&lt;id&gt;.html</code></td>
+<td>One slide per file: a single <code>&lt;section&gt;</code> on a 1920×1080 canvas, inline styles, speaker notes in <code>&lt;aside&gt;</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Slide order: <code>cover</code>, <code>problem</code>, <code>opportunity</code>, <code>solution</code>, <code>architecture</code>, <code>ai</code>, <code>integration</code>, <code>security</code>, <code>devops</code>, <code>value</code>, <code>decisions</code>, <code>limitations</code>, <code>evolution</code>, <code>closing</code>.</p>
+<h2 id="local-reading">Local reading</h2>
+<p>Open the <a href="../index.html">central HTML index</a> and select the English or Portuguese presentation. The HTML edition follows each manifest, exposes the speaker notes and keeps both language editions connected.</p>
+<p>The solution slide uses <a href="../referencias.html#docs-assets-diagnostico-idoc51-png"><code>docs/assets/diagnostico-idoc51.png</code></a>. The source slide uses a relative URL; the generated edition carries its own image asset. Historical benchmarks cited on slides are dated and should be refreshed for the target environment. See the <a href="../REVISAO.html">review register</a>.</p>
+</article></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#structure-per-language">Structure (per language)</a></li><li class="h2"><a href="#local-reading">Local reading</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

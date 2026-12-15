@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 — Resilience, Fault Isolation &amp; Recovery · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="16-resilience-fault-isolation-recovery">16 — Resilience, Fault Isolation &amp; Recovery</h1>
+<blockquote>
+<p><strong>Review note.</strong> RQ has retry and failure tracking. Broker dead-letter behavior depends on broker configuration. Redis fallback can lose cross-replica coordination; local rate-limit buckets remain per process. <a href="referencias.html#packages-core-src-app-queue-py">Queue</a> · <a href="referencias.html#packages-core-src-app-events-amqp-consumer-py">AMQP consumer</a>.</p>
+</blockquote>
+<p><strong>Principle:</strong> <em>fail-soft for availability, fail-closed for security.</em> A dependency outage degrades the answer and never leaks data or bypasses policy.</p>
+<h2 id="16-1-failure-mode-analysis-per-dependency">16.1 Failure-mode analysis per dependency</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dependency fails</th>
+<th>Detection</th>
+<th>Behaviour</th>
+<th>User-visible effect</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Qdrant</strong></td>
+<td>Exception in retrieval (<code>ResponseHandlingException</code>)</td>
+<td>Retrieval returns <code>[]</code>; rules and connector facts continue; guardrails cap confidence</td>
+<td>Lower-confidence answer, or HITL</td>
+<td><a href="referencias.html#tests-test-da65-rag-degradation-py"><code>tests/test_da65_rag_degradation.py</code></a>; DA-65</td>
+</tr>
+<tr>
+<td><strong>Primary LLM</strong> (transport)</td>
+<td>Typed failure (DA-68)</td>
+<td>Circuit opens (3 failures / 30 s), backoff, next <strong>eligible</strong> provider</td>
+<td>Same answer from another provider, or explicit error</td>
+<td><a href="referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py</code></a>; DA-20/41/68</td>
+</tr>
+<tr>
+<td><strong>Every eligible LLM</strong></td>
+<td>No candidate</td>
+<td><code>PolicyViolationError</code> / failure surfaced; <strong>no silent cloud fallback</strong> for confidential data</td>
+<td>Explicit error; rules still answer known errors</td>
+<td>DA-26/43</td>
+</tr>
+<tr>
+<td><strong>LLM returns garbage</strong></td>
+<td>Structured output fails</td>
+<td>Schema-less retry → regex JSON → <code>_fallback_diagnosis</code></td>
+<td>Low-confidence answer</td>
+<td><a href="referencias.html#tests-test-nodes-structured-output-py"><code>tests/test_nodes_structured_output.py</code></a></td>
+</tr>
+<tr>
+<td><strong>LLM context/output/budget limits</strong></td>
+<td>Typed classes</td>
+<td>No retry (retrying cannot help); stop and report</td>
+<td>Explicit error</td>
+<td><a href="referencias.html#packages-core-src-app-llm-failures-py"><code>packages/core/src/app/llm/failures.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Connector / source system</strong></td>
+<td>5xx, 429, network</td>
+<td>Connector circuit (5 / 30 s); <code>ConnectorResult(status=&quot;error&quot;, is_fallback=True)</code>; 401/403 never open the circuit</td>
+<td>Diagnosis without system facts, confidence cap 0.4</td>
+<td><a href="referencias.html#tests-test-connector-circuit-breaker-py"><code>tests/test_connector_circuit_breaker.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Neo4j</strong></td>
+<td><code>DriverError</code>, <code>TransientError</code></td>
+<td>GraphRAG enrich/write skipped; other Neo4j errors propagate (bugs are not hidden)</td>
+<td>No history in the prompt</td>
+<td><a href="referencias.html#tests-test-nodes-graph-degradation-py"><code>tests/test_nodes_graph_degradation.py</code></a>; DA-21</td>
+</tr>
+<tr>
+<td><strong>Redis</strong></td>
+<td>Connection error</td>
+<td>In-memory circuit, idempotency and task store per process; async API returns 503; warning when replicas &gt; 1</td>
+<td>Works for single replica; weaker guarantees with many</td>
+<td>DA-41; <a href="referencias.html#packages-core-src-app-events-idempotency-py"><code>packages/core/src/app/events/idempotency.py</code></a></td>
+</tr>
+<tr>
+<td><strong>PostgreSQL</strong></td>
+<td>Write error</td>
+<td><code>record_incident</code> best-effort; diagnosis still returned</td>
+<td>No record of that incident</td>
+<td><a href="referencias.html#packages-core-src-app-services-incident-recorder-py"><code>packages/core/src/app/services/incident_recorder.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Langfuse</strong></td>
+<td>Client error / absent</td>
+<td><code>observe_span</code> no-op</td>
+<td>None</td>
+<td><a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Graph run hangs</strong></td>
+<td>180 s watchdog</td>
+<td>Error to the caller; slot released only when the thread ends ⚠️</td>
+<td>Timeout error</td>
+<td><a href="referencias.html#tests-test-graph-timeout-py"><code>tests/test_graph_timeout.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Overload</strong></td>
+<td>Semaphore exhausted</td>
+<td>503 + <code>Retry-After</code></td>
+<td>Client retries later</td>
+<td><a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Pod crash / bad deploy</strong></td>
+<td>Liveness / readiness</td>
+<td>Restart; pod out of the Service while <code>/ready</code> = 503; rolling update keeps old pods</td>
+<td>Expected to reduce disruption when healthy replicas are available; validate under the target rollout</td>
+<td><a href="referencias.html#deploy-kyma-deployment-yaml"><code>deploy/kyma/deployment.yaml</code></a></td>
+</tr>
+<tr>
+<td><strong>Event processing fails</strong></td>
+<td>Worker exception</td>
+<td>Idempotency claim released; RQ retry 3× (10 s / 60 s / 300 s) → <code>FailedJobRegistry</code>; AMQP MODIFIED → REJECTED → DMQ after 3 redeliveries</td>
+<td>Delayed diagnosis</td>
+<td><a href="referencias.html#packages-core-src-app-queue-py"><code>packages/core/src/app/queue.py</code></a>, <a href="referencias.html#packages-core-src-app-events-amqp-consumer-py"><code>packages/core/src/app/events/amqp_consumer.py</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="16-2-fault-isolation-mechanisms">16.2 Fault-isolation mechanisms</h2>
+<figure class="diagram"><a href="assets/16-resilience-1.svg"><img src="assets/16-resilience-1.svg" alt="16 — Resilience, Fault Isolation &amp; Recovery · 1"></a><figcaption><a href="assets/16-resilience-1.svg">Open diagram · SVG</a></figcaption></figure><h2 id="16-3-graceful-degradation-ladder">16.3 Graceful degradation ladder</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Available</th>
+<th>Answer quality</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L0 — all healthy</td>
+<td>Connector facts + RAG + rules + LLM (+ graph history)</td>
+<td>Full</td>
+</tr>
+<tr>
+<td>L1 — Qdrant or Neo4j down</td>
+<td>Connector + rules + LLM</td>
+<td>Lower confidence, more HITL</td>
+</tr>
+<tr>
+<td>L2 — all LLMs unavailable/ineligible</td>
+<td>Connector + RAG + rules</td>
+<td>Known errors answered; others explicit error / HITL</td>
+</tr>
+<tr>
+<td>L3 — source system down</td>
+<td>RAG + rules + LLM on the description</td>
+<td>Capped at 0.4 for fallback data</td>
+</tr>
+<tr>
+<td>L4 — Redis down</td>
+<td>Single-replica guarantees</td>
+<td>Duplicates possible across pods ⚠️</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="16-4-single-points-of-failure">16.4 Single points of failure</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>SPOF</th>
+<th>Today</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Local inference host (workstation)</td>
+<td>Single node</td>
+<td>Cloud fallback for eligible data; second node; managed endpoint</td>
+</tr>
+<tr>
+<td>RQ worker</td>
+<td>1 replica</td>
+<td>Scale workers; KEDA on queue length</td>
+</tr>
+<tr>
+<td>Redis (Kyma)</td>
+<td>Single instance, external</td>
+<td>Managed Redis with replica / Sentinel</td>
+</tr>
+<tr>
+<td>Qdrant (Kyma)</td>
+<td>Single instance, external</td>
+<td>Replicated collection; re-buildable from Git (curated tier)</td>
+</tr>
+<tr>
+<td>Postgres</td>
+<td>Not in Kyma profile; single in Compose</td>
+<td>Managed HA Postgres</td>
+</tr>
+<tr>
+<td>Maintainer</td>
+<td>One person</td>
+<td>Documentation as evidence, invariants and gates (bus-factor mitigation, not a cure)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="16-5-backup-disaster-recovery-rto-rpo">16.5 Backup, disaster recovery, RTO/RPO</h2>
+<p>⚠️ No backup automation or DR plan exists. Proposed targets for a pilot:</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Rebuildable?</th>
+<th>Proposed RPO</th>
+<th>Proposed RTO</th>
+<th>Mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Curated knowledge (Qdrant <code>sap_incident_docs</code>)</td>
+<td>Yes, from Git + idempotent ingestion</td>
+<td>0 (source in Git)</td>
+<td>&lt; 30 min</td>
+<td>Re-ingest job</td>
+</tr>
+<tr>
+<td>Reference library</td>
+<td>Yes, from local sources (not in Git)</td>
+<td>24 h</td>
+<td>&lt; 4 h</td>
+<td>Snapshot + source archive</td>
+</tr>
+<tr>
+<td><code>incidents</code>, verifications, usage, registry</td>
+<td>No</td>
+<td>1 h</td>
+<td>&lt; 4 h</td>
+<td>Managed Postgres PITR</td>
+</tr>
+<tr>
+<td>Neo4j graph</td>
+<td>Partly (verifications also in <code>incidents</code>)</td>
+<td>24 h</td>
+<td>&lt; 4 h</td>
+<td>Nightly dump</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>Ephemeral by design</td>
+<td>n/a</td>
+<td>minutes</td>
+<td>Recreate; idempotency window loss accepted</td>
+</tr>
+<tr>
+<td>Configuration and IaC</td>
+<td>Yes, Git</td>
+<td>0</td>
+<td>&lt; 1 h</td>
+<td><code>kubectl apply -k</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="16-6-resilience-verification">16.6 Resilience verification</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Done</th>
+<th>Not yet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit/integration tests for every degradation path above</td>
+<td>Chaos experiments on k3d (kill Qdrant/Redis/Ollama under load)</td>
+</tr>
+<tr>
+<td>k3d rollout and readiness gating</td>
+<td>Failover drill with a real cloud fallback</td>
+</tr>
+<tr>
+<td>CI smoke against real Qdrant, Neo4j, Postgres</td>
+<td>DR restore test</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="15-performance-and-scalability.html">Previous · 15 — Performance &amp; Scalability</a><a href="17-finops.html">Next · 17 — FinOps / Cost Architecture</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#16-1-failure-mode-analysis-per-dependency">16.1 Failure-mode analysis per dependency</a></li><li class="h2"><a href="#16-2-fault-isolation-mechanisms">16.2 Fault-isolation mechanisms</a></li><li class="h2"><a href="#16-3-graceful-degradation-ladder">16.3 Graceful degradation ladder</a></li><li class="h2"><a href="#16-4-single-points-of-failure">16.4 Single points of failure</a></li><li class="h2"><a href="#16-5-backup-disaster-recovery-rto-rpo">16.5 Backup, disaster recovery, RTO/RPO</a></li><li class="h2"><a href="#16-6-resilience-verification">16.6 Resilience verification</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

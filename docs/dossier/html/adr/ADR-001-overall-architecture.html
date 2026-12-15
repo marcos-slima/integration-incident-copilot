@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-001 — Overall Architecture: Modular Monolith with a Deterministic Agentic Pipeline · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-001-overall-architecture-modular-monolith-with-a-deterministic-agentic-pipeline">ADR-001 — Overall Architecture: Modular Monolith with a Deterministic Agentic Pipeline</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted (consolidated 2026-10-21)</td>
+<td>DA-3, DA-15/16, DA-22, DA-26, DA-33, DA-44, DA-75</td>
+<td>ADR-002, ADR-010, ADR-019, ADR-020</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>IIC must diagnose integration incidents across SAP and non-SAP systems. It has to be <strong>trustworthy enough to act on, auditable, cheap for known errors, deployable without SAP AI Core, and operable by one architect</strong>. The pipeline stages (fetch facts → retrieve knowledge → match rules → reason → bound confidence → report) share one request-scoped state and run in seconds for rule hits and tens of seconds for LLM cases.</p>
+<p>Two forces pull against each other: the LLM is needed for the long tail of free-text incidents, and the LLM is the least reliable component in the system.</p>
+<h2 id="decision">Decision</h2>
+<p>Build a <strong>modular monolith</strong> (one image; API and worker roles) whose core is an <strong>explicit LangGraph state machine</strong>. The control flow is deterministic code. DA-95 preserves this runtime design in Copilot Platform. The IIC product owns its shell and deployment and consumes the public SDK. The LLM is called inside a single node type, only after the rule engine and the evidence-based escalation pre-check have declined to answer, and its output is bounded by guardrails that are also code.</p>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Modular monolith + deterministic state machine, LLM confined to one step</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Microservices, one per stage (connector, retrieval, reasoning, reporting)</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Autonomous LLM agent that plans its own tool calls end to end</td>
+<td>Rejected in DA-22 (&quot;no LLM in classification&quot;) and DA-3 (&quot;guardrails in code&quot;)</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Pure rules/workflow, no AI</td>
+<td>Covered as a subset: the rule engine (DA-33)</td>
+</tr>
+<tr>
+<td>E</td>
+<td>SaaS AIOps or SAP AI Core-native solution</td>
+<td><code>README.md</code> &quot;Why it exists&quot;; TCO analysis</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Auditability · Reproducibility · Cost per incident · Latency · Coverage of unseen incidents · Operational simplicity · Deployability without BTP AI · Change velocity for a single maintainer.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>A</th>
+<th>B</th>
+<th>C</th>
+<th>D</th>
+<th>E</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Auditability</td>
+<td>++</td>
+<td>+</td>
+<td>−</td>
+<td>++</td>
+<td>±</td>
+</tr>
+<tr>
+<td>Reproducibility</td>
+<td>++</td>
+<td>++</td>
+<td>−−</td>
+<td>++</td>
+<td>±</td>
+</tr>
+<tr>
+<td>Cost per incident</td>
+<td>++</td>
+<td>+</td>
+<td>−−</td>
+<td>++</td>
+<td>−</td>
+</tr>
+<tr>
+<td>Unseen incidents</td>
+<td>+</td>
+<td>+</td>
+<td>++</td>
+<td>−−</td>
+<td>+</td>
+</tr>
+<tr>
+<td>Operational simplicity</td>
+<td>++</td>
+<td>−−</td>
+<td>+</td>
+<td>++</td>
+<td>+</td>
+</tr>
+<tr>
+<td>Deployable without BTP AI</td>
+<td>++</td>
+<td>++</td>
+<td>++</td>
+<td>++</td>
+<td>−−</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong> Modular monolith with an explicit graph: <code>supervisor → connector → retrieve → {sap|saas|generic}_diagnose → report</code>, optional GraphRAG nodes decided when the graph is built.</p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>Routing, rule matching, admissible evidence, confidence caps and escalation are decisions that must be <strong>identical on replay</strong>, so they are code (P1/P2 in chapter 05).</li>
+<li>The stages share state and run sequentially. Network boundaries between them would add latency and partial-failure modes without any independent scaling need; the whole API scales horizontally behind an HPA instead.</li>
+<li>An LLM-planned flow would make cost and behaviour per incident unbounded and hard to test. The bounded ReAct inside the specialist (≤ 8 steps, one tool) keeps agency only where it pays off.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reproducible decisions, simple testing of the real graph, one deployable</td>
+<td>Independent scaling and technology choice per stage</td>
+</tr>
+<tr>
+<td>LLM cost only on the long tail</td>
+<td>Some flexibility an autonomous agent would have on novel multi-step investigations</td>
+</tr>
+<tr>
+<td>Single choke point for AI governance</td>
+<td>A larger codebase in one process (TD-01/02)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Every channel (REST, MCP, A2A, events) calls the same <code>run_diagnosis</code>; there is one response contract.</li>
+<li>The orchestration diagram can be <strong>generated from code</strong> and tested (<a href="../referencias.html#tests-test-diagramas-py"><code>tests/test_diagramas.py</code></a>).</li>
+<li>Bulkhead (4 concurrent invocations per process) and timeouts are process-level concerns.</li>
+<li>Large modules accumulated (<a href="../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py</code></a>); splitting them is tracked as debt.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>Monolith modules grow without enforced layer boundaries (no import-linter; mypy covers 9 modules, IIC-AUD-316).</li>
+<li>A hung LLM call is not cancellable inside the thread pool (TD-05).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::build_graph</code></a>, <a href="../referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::run_diagnosis</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-agent-supervisor-py"><code>packages/core/src/app/agent/supervisor.py::classify_domain</code></a> (no LLM), <a href="../referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py::match_known_error</code></a>, <a href="../referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py::compute_escalation_signal</code></a></li>
+<li>✅ <a href="../referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py</code></a> (real graph, stubbed edges), <a href="../referencias.html#tests-test-diagramas-py"><code>tests/test_diagramas.py</code></a></li>
+<li>📏 k3d run: the same image serves rule-engine and LLM diagnoses (<a href="../referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a>)</li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>One stage needs independent scaling or a different runtime, e.g. the reranker on GPU or inference as a shared service → extract <strong>that</strong> stage as a service.</li>
+<li>Multiple teams need to own parts of the pipeline.</li>
+<li>Requirements emerge for multi-step autonomous investigation where a bounded agent loop measurably beats the fixed graph on a verified dataset.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-002-cloud-architecture.html">Next · ADR-002 — Cloud Architecture: Portable Container, SAP BTP Kyma as Target Runtime</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

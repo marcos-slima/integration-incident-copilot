@@ -1,0 +1,33 @@
+<section id="integration" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:28px;letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">06 · Integration architecture</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:700;line-height:1.1;color:#14213D">Multi-vendor by design, SAP-native where it matters</h2>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border-top:4px solid #1F5FAD;padding:24px 0 0 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:96px;font-weight:700;line-height:1;color:#1F5FAD">10</p>
+<p style="font-size:28px;line-height:1.35;color:#4A5568">connectors: CPI, RFC, PO/PI, CAP, SuccessFactors, APIM, Ariba, ServiceNow, Salesforce, Workday</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border-top:4px solid #1F5FAD;padding:24px 0 0 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:96px;font-weight:700;line-height:1;color:#1F5FAD">5</p>
+<p style="font-size:28px;line-height:1.35;color:#4A5568">channels, one pipeline: UI, REST, CloudEvents, AMQP 1.0, MCP and A2A</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border-top:4px solid #E07A2E;padding:24px 0 0 0">
+<p style="font-family:'Space Grotesk', Arial, sans-serif;font-size:96px;font-weight:700;line-height:1;color:#A84F14">1×</p>
+<p style="font-size:28px;line-height:1.35;color:#4A5568">diagnosis per event: idempotent consumers on SAP Event Mesh</p>
+</div>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FFFFFF;padding:32px;border:1px solid #DCDFE6;border-radius:12px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Contract drift</h3>
+<p style="font-size:28px;line-height:1.35;color:#4A5568">Watches OData $metadata and opens an incident on breaking changes, before consumers fail.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FFFFFF;padding:32px;border:1px solid #DCDFE6;border-radius:12px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Agent-ready</h3>
+<p style="font-size:28px;line-height:1.35;color:#4A5568">A2A and MCP let Joule-class orchestrators delegate integration diagnosis to IIC.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#5A6478">Integration Incident Copilot · Executive presentation</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;color:#5A6478;text-align:right">7</p>
+<aside>Position IIC next to the SAP portfolio: Cloud ALM and the CPI monitor detect that something failed; IIC explains why and what to do. Event Mesh is the event channel, Kyma the runtime, Joule an agent that can call IIC. Be precise: four connectors are validated against real tenants (ServiceNow, Salesforce, CAP, RFC logon); the rest run on recorded vendor responses.</aside>
+</section>

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 — Architecture Vision · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="04-architecture-vision">04 — Architecture Vision</h1>
+<blockquote>
+<p><strong>Review note.</strong> The source-of-truth diagrams are in <a href="referencias.html#docs-architecture-md">ARCHITECTURE.md</a>. The run starts at the IIC shell via <code>app.sdk</code>; core internals remain in the compatibility workspace.</p>
+</blockquote>
+<p>The views go from the outside in: context, containers, components, code, then runtime, deployment and data flow. Every diagram names the files it was derived from. The orchestration graph is the one view that is <strong>generated from code</strong> and checked by a test (<a href="referencias.html#scripts-graph-diagram-py"><code>scripts/graph_diagram.py</code></a>, <a href="referencias.html#tests-test-diagramas-py"><code>tests/test_diagramas.py</code></a>); the others are reviewed by hand.</p>
+<h2 id="4-1-context-diagram">4.1 Context diagram</h2>
+<p><em>Sources: <a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a>, <a href="referencias.html#packages-core-src-app-events"><code>packages/core/src/app/events/</code></a>, <a href="referencias.html#packages-core-src-app-connectors-init-py"><code>packages/core/src/app/connectors/__init__.py</code></a>, <a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py</code></a>, <a href="referencias.html#packages-core-src-app-mcp-server-py"><code>packages/core/src/app/mcp/server.py</code></a>, <a href="referencias.html#packages-core-src-app-a2a-server-py"><code>packages/core/src/app/a2a/server.py</code></a>.</em></p>
+<figure class="diagram"><a href="assets/04-architecture-vision-1.svg"><img src="assets/04-architecture-vision-1.svg" alt="04 — Architecture Vision · 1"></a><figcaption><a href="assets/04-architecture-vision-1.svg">Open diagram · SVG</a></figcaption></figure><p><strong>Trust boundaries.</strong> Everything that crosses into IIC (descriptions, logs, payloads, connector responses, RAG chunks, web results) is treated as <strong>untrusted input</strong>: it is sanitised by <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::sanitize_untrusted_input</code></a> and redacted by <a href="referencias.html#packages-core-src-app-redaction-py"><code>packages/core/src/app/redaction.py::redact_pii_text</code></a> before it reaches a prompt. Everything that crosses out to an LLM is gated by the AI Gateway's sensitivity × origin policy.</p>
+<h2 id="4-2-c4-level-2-containers">4.2 C4 Level 2 — Containers</h2>
+<p><em>Sources: <a href="referencias.html#docker-compose-yml"><code>docker-compose.yml</code></a>, <a href="referencias.html#deploy-kyma"><code>deploy/kyma/</code></a>, <a href="referencias.html#packages-core-src-app-config-py"><code>packages/core/src/app/config.py</code></a>.</em></p>
+<figure class="diagram"><a href="assets/04-architecture-vision-2.svg"><img src="assets/04-architecture-vision-2.svg" alt="04 — Architecture Vision · 2"></a><figcaption><a href="assets/04-architecture-vision-2.svg">Open diagram · SVG</a></figcaption></figure><div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Container</th>
+<th>Technology</th>
+<th>Protocol</th>
+<th>Required?</th>
+<th>Credentials</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API</td>
+<td>FastAPI, uvicorn, LangGraph, React SPA (served static)</td>
+<td>HTTP</td>
+<td>Yes</td>
+<td><code>X-API-Key</code>, A2A key, Event Mesh key, <code>ADMIN_API_KEY</code>, session cookie</td>
+</tr>
+<tr>
+<td>Worker</td>
+<td>Same image, <code>rq worker</code></td>
+<td>Redis</td>
+<td>Only with <code>REDIS_URL</code> (async profile)</td>
+<td>Redis password</td>
+</tr>
+<tr>
+<td>Qdrant</td>
+<td>Qdrant server</td>
+<td>HTTP/gRPC</td>
+<td>Yes for RAG; degrades to <code>[]</code> if down (DA-65)</td>
+<td>Optional API key</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>PostgreSQL + Alembic (29 migrations)</td>
+<td>TCP</td>
+<td>Optional (<code>DATABASE_URL</code>): incidents, registry, admin</td>
+<td>User/password; read-only role for Grafana (migration 013)</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>Redis</td>
+<td>TCP</td>
+<td>Optional; <strong>required for &gt;1 replica</strong> (shared circuit breaker, dedup and A2A tasks)</td>
+<td><code>--requirepass</code></td>
+</tr>
+<tr>
+<td>Neo4j</td>
+<td>Neo4j</td>
+<td>Bolt</td>
+<td>Opt-in (<code>GRAPH_RAG_ENABLED</code>)</td>
+<td>User/password</td>
+</tr>
+<tr>
+<td>LLM</td>
+<td>Ollama / OpenAI / Azure OpenAI</td>
+<td>HTTP</td>
+<td>Only for non-rule cases</td>
+<td>Fernet-encrypted credentials in the registry (DA-47)</td>
+</tr>
+<tr>
+<td>Langfuse, Prometheus, Grafana</td>
+<td>—</td>
+<td>HTTP</td>
+<td>Optional</td>
+<td>Keys / read-only DB role</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="4-3-c4-level-3-components-of-the-api-container">4.3 C4 Level 3 — Components of the API container</h2>
+<p><em>Sources: <a href="referencias.html#packages-core-src-app"><code>packages/core/src/app/</code></a> package layout.</em></p>
+<figure class="diagram"><a href="assets/04-architecture-vision-3.svg"><img src="assets/04-architecture-vision-3.svg" alt="04 — Architecture Vision · 3"></a><figcaption><a href="assets/04-architecture-vision-3.svg">Open diagram · SVG</a></figcaption></figure><h2 id="4-4-code-level-representation-the-orchestration-graph">4.4 Code-level representation: the orchestration graph</h2>
+<p><em>Generated from <a href="referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::build_graph</code></a>. Default form (<code>GRAPH_RAG_ENABLED=false</code>).</em></p>
+<figure class="diagram"><a href="assets/04-architecture-vision-4.svg"><img src="assets/04-architecture-vision-4.svg" alt="04 — Architecture Vision · 4"></a><figcaption><a href="assets/04-architecture-vision-4.svg">Open diagram · SVG</a></figcaption></figure><p>Variants decided <strong>once, when the graph is built</strong> (not on every run):</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Change to the graph</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GRAPH_RAG_ENABLED=true</code></td>
+<td><code>retrieve → graph_enrich → {specialist} → graph_write → report</code></td>
+</tr>
+<tr>
+<td><code>ONTOLOGY_ENRICHMENT_ENABLED=true</code></td>
+<td><code>ontology_enrich</code> runs before <code>report</code>; follows <code>graph_write</code> if GraphRAG is active (DA-64).</td>
+</tr>
+<tr>
+<td>Nonempty <code>DOMAIN_PLUGINS</code> with loaded plugins</td>
+<td><code>domain_tools</code> runs between connector and retrieval (DA-94).</td>
+</tr>
+<tr>
+<td><code>CHECKPOINTING_ENABLED=true</code></td>
+<td>Graph compiled with <code>PostgresSaver</code>; specialists may <code>interrupt()</code> for HITL (DA-69/75)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each specialist node runs the same internal sequence: <strong>rule engine → escalation pre-check → (HITL or) ReAct LLM via gateway → guardrails → evidence</strong>. In the base IIC, specialist personas shape the prompt. Configured domain plugins can also add pre-retrieval findings and prompt context. Personas are defined (<a href="referencias.html#packages-core-src-app-agent-prompts-py"><code>packages/core/src/app/agent/prompts.py::PERSONAS</code></a>).</p>
+<h2 id="4-5-runtime-architecture">4.5 Runtime architecture</h2>
+<p><em>Sources: <a href="referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::run_diagnosis</code></a>, <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_run_diagnosis_agent</code></a>, <a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::invoke_via_gateway</code></a>.</em></p>
+<figure class="diagram"><a href="assets/04-architecture-vision-5.svg"><img src="assets/04-architecture-vision-5.svg" alt="04 — Architecture Vision · 5"></a><figcaption><a href="assets/04-architecture-vision-5.svg">Open diagram · SVG</a></figcaption></figure><h2 id="4-6-deployment-architecture">4.6 Deployment architecture</h2>
+<p>Three deployment targets share <strong>one image</strong> (multi-stage <a href="referencias.html#dockerfile"><code>Dockerfile</code></a>: <code>node:22-slim</code> builds the SPA, <code>python:3.12.15-slim</code> builds the app, non-root <code>appuser</code>).</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Definition</th>
+<th>What it proves</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Local / Compose</strong></td>
+<td><a href="referencias.html#docker-compose-yml"><code>docker-compose.yml</code></a> with profiles: default (<code>api</code>, <code>qdrant</code>), <code>observability</code> (<code>postgres</code>, <code>grafana</code>, <code>reporter</code>), <code>async</code> (<code>redis</code>, <code>worker</code>), <code>graphrag</code> (<code>neo4j</code>), <code>container-ollama</code>, <code>mailpit</code>, <code>messagepit</code>. Ports bound to 127.0.0.1</td>
+<td>Developer and demo path; CI <code>compose-smoke</code> job</td>
+<td>✅ 📏 CI</td>
+</tr>
+<tr>
+<td><strong>Generic Kubernetes (k3d)</strong></td>
+<td><a href="referencias.html#deploy-local"><code>deploy/local/</code></a> overlay on top of <a href="referencias.html#deploy-kyma"><code>deploy/kyma/</code></a> (adds Qdrant and Redis), <a href="referencias.html#scripts-k3d-validate-sh"><code>scripts/k3d-validate.sh</code></a></td>
+<td>The Kyma bundle works unchanged on real Kubernetes</td>
+<td>✅ 📏 <a href="referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a></td>
+</tr>
+<tr>
+<td><strong>SAP BTP Kyma</strong></td>
+<td><a href="referencias.html#deploy-kyma"><code>deploy/kyma/</code></a>: Namespace, Deployment (API, 2–6 pods via HPA), worker, Service, APIRule, ConfigMap, Secret example, kustomization</td>
+<td>Target production platform</td>
+<td>⚠️ Not applied: Kyma access pending</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="diagram"><a href="assets/04-architecture-vision-6.svg"><img src="assets/04-architecture-vision-6.svg" alt="04 — Architecture Vision · 6"></a><figcaption><a href="assets/04-architecture-vision-6.svg">Open diagram · SVG</a></figcaption></figure><p>Known deployment trade-offs, stated in <a href="referencias.html#docs-architecture-md"><code>docs/ARCHITECTURE.md</code></a>: the Kyma Secret has no <code>DATABASE_URL</code>, so that profile lacks SQL incident records and DB-backed admin operations. The APIRule uses <code>noop</code> because authentication is enforced in the application (moving to JWT with IAS/XSUAA is open). With <code>SENSITIVITY_DEFAULT=confidential</code>, almost all traffic goes to Azure OpenAI, the allowlisted fallback, so model evaluation has to target that deployment.</p>
+<h2 id="4-7-data-flow-architecture">4.7 Data flow architecture</h2>
+<figure class="diagram"><a href="assets/04-architecture-vision-7.svg"><img src="assets/04-architecture-vision-7.svg" alt="04 — Architecture Vision · 7"></a><figcaption><a href="assets/04-architecture-vision-7.svg">Open diagram · SVG</a></figcaption></figure><div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Enters at</th>
+<th>Protection on the way</th>
+<th>Stored where</th>
+<th>At rest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Incident description/logs/payload</td>
+<td>Edge</td>
+<td>Length limits, sanitisation, PII redaction</td>
+<td><code>incidents.description</code> (redacted), Langfuse (masked)</td>
+<td>Postgres; evidence Fernet-encrypted</td>
+</tr>
+<tr>
+<td>Connector response</td>
+<td><code>connector_node</code></td>
+<td>Sanitised; drives sensitivity = confidential when real</td>
+<td>Evidence list</td>
+<td>Inside <code>evidence_json</code> (encrypted)</td>
+</tr>
+<tr>
+<td>Knowledge documents</td>
+<td><a href="referencias.html#packages-core-src-app-rag-ingest-py"><code>packages/core/src/app/rag/ingest.py</code></a></td>
+<td>Deterministic IDs; embedding identity guard</td>
+<td>Qdrant collections</td>
+<td>Qdrant volume</td>
+</tr>
+<tr>
+<td>LLM credentials</td>
+<td><code>/admin/api/credentials</code></td>
+<td>Never echoed back</td>
+<td><code>llm_credentials</code></td>
+<td>Fernet (<code>LLM_CREDENTIALS_MASTER_KEY</code>)</td>
+</tr>
+<tr>
+<td>Checkpoints (opt-in)</td>
+<td>LangGraph</td>
+<td><code>RedactingCheckpointMixin</code></td>
+<td>Postgres (<code>PostgresSaver</code>)</td>
+<td>Redacted JSONB</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="03-problem-and-requirements.html">Previous · 03 — Problem &amp; Requirements</a><a href="05-solution-architecture.html">Next · 05 — Solution Architecture</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#4-1-context-diagram">4.1 Context diagram</a></li><li class="h2"><a href="#4-2-c4-level-2-containers">4.2 C4 Level 2 — Containers</a></li><li class="h2"><a href="#4-3-c4-level-3-components-of-the-api-container">4.3 C4 Level 3 — Components of the API container</a></li><li class="h2"><a href="#4-4-code-level-representation-the-orchestration-graph">4.4 Code-level representation: the orchestration graph</a></li><li class="h2"><a href="#4-5-runtime-architecture">4.5 Runtime architecture</a></li><li class="h2"><a href="#4-6-deployment-architecture">4.6 Deployment architecture</a></li><li class="h2"><a href="#4-7-data-flow-architecture">4.7 Data flow architecture</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

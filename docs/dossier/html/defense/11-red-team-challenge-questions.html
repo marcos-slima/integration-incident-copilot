@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 10 — Architecture Challenge (Pressure Questions) · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/11-perguntas-desafio.html">Português (Brasil)</a></div><article><h1 id="level-10-architecture-challenge-pressure-questions">Level 10 — Architecture Challenge (Pressure Questions)</h1>
+<p>How to handle pressure: <strong>acknowledge → reframe on criteria → evidence → concede what is fair → state the revisit trigger.</strong> Never get defensive. A fair concession plus a revisit criterion beats winning the argument.</p>
+<hr />
+<h2 id="q11-1-i-don-t-agree-with-your-database-choice-convince-me">Q11.1 — &quot;I don't agree with your database choice. Convince me.&quot;</h2>
+<p><strong>Short answer.</strong> &quot;Fair challenge. Which one: Postgres for records, or Qdrant for vectors? For records, the criteria were ACID for the registry and budget ledger, a database-enforced append-only guarantee for contract history, SQL for Grafana, and being optional. Postgres meets all four, and CI proves the migrations and the 45 dashboard queries. For vectors, I needed BM25 and dense fusion in one query because error codes are exact tokens. Qdrant does that natively; pgvector would need a separate lexical strategy.&quot;</p>
+<p><strong>Concede.</strong> &quot;If consolidating stores were the priority, pgvector with <code>tsvector</code> is a reasonable choice. I'd measure Hit@1 on the same evaluation set before switching.&quot;</p>
+<p><strong>Evidence.</strong> ADR-004, ADR-009; CI <code>migrations_and_dashboards</code>; CI <code>rag-quality</code>.</p>
+<p><strong>Follow-ups.</strong> &quot;Why not HANA Cloud?&quot; → a licence dependency the product is designed to avoid; possible behind the <code>retrieve()</code> interface for HANA customers.</p>
+<hr />
+<h2 id="q11-2-why-isn-t-this-just-a-workflow">Q11.2 — &quot;Why isn't this just a workflow?&quot;</h2>
+<p><strong>Short answer.</strong> &quot;Mostly it <em>is</em> one, deliberately. The control flow is a fixed, generated, tested state machine. The only non-workflow step is the explanation of incidents no rule covers, which needs language understanding. Remove the LLM and you have a rule engine that answers known errors and says 'unknown' for everything else.&quot;</p>
+<p><strong>Rationale.</strong> A workflow that also explains novel incidents with evidence and bounded confidence is the product. A workflow that can't explain them is the status quo.</p>
+<p><strong>Evidence.</strong> ch. 09 §9.1; ADR-001.</p>
+<hr />
+<h2 id="q11-3-why-do-you-need-an-agent">Q11.3 — &quot;Why do you need an agent?&quot;</h2>
+<p><strong>Short answer.</strong> &quot;I need very little agency, and I limit it to that. Routing isn't agentic (code decides). Connectors aren't tools the LLM calls (code calls them). The only agentic decision is whether to consult an approved web source, bounded to 8 steps. Without an approved source the specialist is a single structured LLM call. 'Agent' here describes the interface (MCP/A2A for other agents) more than autonomy.&quot;</p>
+<p><strong>Concede.</strong> &quot;If evaluation showed the web tool adds nothing, I'd remove it and drop ReAct entirely.&quot;</p>
+<p><strong>Evidence.</strong> ADR-010, ADR-011.</p>
+<hr />
+<h2 id="q11-4-why-not-build-this-without-ai">Q11.4 — &quot;Why not build this without AI?&quot;</h2>
+<p><strong>Short answer.</strong> &quot;I did build the without-AI part first: 28 rules, connectors, contract drift, evidence. That handles the known. AI is there for free-text incidents that match no rule, and even then it's boxed in: weak evidence goes to a human before any LLM call, and every answer is bounded by what the pipeline observed. If a customer wanted rules only, <code>rule_engine</code> plus HITL works with the LLM disabled.&quot;</p>
+<hr />
+<h2 id="q11-5-your-architecture-is-too-complex-what-would-you-remove">Q11.5 — &quot;Your architecture is too complex. What would you remove?&quot;</h2>
+<p><strong>Short answer.</strong> &quot;Agreed, there's optional surface I'd prune or keep switched off until proven:</p>
+<ol>
+<li>The ontology enrichment path (DA-61 phases 4–6), currently unwired.</li>
+<li>The NER validator (DA-80): wire it or delete it.</li>
+<li>The rollback tables (DA-82), schema without a mechanism.</li>
+<li>A/B tables until an experiment exists.</li>
+<li>GraphRAG stays opt-in until verified data exists.</li>
+</ol>
+<p>The core I would <strong>not</strong> remove: supervisor, connectors, hybrid RAG, rules, escalation, gateway, guardrails. Each fixes a measured problem.&quot;</p>
+<p><strong>Rationale.</strong> Complexity is acceptable when each piece is justified by a recorded defect or requirement. Unwired features are not.</p>
+<p><strong>Evidence.</strong> ch. 18 TD-10…TD-13; audit R5.</p>
+<hr />
+<h2 id="q11-6-your-architecture-doesn-t-scale-prove-me-wrong">Q11.6 — &quot;Your architecture doesn't scale. Prove me wrong.&quot;</h2>
+<p><strong>Short answer.</strong> &quot;Partly right: today it scales to about 10× with configuration, not beyond without design changes, and I haven't run a load test yet. What's proven: stateless API, Redis-shared state, HPA scaling on k3d, queue levelling for bursts. What breaks first: inference capacity, then the single worker. Beyond 100× the problem is noise, so the answer is incident deduplication before diagnosis, not more GPUs. My next step is a recorded load test on k3d with rule-only and LLM-mix profiles.&quot;</p>
+<p><strong>Evidence.</strong> ch. 15; ADR-019; 📏 k3d HPA 1→2.</p>
+<p><strong>Follow-ups.</strong> &quot;Numbers?&quot; → ~11 LLM diagnoses/min per 4 slots at ~22 s (derived from promptfoo timing); rule path bounded by the rate limiter, not CPU.</p>
+<hr />
+<h2 id="q11-7-what-is-the-weakest-architectural-decision">Q11.7 — &quot;What is the weakest architectural decision?&quot;</h2>
+<p><strong>Short answer.</strong> &quot;Two candidates. First, <strong>secrets and key management</strong>: the master key comes from an env var, a runtime-config table has a column that could hold it, and secret-like values were purged from the history on 2026-10-21, with a residual accepted for GitHub-managed PR refs. That's the one I'd fix first. Second, <strong>escalation thresholds</strong> (0.45 / 0.62) are explicit hypotheses, not calibrated values. The design is right, a deterministic signal from observable facts, but the numbers need data.&quot;</p>
+<p><strong>Evidence.</strong> ch. 10 S1/S2; TD-07.</p>
+<hr />
+<h2 id="q11-8-what-would-you-change-today">Q11.8 — &quot;What would you change today?&quot;</h2>
+<p><strong>Short answer.</strong> &quot;Five things:</p>
+<ol>
+<li>Design around <strong>incident fingerprints and deduplication</strong> from day one.</li>
+<li>Make the <strong>evidence-sufficiency gate</strong> the first design decision, not a later one.</li>
+<li>Split <code>nodes.py</code> and enforce layers with an import contract and a type checker from week one.</li>
+<li>Async LLM calls with real cancellation.</li>
+<li>External KMS and OpenTelemetry from the start.</li>
+</ol>
+<p>What I'd keep: deterministic-first, evidence over self-assessment, sovereignty by real origin, the single gateway, tested documentation.&quot;</p>
+<p><strong>Evidence.</strong> ch. 18 §18.3.</p>
+<hr />
+<h2 id="q11-9-what-happens-if-the-number-of-incidents-increases-1-000">Q11.9 — &quot;What happens if the number of incidents increases 1,000×?&quot;</h2>
+<p><strong>Short answer.</strong> &quot;At 1,000× you aren't diagnosing incidents, you're drowning in events. The architecture moves upstream: a correlation tier over the event broker groups events by fingerprint and time window, and IIC diagnoses each <strong>distinct</strong> problem once and fans out the answer. Partitioned topics per system/tenant, a dedicated inference tier, and per-tenant quotas. The current event contract (CloudEvents, idempotency, AMQP) is the right entry point for that; the correlation tier is the missing piece.&quot;</p>
+<hr />
+<h2 id="q11-10-what-happens-if-the-llm-starts-hallucinating-e-g-after-a-model-update">Q11.10 — &quot;What happens if the LLM starts hallucinating?&quot; (e.g. after a model update)</h2>
+<p><strong>Short answer.</strong> &quot;Three lines of defence:</p>
+<ol>
+<li><strong>At change time:</strong> a model or prompt change triggers promptfoo on the real pipeline, including hallucination traps (unknown identifiers, wrong-cause cases), and the digest gate blocks untested prompt changes.</li>
+<li><strong>At runtime:</strong> an invented source is discarded and confidence capped, weak evidence goes to a human, and confidence follows evidence rather than the model.</li>
+<li><strong>After the fact:</strong> the verification loop records <code>diagnosis_correct</code>; a falling verified-accuracy rate or rising abstention rate is the alert signal. I'd roll back the model by configuration, since it's a registry or ConfigMap value.&quot;</li>
+</ol>
+<p><strong>Self-critique.</strong> The online alert on accuracy drift doesn't exist yet; the data for it does.</p>
+<hr />
+<h2 id="q11-11-how-do-you-prove-the-copilot-is-actually-providing-value">Q11.11 — &quot;How do you prove the Copilot is actually providing value?&quot;</h2>
+<p><strong>Short answer.</strong> &quot;Today I can prove the <strong>mechanisms</strong> (tests, evaluations, k3d run), not the business value, because there's no production pilot. The value proof is designed in: every incident records latency, deflection, escalation, cost and, after verification, correctness. A pilot would baseline MTTR and escalation rate for 4–6 weeks without IIC, then measure the same incident classes with it. Success criteria: verified accuracy ≥ 80 %, grounded rate ≥ 70 %, MTTR reduction on recurring classes, cost per incident within budget.&quot;</p>
+<p><strong>Evidence.</strong> ch. 02 §2.6; ch. 14 §14.6.</p>
+<hr />
+<h2 id="q11-12-isn-t-17-test-cases-too-few-to-choose-a-model">Q11.12 — &quot;Isn't 17 test cases too few to choose a model?&quot;</h2>
+<p><strong>Short answer.</strong> &quot;Yes, for a statistical claim. It's a regression suite of the cases that matter most, including guardrail traps, and its decision rule is about reproducible failure on critical cases, not averages. For retrieval I apply statistics (McNemar on 90 queries), and it showed the benchmark has saturated. The next step is a larger, harder evaluation set, ideally built from verified pilot incidents.&quot;</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="10-cost-questions.html">Previous · Cost Questions</a><a href="12-architecture-defense-matrix.html">Next · Architecture Defense Matrix</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#q11-1-i-don-t-agree-with-your-database-choice-convince-me">Q11.1 — &quot;I don&#x27;t agree with your database choice. Convince me.&quot;</a></li><li class="h2"><a href="#q11-2-why-isn-t-this-just-a-workflow">Q11.2 — &quot;Why isn&#x27;t this just a workflow?&quot;</a></li><li class="h2"><a href="#q11-3-why-do-you-need-an-agent">Q11.3 — &quot;Why do you need an agent?&quot;</a></li><li class="h2"><a href="#q11-4-why-not-build-this-without-ai">Q11.4 — &quot;Why not build this without AI?&quot;</a></li><li class="h2"><a href="#q11-5-your-architecture-is-too-complex-what-would-you-remove">Q11.5 — &quot;Your architecture is too complex. What would you remove?&quot;</a></li><li class="h2"><a href="#q11-6-your-architecture-doesn-t-scale-prove-me-wrong">Q11.6 — &quot;Your architecture doesn&#x27;t scale. Prove me wrong.&quot;</a></li><li class="h2"><a href="#q11-7-what-is-the-weakest-architectural-decision">Q11.7 — &quot;What is the weakest architectural decision?&quot;</a></li><li class="h2"><a href="#q11-8-what-would-you-change-today">Q11.8 — &quot;What would you change today?&quot;</a></li><li class="h2"><a href="#q11-9-what-happens-if-the-number-of-incidents-increases-1-000">Q11.9 — &quot;What happens if the number of incidents increases 1,000×?&quot;</a></li><li class="h2"><a href="#q11-10-what-happens-if-the-llm-starts-hallucinating-e-g-after-a-model-update">Q11.10 — &quot;What happens if the LLM starts hallucinating?&quot; (e.g. after a model update)</a></li><li class="h2"><a href="#q11-11-how-do-you-prove-the-copilot-is-actually-providing-value">Q11.11 — &quot;How do you prove the Copilot is actually providing value?&quot;</a></li><li class="h2"><a href="#q11-12-isn-t-17-test-cases-too-few-to-choose-a-model">Q11.12 — &quot;Isn&#x27;t 17 test cases too few to choose a model?&quot;</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

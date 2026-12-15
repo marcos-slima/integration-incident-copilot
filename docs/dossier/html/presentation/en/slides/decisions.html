@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every major choice is recorded and revisitable · IIC</title>
+<link rel="stylesheet" href="../../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../../index.html">Índice</a><a href="../../../index.html#capitulos">Capítulos</a><a href="../../../index.html#defesa">Defesa</a><a href="../../../index.html#apresentacoes">Apresentações</a><a href="../../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout wide"><div class="content"><div class="crumb"><a href="../../../index.html">Index</a><span>Slides EN</span><a href="../../pt-BR/slides/decisions.html">Português (Brasil)</a></div><div class="slide"><section id="decisions" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:clamp(1rem,6cqw,5rem) 128px 160px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">10 · Architecture decisions</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,3.27cqw,41.76px);font-weight:700;line-height:1.1;color:#14213D">Every major choice is recorded and revisitable</h2>
+</div>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.4;color:#4A5568">About 90 decision records, consolidated into 21 ADRs. Three that changed the design after a real defect:</p>
+<table style="font-family:'IBM Plex Sans', Arial, sans-serif;font-size:clamp(1rem,1.27cqw,16.24px);color:#14213D">
+<tr style="background:#E4E8F0"><th style="width:22%">Area</th><th style="width:39%">Before</th><th style="width:39%">After</th></tr>
+<tr><td>Retrieval</td><td>Score threshold applied before the reranker</td><td>Every candidate reranked; threshold applied after</td></tr>
+<tr><td>Data policy</td><td>Provider chosen by its label</td><td>Decided on the real endpoint, fail-closed</td></tr>
+<tr><td>Human review</td><td>LLM called, then its answer discarded</td><td>Human asked before any LLM call</td></tr>
+</table>
+<p style="position:absolute;left:clamp(1rem,6cqw,5rem);bottom:64px;width:1200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#5A6478">Integration Incident Copilot · Executive presentation</p>
+<p style="position:absolute;right:clamp(1rem,6cqw,5rem);bottom:64px;width:200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#5A6478;text-align:right">11</p>
+<details class="speaker"><summary>Speaker notes</summary><p>Each row is a decision that fixed a defect found in practice. Before the change, a document with a strong keyword match but a moderate vector score never reached the reranker. A provider label like “openai” could hide a different endpoint, and an unknown mode used to fail open. And the graph paid for LLM answers that weak evidence then forced it to discard. Each ADR records the options, the criteria, the trade-off and when to revisit.</p></details>
+</section>
+</div><nav class="pager" aria-label="Navegação entre documentos"><a href="value.html">Previous · Measurable from day one</a><a href="limitations.html">Next · What is not proven yet, and the plan</a></nav></div></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

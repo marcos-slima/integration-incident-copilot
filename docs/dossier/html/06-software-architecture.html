@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 — Software Architecture · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="06-software-architecture">06 — Software Architecture</h1>
+<blockquote>
+<p><strong>Review note.</strong> The file counts in the historical R5 baseline are observations for that revision. The current split is described in <a href="referencias.html#docs-repository-ownership-md">repository ownership</a>.</p>
+</blockquote>
+<p>This chapter combines the component view (spec §9) and the source-code view (spec §10). Its main question is <em>why the code is shaped this way</em>.</p>
+<h2 id="6-1-repository-layout">6.1 Repository layout</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Role</th>
+<th>Why it exists as a separate unit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>iic_copilot/</code></td>
+<td>IIC product entry point through <code>app.sdk</code></td>
+<td>Explicit consumer contract</td>
+</tr>
+<tr>
+<td><a href="referencias.html#packages-core-src-app"><code>packages/core/src/app/</code></a></td>
+<td>Shared runtime compatibility snapshot</td>
+<td>Pipeline and infrastructure internals</td>
+</tr>
+<tr>
+<td><a href="referencias.html#packages-core-ui"><code>packages/core-ui/</code></a></td>
+<td>Shared UI compatibility snapshot</td>
+<td>Session, client contract and neutral components</td>
+</tr>
+<tr>
+<td><a href="referencias.html#alembic-versions"><code>alembic/versions/</code></a></td>
+<td>29 schema migrations (001–028 + DA-82)</td>
+<td>Schema changes reviewed and replayable; append-only triggers live here (migration 011)</td>
+</tr>
+<tr>
+<td><a href="referencias.html#data-sample-docs"><code>data/sample_docs/</code></a></td>
+<td>15 curated incident playbooks</td>
+<td>The curated tier of RAG, versioned with the code</td>
+</tr>
+<tr>
+<td><code>packages/core/data/skills/*.yaml</code></td>
+<td>Declarative capabilities (<code>diagnose_incident</code>, <code>list_connectors</code>)</td>
+<td>Single source of truth for the domain router and the capability registry (DA-63)</td>
+</tr>
+<tr>
+<td><a href="referencias.html#data-eval"><code>data/eval/</code></a></td>
+<td>RAG evaluation set (110 items), prompt baseline, promptfoo and reranker results</td>
+<td>Evaluation is data under version control, not a one-off notebook</td>
+</tr>
+<tr>
+<td><a href="referencias.html#packages-core-src-app-ontology-error-codes-ttl"><code>packages/core/src/app/ontology/error_codes.ttl</code></a></td>
+<td>SKOS error taxonomy</td>
+<td>Knowledge expressed as data, with a hardcoded fallback</td>
+</tr>
+<tr>
+<td><code>frontend/</code></td>
+<td>React 19 + TypeScript 6 + Vite 8 + react-i18next SPA</td>
+<td>Built in a separate Docker stage, served by FastAPI as static files</td>
+</tr>
+<tr>
+<td><a href="referencias.html#deploy-kyma"><code>deploy/kyma/</code></a>, <a href="referencias.html#deploy-local"><code>deploy/local/</code></a></td>
+<td>Kubernetes bundle and k3d overlay</td>
+<td>One bundle, validated on generic K8s</td>
+</tr>
+<tr>
+<td><a href="referencias.html#deploy-grafana"><code>deploy/grafana/</code></a></td>
+<td>COI/IOC, SOC, iPaaS and Systems dashboards</td>
+<td>Versioned operational views</td>
+</tr>
+<tr>
+<td><code>scripts/</code></td>
+<td>Quality gate, ingestion wrapper, diagram generator, benchmarks, contract drift check, k3d validation</td>
+<td>Repeatable engineering operations</td>
+</tr>
+<tr>
+<td><code>tests/</code></td>
+<td>129 test files (1,943 tests at R5)</td>
+<td>Behaviour and documentation guarded together</td>
+</tr>
+<tr>
+<td><code>promptfooconfig*.yaml</code></td>
+<td>LLM evaluation suites</td>
+<td>Model choice is evidence-based (DA-4/8/92)</td>
+</tr>
+<tr>
+<td><a href="referencias.html#claude-md"><code>CLAUDE.md</code></a>, <a href="referencias.html#agents-md"><code>AGENTS.md</code></a></td>
+<td>DA index, invariants, playbook for AI coding agents</td>
+<td>The project is built with AI agents; the invariants keep them from breaking decisions</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="6-2-package-structure-of-packages-core-src-app">6.2 Package structure of <a href="referencias.html#packages-core-src-app"><code>packages/core/src/app/</code></a></h2>
+<figure class="diagram"><a href="assets/06-software-architecture-1.svg"><img src="assets/06-software-architecture-1.svg" alt="06 — Software Architecture · 1"></a><figcaption><a href="assets/06-software-architecture-1.svg">Open diagram · SVG</a></figcaption></figure><p>The adapters construct an <code>IncidentRequest</code> for the same pipeline. REST synchronous returns <code>DiagnosisResponse</code>; MCP returns a tool result; A2A exposes a task; asynchronous REST and webhook return an acceptance response before the job completes.</p>
+<p><a href="referencias.html#architecture-boundaries-toml">Product import boundaries</a> are enforced by the <code>import_boundaries</code> gate (DA-95). Internal layers of the shared core follow conventions and retain incremental type checking.</p>
+<h2 id="6-3-component-catalogue">6.3 Component catalogue</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Responsibility</th>
+<th>Interfaces (in → out)</th>
+<th>Key dependencies</th>
+<th>Patterns</th>
+<th>Errors / degradation</th>
+<th>Security</th>
+<th>Observability</th>
+<th>Scaling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>API edge</strong> <a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a></td>
+<td>HTTP surface, auth deps, rate limits, readiness, SPA hosting, MCP mount</td>
+<td>HTTP → <code>run_diagnosis</code>, queue, verify/review</td>
+<td>FastAPI, slowapi</td>
+<td>Dependency injection (<code>Depends</code>), facade</td>
+<td>Coded errors via <a href="referencias.html#packages-core-src-app-api-errors-py"><code>packages/core/src/app/api_errors.py</code></a> (DA-73); 503 + <code>Retry-After</code> on capacity; global handler returns only an <code>error_id</code> on unexpected failure</td>
+<td>4 keys + session; CSP for admin</td>
+<td><code>/health</code>, <code>/ready</code>, <code>/metrics</code></td>
+<td>Stateless; HPA</td>
+</tr>
+<tr>
+<td><strong>Orchestrator</strong> <a href="referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py</code></a></td>
+<td>Build/compile graph once, admission control, timeout watchdog, response assembly, escalation, persistence</td>
+<td><code>IncidentRequest</code> → <code>DiagnosisResponse</code></td>
+<td>LangGraph, ThreadPoolExecutor</td>
+<td>State machine, singleton (lazy compiled graph), bulkhead (semaphore 4)</td>
+<td>Timeout → error; the watchdog does not cancel the worker thread (known limit)</td>
+<td>—</td>
+<td>Langfuse <code>trace_id</code> captured into the response</td>
+<td>Per-process bulkhead</td>
+</tr>
+<tr>
+<td><strong>Supervisor</strong> <a href="referencias.html#packages-core-src-app-agent-supervisor-py"><code>packages/core/src/app/agent/supervisor.py</code></a></td>
+<td>Domain = sap/saas/generic</td>
+<td>state → <code>agent_domain</code></td>
+<td>Skill registry</td>
+<td>Lookup table from YAML</td>
+<td>Unmapped type → text heuristic → SAP or generic</td>
+<td>—</td>
+<td>span</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td><strong>Connector layer</strong> <a href="referencias.html#packages-core-src-app-connectors"><code>packages/core/src/app/connectors/</code></a></td>
+<td>Read facts from 10 systems</td>
+<td><code>fetch(identifier)</code> → <code>ConnectorResult</code></td>
+<td>httpx, pyrfc (optional)</td>
+<td>Abstract base + registry, strategy, circuit breaker, token cache</td>
+<td><strong>Never raises</strong>: <code>status=&quot;error&quot;</code>, <code>is_fallback=True</code></td>
+<td>Identifier charset validation; credentials from settings/registry</td>
+<td><code>record_response_outcome</code></td>
+<td>Shared Redis circuit</td>
+</tr>
+<tr>
+<td><strong>Retriever</strong> <a href="referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py</code></a></td>
+<td>Hybrid dense+BM25 (RRF), rerank, calibrated admission, reference fallback</td>
+<td>query → hits</td>
+<td>qdrant-client, fastembed, sentence-transformers</td>
+<td>Pipeline, lazy model singletons</td>
+<td>Qdrant down → <code>[]</code> (DA-65)</td>
+<td>Chunks sanitised before the prompt</td>
+<td>rerank raw + calibrated scores kept</td>
+<td>CPU-bound reranker in each pod</td>
+</tr>
+<tr>
+<td><strong>Rule engine</strong> <a href="referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py</code></a></td>
+<td>Match known errors with bounded regex and negation</td>
+<td>text → <code>ErrorRule</code> or none</td>
+<td>rdflib (taxonomy)</td>
+<td>Specification, data-driven rules with fallback</td>
+<td>Taxonomy load failure → hardcoded rules</td>
+<td>—</td>
+<td><code>matched_source=rule_engine:&lt;name&gt;</code></td>
+<td>O(rules)</td>
+</tr>
+<tr>
+<td><strong>Diagnosis node</strong> <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_run_diagnosis_agent</code></a></td>
+<td>Rules → escalation pre-check → HITL or ReAct LLM → guardrails</td>
+<td>state → <code>diagnosis</code></td>
+<td>LangGraph <code>create_react_agent</code></td>
+<td>Chain of responsibility, template (shared across 3 personas)</td>
+<td>Structured output fails → retry without schema → regex JSON → <code>_fallback_diagnosis</code></td>
+<td>Untrusted input sanitised + redacted</td>
+<td>Prompt version/digest; debug print</td>
+<td>LLM-bound</td>
+</tr>
+<tr>
+<td><strong>Guardrails &amp; evidence</strong> <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py</code></a></td>
+<td>Cap confidence, check the cited source, build evidence and XAI</td>
+<td>diagnosis → bounded diagnosis</td>
+<td>—</td>
+<td>Pure functions</td>
+<td>—</td>
+<td>No LLM self-assessment (invariant 4)</td>
+<td>Evidence list in response</td>
+<td>Pure CPU</td>
+</tr>
+<tr>
+<td><strong>Escalation</strong> <a href="referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py</code></a></td>
+<td>Deterministic <code>should_escalate</code> with reason codes</td>
+<td>state → <code>EscalationDecision</code></td>
+<td>—</td>
+<td>Immutable value object, ordered rules</td>
+<td>—</td>
+<td>No PII in log fields</td>
+<td><code>as_log_fields()</code></td>
+<td>Pure CPU</td>
+</tr>
+<tr>
+<td><strong>AI Gateway</strong> <a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py</code></a> + <a href="referencias.html#packages-core-src-app-llm-routing-py"><code>packages/core/src/app/llm/routing.py</code></a></td>
+<td>Sensitivity, eligibility, scoring, budget, failover, metering</td>
+<td>prompt builder → LLM response + <code>GatewaySelection</code></td>
+<td>LangChain chat models</td>
+<td>Facade, policy engine (eligibility → scoring), context variable for the last selection</td>
+<td><code>PolicyViolationError</code>; typed failure classes (DA-68)</td>
+<td>Fail-closed sovereignty by origin</td>
+<td>Routing decision auditable; latency, tokens, cost metrics</td>
+<td>Shared circuit breaker</td>
+</tr>
+<tr>
+<td><strong>LLM factory</strong> <a href="referencias.html#packages-core-src-app-llm-factory-py"><code>packages/core/src/app/llm/factory.py</code></a></td>
+<td>Build a provider client from settings or registry</td>
+<td>provider name → <code>BaseChatModel</code></td>
+<td>langchain-ollama/openai</td>
+<td>Factory, hybrid fallback</td>
+<td>Fallback only on transport failure</td>
+<td>Credentials decrypted at use</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Persistence</strong> <a href="referencias.html#packages-core-src-app-services"><code>packages/core/src/app/services/</code></a></td>
+<td>Record incidents, repositories for prompts, A/B tests, web sources</td>
+<td>response → row</td>
+<td>SQLAlchemy async/sync, Alembic</td>
+<td>Repository, best-effort write</td>
+<td>DB failure never fails the diagnosis</td>
+<td>Redacted description, Fernet <code>evidence_json</code></td>
+<td>—</td>
+<td>Postgres</td>
+</tr>
+<tr>
+<td><strong>Admin</strong> <a href="referencias.html#packages-core-src-app-admin"><code>packages/core/src/app/admin/</code></a></td>
+<td>Registry, credentials, systems, users, usage, knowledge versions, reports</td>
+<td><code>/admin/api/*</code>, Jinja2 shell</td>
+<td>SQLAlchemy, cryptography</td>
+<td>Repository, thin controllers</td>
+<td>Fail-closed registry when enabled</td>
+<td><code>ADMIN_API_KEY</code>, CSP <code>script-src 'self'</code></td>
+<td>Usage metering</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Events</strong> <a href="referencias.html#packages-core-src-app-events"><code>packages/core/src/app/events/</code></a></td>
+<td>CloudEvents webhook, AMQP 1.0 consumer, idempotency</td>
+<td>envelope → job/diagnosis</td>
+<td>qpid-proton, RQ, Redis</td>
+<td>Idempotent consumer, competing consumers, async wrapper over a blocking reactor</td>
+<td>Invalid → 422 / AMQP REJECTED; processing error → MODIFIED (redelivery) until <code>AMQP_MAX_REDELIVERIES</code>, then REJECTED → broker DMQ; RQ retry 3× + FailedJobRegistry</td>
+<td>Dedicated key</td>
+<td>Logs CloudEvents metadata only</td>
+<td>Workers scale independently</td>
+</tr>
+<tr>
+<td><strong>A2A</strong> <a href="referencias.html#packages-core-src-app-a2a"><code>packages/core/src/app/a2a/</code></a></td>
+<td>JSON-RPC <code>message/send</code>, <code>tasks/get</code>, agent card</td>
+<td>JSON-RPC → task</td>
+<td>Redis task store</td>
+<td>Adapter, store with Redis or in-memory</td>
+<td>−32601 unknown method</td>
+<td>Dedicated key</td>
+<td>—</td>
+<td>Redis task store across pods</td>
+</tr>
+<tr>
+<td><strong>MCP</strong> <a href="referencias.html#packages-core-src-app-mcp"><code>packages/core/src/app/mcp/</code></a></td>
+<td>Tools <code>diagnose_incident</code>, <code>list_connectors</code>; policy</td>
+<td>MCP Streamable HTTP</td>
+<td><code>mcp</code> SDK v2</td>
+<td>Capability registry, fail-closed <code>enforce()</code></td>
+<td>Unregistered tool → <code>PolicyDeniedError</code></td>
+<td>Scopes / risk per tool</td>
+<td>—</td>
+<td>Stateless</td>
+</tr>
+<tr>
+<td><strong>Contracts</strong> <a href="referencias.html#packages-core-src-app-contracts"><code>packages/core/src/app/contracts/</code></a></td>
+<td>OData <code>$metadata</code> drift</td>
+<td>connector → baseline/diff/incident</td>
+<td>defusedxml</td>
+<td>Canonical hashing, append-only baseline</td>
+<td><code>unverified</code> never opens an incident</td>
+<td>Safe XML parsing (B314)</td>
+<td>—</td>
+<td>Batch / scheduled</td>
+</tr>
+<tr>
+<td><strong>Ontology</strong> <a href="referencias.html#packages-core-src-app-ontology"><code>packages/core/src/app/ontology/</code></a>, <code>app/agent/ontology_*.py</code></td>
+<td>SKOS taxonomy, Neo4j load, ontology-aware retrieval</td>
+<td>TTL → rules / graph</td>
+<td>rdflib, neo4j</td>
+<td>Data-driven taxonomy</td>
+<td>⚠️ Defects when enabled (R5)</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="6-4-design-patterns-in-use">6.4 Design patterns in use</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Where</th>
+<th>Why it was chosen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>State machine</strong> (LangGraph <code>StateGraph</code>)</td>
+<td><a href="referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::build_graph</code></a></td>
+<td>Explicit, testable, generated-diagram control flow; checkpointable for HITL</td>
+</tr>
+<tr>
+<td><strong>Registry + Strategy</strong></td>
+<td><a href="referencias.html#packages-core-src-app-connectors-init-py"><code>packages/core/src/app/connectors/__init__.py::get_connector</code></a>, <a href="referencias.html#packages-core-src-app-mcp-skill-registry-py"><code>packages/core/src/app/mcp/skill_registry.py</code></a></td>
+<td>Add vendors and capabilities without editing the core</td>
+</tr>
+<tr>
+<td><strong>Chain of responsibility</strong></td>
+<td>Specialist node: rule → escalation → LLM → guardrails</td>
+<td>Cheapest and most reliable answer first</td>
+</tr>
+<tr>
+<td><strong>Facade</strong></td>
+<td><a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::invoke_via_gateway</code></a></td>
+<td>One choke point for policy, budget, metering, failover</td>
+</tr>
+<tr>
+<td><strong>Policy engine (eligibility → scoring)</strong></td>
+<td><a href="referencias.html#packages-core-src-app-llm-routing-py"><code>packages/core/src/app/llm/routing.py::evaluate_routing</code></a></td>
+<td>Hard constraints (sovereignty, capability, circuit) can never be outweighed by preferences (cost, latency)</td>
+</tr>
+<tr>
+<td><strong>Circuit breaker</strong></td>
+<td><a href="referencias.html#packages-core-src-app-circuit-breaker-py"><code>packages/core/src/app/circuit_breaker.py</code></a> (Redis-backed, in-memory fallback)</td>
+<td>Stop hammering failing providers and connectors; shared across replicas (DA-41)</td>
+</tr>
+<tr>
+<td><strong>Bulkhead</strong></td>
+<td><code>_graph_invoke_semaphore</code> + <code>_graph_invoke_pool</code></td>
+<td>Bound the concurrent LLM-heavy work per process</td>
+</tr>
+<tr>
+<td><strong>Idempotent consumer</strong></td>
+<td><a href="referencias.html#packages-core-src-app-events-idempotency-py"><code>packages/core/src/app/events/idempotency.py</code></a></td>
+<td>At-least-once delivery from brokers and webhooks</td>
+</tr>
+<tr>
+<td><strong>Repository</strong></td>
+<td><a href="referencias.html#packages-core-src-app-services-incident-repository-py"><code>packages/core/src/app/services/incident_repository.py</code></a>, <a href="referencias.html#packages-core-src-app-admin-repository-py"><code>packages/core/src/app/admin/repository.py</code></a></td>
+<td>Persistence isolated from the pipeline; the DB is optional</td>
+</tr>
+<tr>
+<td><strong>Immutable value objects</strong></td>
+<td><code>EscalationDecision</code>, <code>ConnectorResult</code>, <code>RoutingDecision</code></td>
+<td>Decisions cannot be mutated after they are made; safe to log and audit</td>
+</tr>
+<tr>
+<td><strong>Null object / graceful fallback</strong></td>
+<td>In-memory task store, in-memory circuit, rules fallback, <code>[]</code> retrieval</td>
+<td>&quot;Clone and run&quot; and fail-soft availability</td>
+</tr>
+<tr>
+<td><strong>Decorator</strong></td>
+<td><code>observe_span</code></td>
+<td>Tracing without polluting node logic</td>
+</tr>
+<tr>
+<td><strong>Versioned artifact</strong></td>
+<td><a href="referencias.html#packages-core-src-app-agent-prompts-py"><code>packages/core/src/app/agent/prompts.py::PromptSpec</code></a> (version + digest)</td>
+<td>Prompt changes are detectable and attributable (DA-53)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="6-5-principles-how-solid-and-clean-architecture-apply-pragmatically">6.5 Principles: how SOLID and clean architecture apply, pragmatically</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Principle</th>
+<th>Applied</th>
+<th>Where it is bent, and why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Single responsibility</strong></td>
+<td>Connectors, gateway, retriever, escalation, recorder are cohesive</td>
+<td><a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py</code></a> (1,615 lines) gathers node functions, guardrails, evidence and web search. Accepted to keep the pipeline readable in one place; a candidate for splitting (<code>guardrails.py</code>, <code>evidence.py</code>, <code>web_search.py</code>)</td>
+</tr>
+<tr>
+<td><strong>Open/closed</strong></td>
+<td>New connector or skill = new class or YAML plus registry entry; the 9-surface gate enforces completeness</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Liskov</strong></td>
+<td>Every connector honours <code>fetch() → ConnectorResult</code> and never raises</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Interface segregation</strong></td>
+<td>Contract probing is a separate method (<code>fetch_contract</code>) used only by OData (DA-52)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Dependency inversion</strong></td>
+<td>Nodes depend on <code>BaseChatModel</code>, <code>SAPConnector</code>, embedding interface</td>
+<td>Settings are a global singleton (<a href="referencias.html#packages-core-src-app-config-py"><code>packages/core/src/app/config.py::settings</code></a>) rather than injected. Simpler for a monolith; tests override it via fixtures (<a href="referencias.html#tests-conftest-py"><code>tests/conftest.py</code></a>)</td>
+</tr>
+<tr>
+<td><strong>Separation of concerns</strong></td>
+<td>Channels ↔ pipeline ↔ AI control ↔ persistence</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Configuration management</strong></td>
+<td><code>pydantic-settings</code>, <code>.env</code>, runtime overrides from DB (<code>llm_runtime_config</code>), Kyma ConfigMap/Secret; env vars cited in docs are gate-checked (<code>docs_env_vars</code>)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="6-6-error-handling-model">6.6 Error-handling model</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Error class</th>
+<th>Handling</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Invalid input</td>
+<td>422 with the field pointer, never echoing the value</td>
+<td>CloudEvents without <code>specversion</code></td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td>401; brute-force counters; session revocation</td>
+<td><a href="referencias.html#packages-core-src-app-auth-guard-py"><code>packages/core/src/app/auth_guard.py::register_failure</code></a></td>
+</tr>
+<tr>
+<td>Capacity</td>
+<td>503 + <code>Retry-After</code></td>
+<td>Semaphore exhausted</td>
+</tr>
+<tr>
+<td>Infrastructure unavailable</td>
+<td>Degrade the feature, continue the request</td>
+<td>Qdrant down, Neo4j down (<code>(DriverError, TransientError)</code> only, DA-21)</td>
+</tr>
+<tr>
+<td>LLM transport failure</td>
+<td>Circuit + backoff + next eligible provider</td>
+<td>DA-20/68</td>
+</tr>
+<tr>
+<td>LLM application failure</td>
+<td>Propagate, never masked by fallback</td>
+<td>Malformed JSON; invalid prompt</td>
+</tr>
+<tr>
+<td>Policy violation</td>
+<td>Explicit <code>PolicyViolationError</code>, never a silent cloud fallback</td>
+<td>Confidential data with only cloud configured</td>
+</tr>
+<tr>
+<td>Unexpected exception</td>
+<td>Client receives <code>error_id</code> only; stack trace in logs</td>
+<td>Global exception handler in <a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a></td>
+</tr>
+<tr>
+<td>Persistence failure</td>
+<td>Logged; the diagnosis is still returned</td>
+<td><code>record_incident</code> best-effort</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="6-7-why-the-code-is-structured-this-way">6.7 Why the code is structured this way</h2>
+<ol>
+<li><strong>The AI is the least trusted component</strong>, so it is boxed: one node type, one gateway, guardrails afterwards, evidence assembled by code.</li>
+<li><strong>Optional infrastructure is a product requirement</strong> (teams without BTP, demos, CI without GPUs), so every adapter has a degraded mode and imports lazily.</li>
+<li><strong>The project is co-developed with AI coding agents.</strong> Invariants in <a href="referencias.html#claude-md"><code>CLAUDE.md</code></a>, quality gates and generated diagrams are machine-checkable guardrails that stop a coding agent from silently reverting a decision. One concrete reason: an AI-generated A2A implementation once overwrote work from a parallel session, which made &quot;verify the repository state before generating code&quot; a standing rule.</li>
+<li><strong>Every change of meaning gets a DA</strong>, and the gate <code>da_registered</code> fails if code references a DA that is not indexed.</li>
+</ol>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="05-solution-architecture.html">Previous · 05 — Solution Architecture</a><a href="07-integration-architecture.html">Next · 07 — Integration Architecture</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#6-1-repository-layout">6.1 Repository layout</a></li><li class="h2"><a href="#6-2-package-structure-of-packages-core-src-app">6.2 Package structure of packages/core/src/app/</a></li><li class="h2"><a href="#6-3-component-catalogue">6.3 Component catalogue</a></li><li class="h2"><a href="#6-4-design-patterns-in-use">6.4 Design patterns in use</a></li><li class="h2"><a href="#6-5-principles-how-solid-and-clean-architecture-apply-pragmatically">6.5 Principles: how SOLID and clean architecture apply, pragmatically</a></li><li class="h2"><a href="#6-6-error-handling-model">6.6 Error-handling model</a></li><li class="h2"><a href="#6-7-why-the-code-is-structured-this-way">6.7 Why the code is structured this way</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

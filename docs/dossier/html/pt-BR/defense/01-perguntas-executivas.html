@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nível 1 — Perguntas Executivas · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/01-executive-questions.html">English</a></div><article><h1 id="nivel-1-perguntas-executivas">Nível 1 — Perguntas Executivas</h1>
+<h2 id="p1-1-o-que-e-o-iic">P1.1 — O que é o IIC?</h2>
+<p><strong>Resposta curta.</strong> O IIC, Integration Incident Copilot, diagnostica incidentes de integração corporativa entre sistemas SAP e não-SAP. Ele lê o incidente, busca fatos no sistema de origem, pesquisa uma base de conhecimento curada e devolve a causa raiz provável, os próximos passos e a evidência por trás deles, com cada fonte marcada pelo quanto se pode confiar nela. Erros conhecidos são respondidos por regras determinísticas, sem custo de IA. O LLM trata só o que as regras não cobrem.</p>
+<p><strong>Resposta aprofundada.</strong></p>
+<ul>
+<li>A entrada chega por cinco canais: UI web, REST, webhooks CloudEvents, AMQP 1.0 a partir do SAP Event Mesh/Solace, e outros agentes de IA via MCP e A2A.</li>
+<li>Dez conectores (CPI, ECC/S4 via RFC, PO/PI, CAP, SuccessFactors, APIM, Ariba, ServiceNow, Salesforce, Workday) trazem os fatos.</li>
+<li>Busca híbrida (densa + BM25) com um reranker multilíngue encontra o melhor playbook.</li>
+<li>Um rule engine responde os erros conhecidos. Sem regra aplicável e com evidência suficiente, um LLM explica; com evidência fraca, uma pessoa revisa <strong>antes</strong> de qualquer inferência paga.</li>
+<li>Toda resposta traz as fontes, os níveis de confiança e duas confianças, além da proveniência de modelo e prompt.</li>
+</ul>
+<p><strong>Racional.</strong> Em operação de integração, o <em>porquê</em> importa tanto quanto o <em>quê</em>. Uma resposta de IA sem explicação não é acionável; por isso a evidência faz parte do produto.</p>
+<p><strong>Trade-offs.</strong> O IIC recomenda, não executa. Remediação está fora do escopo de propósito até existirem ferramentas de escrita governadas.</p>
+<p><strong>Alternativas / por que não.</strong> Um chatbot sobre documentação não tem fatos do sistema nem modelo de confiança. Ferramentas de monitoramento (Cloud ALM, monitor do CPI) detectam <em>que</em> algo falhou, não <em>por que</em> nem <em>o que fazer</em>.</p>
+<p><strong>Evidência.</strong> <code>README.md</code>; cap. 01; UC-01…UC-09 em <a href="../../referencias.html#docs-casos-de-uso-md"><code>docs/CASOS_DE_USO.md</code></a>, sustentados por <a href="../../referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py</code></a>.</p>
+<p><strong>Próximas perguntas.</strong> &quot;Quem usa?&quot; · &quot;Qual a diferença para o Joule?&quot; · &quot;Está em produção?&quot;</p>
+<hr />
+<h2 id="p1-2-que-problema-ele-resolve">P1.2 — Que problema ele resolve?</h2>
+<p><strong>Resposta curta.</strong> Incidentes de integração atravessam fronteiras de responsabilidade, então ninguém é dono do diagnóstico. O analista pula entre monitor de mensagens, chamado, logs e conhecimento tácito, e os mesmos erros são diagnosticados de novo a cada vez. O IIC coloca os fatos e a correção conhecida na frente do analista numa resposta só, e diz quanto confiar nela.</p>
+<p><strong>Resposta aprofundada.</strong> Quatro dores:</p>
+<ol>
+<li>Fatos espalhados entre sistemas → os conectores buscam automaticamente.</li>
+<li>Erros recorrentes rediagnosticados → rule engine e playbooks curados.</li>
+<li>Respostas de IA em que não se confia → evidência, teto de confiança, revisão humana com evidência fraca.</li>
+<li>Dados de produção que não podem sair da empresa → política de soberania pela origem real, inferência local.</li>
+</ol>
+<p><strong>Trade-offs.</strong> O valor depende da qualidade do conhecimento curado. Base pequena significa mais escalonamentos para pessoas.</p>
+<p><strong>Evidência.</strong> cap. 03 §3.1; ADR-013.</p>
+<p><strong>Próximas perguntas.</strong> &quot;Como você mede que funciona?&quot; (P1.3, P11.11)</p>
+<hr />
+<h2 id="p1-3-que-valor-de-negocio-ele-gera">P1.3 — Que valor de negócio ele gera?</h2>
+<p><strong>Resposta curta.</strong> Menos tempo até o diagnóstico de erros de integração recorrentes, menos escalonamentos para os seniores, conhecimento retido, e adoção de IA sem orçamento obrigatório de SAP AI Core. Aqui eu sou cuidadoso: os mecanismos estão construídos e testados, mas ainda não houve piloto em produção, então a redução de MTTR <strong>não foi medida</strong>.</p>
+<p><strong>Resposta aprofundada.</strong></p>
+<ul>
+<li><strong>Mensurável por construção:</strong> o sistema já registra latência, deflexão pelo rule engine, taxa de escalonamento, acurácia verificada (<code>diagnosis_correct</code>) e custo real por diagnóstico.</li>
+<li><strong>Plano de piloto:</strong> linha de base de MTTR e taxa de escalonamento por 4–6 semanas sem o IIC, depois comparar nas mesmas classes de incidente.</li>
+<li><strong>Ângulo econômico:</strong> para ambientes sem BTP, a alternativa (AI Core + HANA Cloud obrigatório) fica na faixa de €130 mil a €270 mil no primeiro ano, segundo um agregador terceiro. O IIC roda em hardware local ou no contrato OpenAI/Azure que o cliente já tem.</li>
+</ul>
+<p><strong>Trade-offs.</strong> Sem piloto, afirmações de valor são hipóteses, e eu digo isso abertamente.</p>
+<p><strong>Evidência.</strong> cap. 02 §2.6 (KPIs e fontes de dados); <a href="../../referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a> (ordem de grandeza, fonte única).</p>
+<p><strong>Próximas perguntas.</strong> &quot;Com que KPI você se comprometeria?&quot; → acurácia verificada ≥ 80 % e taxa de respostas fundamentadas ≥ 70 % como metas de piloto (cap. 14 §14.6).</p>
+<hr />
+<h2 id="p1-4-por-que-essa-solucao-precisa-de-ia">P1.4 — Por que essa solução precisa de IA?</h2>
+<p><strong>Resposta curta.</strong> Ela precisa de IA para a cauda longa, não para tudo. Erros conhecidos são respondidos por código. A IA entra quando o incidente é texto livre com logs, o padrão não está nas regras e alguém precisa ligar sintomas, fatos do sistema e playbooks numa explicação. Isso é compreensão de linguagem, que regra nenhuma consegue enumerar.</p>
+<p><strong>Resposta aprofundada.</strong> O desenho é &quot;determinístico primeiro, probabilístico por último&quot;. Roteamento, casamento de regras, evidência, teto de confiança, escalonamento e política de dados são código. O LLM escreve a explicação e pode decidir consultar uma fonte web aprovada. Mesmo assim, a saída dele é verificada: a fonte citada precisa ter sido recuperada, e a confiança é limitada pela evidência.</p>
+<p><strong>Alternativas / por que não.</strong> Só regras: cobre apenas o que já se conhece. IA em tudo: custo e comportamento imprevisíveis, difícil de auditar.</p>
+<p><strong>Evidência.</strong> cap. 09 §9.1 (mapa determinístico × probabilístico); ADR-001.</p>
+<p><strong>Próximas perguntas.</strong> &quot;Por que não é só um workflow?&quot; (P11.2) · &quot;E se a IA errar?&quot; (P5.6)</p>
+<hr />
+<h2 id="p1-5-esta-em-producao-quem-usa">P1.5 — Está em produção? Quem usa?</h2>
+<p><strong>Resposta curta.</strong> Não, e eu sou preciso sobre o que está comprovado. Roda de ponta a ponta localmente e no CI. O pacote Kubernetes foi validado no k3d: rollout, probes, autenticação, diagnósticos por regra e por LLM, e escalonamento pelo HPA. Quatro conectores foram validados contra ambientes reais. O deploy no SAP BTP Kyma está pronto mas não foi aplicado, porque o acesso ao Kyma nunca foi liberado. Ainda não há usuários em produção.</p>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a>; cap. 01, &quot;Current state&quot;; cap. 11.</p>
+<p><strong>Próximas perguntas.</strong> &quot;O que falta para um piloto?&quot; → lista de curto prazo do roadmap (cap. 20 §20.2): Kyma com Postgres, avaliação do modelo cloud, alertas, backups, achados S1/S2.</p>
+<hr />
+<h2 id="p1-6-como-ele-se-relaciona-com-o-sap-joule-e-a-estrategia-de-ia-da-sap">P1.6 — Como ele se relaciona com o SAP Joule e a estratégia de IA da SAP?</h2>
+<p><strong>Resposta curta.</strong> É complementar. O Joule é o copiloto e orquestrador geral da SAP; o IIC é um especialista em incidentes de integração. Ele já expõe A2A e MCP, os protocolos que os ecossistemas de agentes usam, então um orquestrador no estilo do Joule pode delegar o diagnóstico de integração a ele. E ele roda onde a IA da SAP não está disponível, como ECC on-premise.</p>
+<p><strong>Resposta aprofundada.</strong> O Cloud ALM detecta; o IIC explica e recomenda. O Generative AI Hub poderia ser mais uma origem de LLM sob a mesma política de soberania. O Kyma é o runtime alvo. O registro no catálogo de agentes da SAP é um passo planejado (DA-31).</p>
+<p><strong>Evidência.</strong> cap. 07 §7.4; ADR-006; <a href="../../referencias.html#packages-core-src-app-a2a-agent-card-py"><code>packages/core/src/app/a2a/agent_card.py</code></a>.</p>
+<p><strong>Próximas perguntas.</strong> &quot;Por que não construir sobre o AI Core?&quot; (P2.3)</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="02-perguntas-arquitetura.html">Próximo · Nível 2 — Perguntas de Arquitetura de Solução</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>Nesta página</h2><ul><li class="h2"><a href="#p1-1-o-que-e-o-iic">P1.1 — O que é o IIC?</a></li><li class="h2"><a href="#p1-2-que-problema-ele-resolve">P1.2 — Que problema ele resolve?</a></li><li class="h2"><a href="#p1-3-que-valor-de-negocio-ele-gera">P1.3 — Que valor de negócio ele gera?</a></li><li class="h2"><a href="#p1-4-por-que-essa-solucao-precisa-de-ia">P1.4 — Por que essa solução precisa de IA?</a></li><li class="h2"><a href="#p1-5-esta-em-producao-quem-usa">P1.5 — Está em produção? Quem usa?</a></li><li class="h2"><a href="#p1-6-como-ele-se-relaciona-com-o-sap-joule-e-a-estrategia-de-ia-da-sap">P1.6 — Como ele se relaciona com o SAP Joule e a estratégia de IA da SAP?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

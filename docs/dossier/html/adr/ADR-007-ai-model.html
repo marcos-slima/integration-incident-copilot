@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-007 — AI Model: Local-First Open-Weight LLM behind a Provider-Agnostic Gateway, Selected on the Real Pipeline · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-007-ai-model-local-first-open-weight-llm-behind-a-provider-agnostic-gateway-selected-on-the-real-pipeline">ADR-007 — AI Model: Local-First Open-Weight LLM behind a Provider-Agnostic Gateway, Selected on the Real Pipeline</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted; canonical model <code>qwen3.6:35b-a3b</code> (DA-92)</td>
+<td>DA-2, DA-4, DA-8, DA-10 (note), DA-12, DA-20, DA-45, DA-92</td>
+<td>ADR-008, ADR-012, ADR-013, ADR-021</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>The product exists for customers who cannot or will not adopt SAP AI Core. Many prohibit sending production integration data to public LLM endpoints; others already have OpenAI/Azure OpenAI contracts. The diagnosis must produce <strong>valid structured output</strong> and behave correctly <strong>under uncertainty</strong> (unknown identifiers, no matching document). Model families change every few months.</p>
+<h2 id="decision">Decision</h2>
+<ol>
+<li><strong>Local-first:</strong> Ollama with an open-weight model as the default (<code>qwen3.6:35b-a3b</code>, MoE 35B / ~3B active, 128k context).</li>
+<li><strong>Provider-agnostic:</strong> OpenAI and Azure OpenAI (and any OpenAI-compatible origin) are available through the same <code>BaseChatModel</code> contract. The choice is configuration, governed by the sovereignty policy (ADR-013).</li>
+<li><strong>Selection method:</strong> candidates are compared with promptfoo on the <strong>real pipeline</strong> (connector + RAG + guardrails), including guardrail traps. <strong>A reproducible failure on the critical case disqualifies a candidate, whatever its average.</strong></li>
+<li><strong>Determinism:</strong> <code>temperature=0</code> + <code>seed=42</code> where the origin supports a seed.</li>
+</ol>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Local-first open-weight + agnostic gateway + real-pipeline selection</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Cloud-only frontier model (GPT/Claude/Gemini)</td>
+<td>Excludes sovereignty-bound customers; kept as a governed option</td>
+</tr>
+<tr>
+<td>C</td>
+<td>SAP AI Core / Generative AI Hub only</td>
+<td>Excludes the target segment (TCO doc)</td>
+</tr>
+<tr>
+<td>D</td>
+<td><code>qwen2.5-coder:32b</code> (dense)</td>
+<td>Chosen in DA-4; later superseded</td>
+</tr>
+<tr>
+<td>E</td>
+<td><code>qwen3:30b-a3b</code></td>
+<td>Rejected in DA-4: linked a document when nothing matched</td>
+</tr>
+<tr>
+<td>F</td>
+<td><code>qwen3-coder-next</code> (80B/3B MoE)</td>
+<td>Canonical in DA-12 (10/10 tie); dropped for size (51 GB, OOM during evaluation)</td>
+</tr>
+<tr>
+<td>G</td>
+<td>Own provider interface instead of LangChain's <code>BaseChatModel</code></td>
+<td>Rejected (DA-10 note): reuse over reinvention</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Behaviour on the critical cases (unknown identifier, IDoc 51 with RFC connector, wrong-cause traps) · Valid structured JSON · Fit in local memory next to the embedding and reranker models · Latency · Sovereignty · Swapability.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A</strong>, with <code>qwen3.6:35b-a3b</code> passing 17/17 on 2026-10-13.</p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>The model choice is <strong>an evidence-based, revisited decision</strong>, not a preference. The same model (<code>qwen3.6:35b-a3b</code>) was <strong>rejected</strong> in DA-8 (invalid JSON 3/3 on the critical case) and <strong>accepted</strong> after the prompt and structured-output path evolved, passing 17/17. The history is kept in the log on purpose.</li>
+<li>The guardrails (ADR-012) make the system less sensitive to model choice, since a wrong source is discarded and confidence is capped. Model quality still determines how often an answer is useful.</li>
+<li>MoE with ~3B active parameters gives acceptable local latency on unified-memory hardware while leaving room for the reranker and the embedder.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sovereignty, zero marginal token cost locally</td>
+<td>Lower raw capability than frontier models on hard cases</td>
+</tr>
+<tr>
+<td>Vendor independence</td>
+<td>The responsibility to re-evaluate when models change</td>
+</tr>
+<tr>
+<td>Reproducible outputs per provider build</td>
+<td>Determinism across providers/versions is not guaranteed</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Prompt changes require a promptfoo re-baseline (ADR-012, gate <code>prompt_digest_measured</code>).</li>
+<li>Each deployment's model must be evaluated: the gate <code>deployed_model_evaluated</code> WARNs because Kyma uses <code>gpt-4o-mini</code> and has no baseline.</li>
+<li><code>seed</code> capability handled per origin (<code>should_send_seed</code>, invariant 10).</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>17 cases is a regression suite, not a statistically powered benchmark.</li>
+<li>The production cloud model (Kyma) quality is unmeasured.</li>
+<li>Local inference relies on one host (SPOF, ADR-020).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>📏 <a href="../referencias.html#data-eval-promptfoo-baseline-json"><code>data/eval/promptfoo_baseline.json</code></a> (<code>qwen3.6:35b-a3b</code>, pass rate 1.0, 17 cases, 2026-10-13); <a href="../referencias.html#data-eval-promptfoo-qwen36-results-json"><code>data/eval/promptfoo_qwen36_results.json</code></a></li>
+<li>📄 DA-4, DA-8, DA-12, DA-92 prose in <a href="../referencias.html#docs-decisoes-de-arquitetura-md"><code>docs/DECISOES_DE_ARQUITETURA.md</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-config-py"><code>packages/core/src/app/config.py</code></a> (<code>llm_model</code>), <a href="../referencias.html#packages-core-src-app-llm-factory-py"><code>packages/core/src/app/llm/factory.py::get_chat_model</code></a>, <a href="../referencias.html#packages-core-src-app-llm-capabilities-py"><code>packages/core/src/app/llm/capabilities.py::should_send_seed</code></a></li>
+<li>✅ <code>promptfooconfig.yaml</code>, <a href="../referencias.html#tests-test-determinism-cross-provider-py"><code>tests/test_determinism_cross_provider.py</code></a></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>A new open-weight model family is released → run the same suite; adopt only on parity or better on the critical cases.</li>
+<li>Verified-accuracy data from a pilot shows a quality gap in a domain → evaluate a larger or cloud model for that domain via routing scores (ADR-021).</li>
+<li>Kyma evaluation shows the cloud model underperforms → change the Kyma ConfigMap model.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-006-api-strategy.html">Previous · ADR-006 — API Strategy: Five Surfaces, One Pipeline, One Contract</a><a href="ADR-008-rag.html">Next · ADR-008 — RAG: Hybrid Retrieval, Cross-Encoder Rerank, Score-Based Admission, Top-1 Context</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

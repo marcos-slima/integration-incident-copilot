@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data goes only where policy allows · IIC</title>
+<link rel="stylesheet" href="../../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../../index.html">Índice</a><a href="../../../index.html#capitulos">Capítulos</a><a href="../../../index.html#defesa">Defesa</a><a href="../../../index.html#apresentacoes">Apresentações</a><a href="../../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout wide"><div class="content"><div class="crumb"><a href="../../../index.html">Index</a><span>Slides EN</span><a href="../../pt-BR/slides/security.html">Português (Brasil)</a></div><div class="slide"><section id="security" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:clamp(1rem,6cqw,5rem) 128px 160px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">07 · Security</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,3.27cqw,41.76px);font-weight:700;line-height:1.1;color:#14213D">Data goes only where policy allows</h2>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FFFFFF;padding:40px;border:1px solid #DCDFE6;border-radius:16px">
+<x-icon name="Lock" style="color:#1F5FAD;width:56px;height:56px"></x-icon>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,1.82cqw,23.20px);font-weight:600;line-height:1.15">Confidential by default</h3>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.4;color:#4A5568">Untagged text and real system data are treated as confidential. A client can only raise sensitivity.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FFFFFF;padding:40px;border:1px solid #DCDFE6;border-radius:16px">
+<x-icon name="Globe" style="color:#1F5FAD;width:56px;height:56px"></x-icon>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,1.82cqw,23.20px);font-weight:600;line-height:1.15">Decided on the real endpoint</h3>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.4;color:#4A5568">Confidential data reaches only local models or allowlisted origins. No eligible provider means an explicit error, never a silent leak.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FFFFFF;padding:40px;border:1px solid #DCDFE6;border-radius:16px">
+<x-icon name="Key" style="color:#1F5FAD;width:56px;height:56px"></x-icon>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,1.82cqw,23.20px);font-weight:600;line-height:1.15">Nothing can act</h3>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.4;color:#4A5568">Read-only tools, a credential per surface, deny-by-default capabilities.</p>
+</div>
+</div>
+<p style="font-size:clamp(1rem,1.45cqw,18.56px);line-height:1.4;color:#14213D">PII redacted before prompts and traces · encryption at rest · the effective policy is auditable through an API</p>
+<p style="position:absolute;left:clamp(1rem,6cqw,5rem);bottom:64px;width:1200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#5A6478">Integration Incident Copilot · Executive presentation</p>
+<p style="position:absolute;right:clamp(1rem,6cqw,5rem);bottom:64px;width:200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#5A6478;text-align:right">8</p>
+<details class="speaker"><summary>Speaker notes</summary><p>The design rule: deny by default at every trust decision, degrade gracefully only for availability. Why the real endpoint matters: the label “openai” might be OpenAI or a corporate gateway, so the policy resolves the actual URL. If someone asks, GET /llm/policy shows the effective policy without exposing credentials. Because there are no write tools, a prompt injection can at worst produce a bad recommendation, never an action.</p></details>
+</section>
+</div><nav class="pager" aria-label="Navegação entre documentos"><a href="integration.html">Previous · Multi-vendor by design, SAP-native where it matters</a><a href="devops.html">Next · Quality enforced by machines</a></nav></div></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

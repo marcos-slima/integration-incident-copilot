@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-004 — Database: Optional PostgreSQL for Records, Registry and Audit; Logical Correlation · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-004-database-optional-postgresql-for-records-registry-and-audit-logical-correlation">ADR-004 — Database: Optional PostgreSQL for Records, Registry and Audit; Logical Correlation</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-46/47/48, DA-49, DA-50, DA-52, DA-53, DA-60, DA-69, migrations 001–028</td>
+<td>ADR-009, ADR-013, ADR-021</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>IIC needs durable storage for incident records with provenance (model, prompt digest, cost, verification), a managed model/credential registry, an append-only history of OData contracts, user management, usage metering and, optionally, graph checkpoints. It must also <strong>run with no database at all</strong> (&quot;clone and run&quot;, CI, public demo profile).</p>
+<h2 id="decision">Decision</h2>
+<p>Use <strong>PostgreSQL</strong>, optional through <code>DATABASE_URL</code>, managed with <strong>SQLAlchemy + Alembic</strong>. Writes from the pipeline are <strong>best-effort</strong>: a DB failure never fails a diagnosis. Correlation between incidents, systems and contracts is <strong>logical</strong>, not enforced by foreign keys, and <strong>fail-closed on ambiguity</strong>. Sensitive columns are Fernet-encrypted.</p>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>PostgreSQL, optional, best-effort writes, logical correlation</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Mandatory database for every deployment</td>
+<td>Dossier analysis; conflicts with &quot;clone and run&quot; (DA-46 &quot;default OFF&quot;)</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Document store (MongoDB)</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>D</td>
+<td>SQLite embedded</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Strict foreign keys between incidents, systems and contracts</td>
+<td>Rejected: <code>system_contracts</code> append-only without FK (invariant 16); correlation computed (DA-50)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Transactional integrity for the registry and ledger · Database-enforced guarantees (append-only) · Analytics/Grafana friendliness · Multi-replica writes · Optionality · Operational familiarity in SAP customer landscapes.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>The registry, budget ledger and user activation need ACID transactions; the contract history needs a <strong>database-enforced</strong> append-only guarantee (trigger, migration 011).</li>
+<li>Grafana dashboards are SQL over the same tables (45 queries validated in CI). PostgreSQL is also TimescaleDB-compatible if time-series volume grows.</li>
+<li>SQLite cannot take concurrent writes from several pods; a document store weakens triggers and SQL analytics.</li>
+<li>Optionality keeps CI and demos dependency-free; best-effort writes keep availability independent of the audit store.</li>
+<li>Logical correlation lets incidents be recorded even when the systems catalogue is incomplete, without guessing when it is ambiguous.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Strong guarantees where they matter (registry, append-only)</td>
+<td>Referential integrity across incidents ↔ systems</td>
+</tr>
+<tr>
+<td>No DB needed to run</td>
+<td>Profiles without a DB have no audit trail (Kyma today)</td>
+</tr>
+<tr>
+<td>One store for records, registry, FinOps</td>
+<td>Another stateful service to operate when enabled</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li><code>alembic check</code> in CI ensures ORM == migrations; dashboards' SQL runs against a fresh migrated DB.</li>
+<li>With <code>DATABASE_URL</code> set, startup <strong>requires</strong> the master key (no silent plaintext evidence).</li>
+<li>Retention and backups become necessary as soon as a real pilot starts.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>Unbounded growth of <code>incidents</code> and usage tables (no retention).</li>
+<li><code>llm_runtime_config.llm_credentials_master_key</code> column puts a key next to the ciphertext if ever used (TD-14).</li>
+<li>DA-82 tables with no mechanism behind them (TD-12).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-services-incident-repository-py"><code>packages/core/src/app/services/incident_repository.py</code></a>, <a href="../referencias.html#packages-core-src-app-admin-models-py"><code>packages/core/src/app/admin/models.py</code></a>, <a href="../referencias.html#packages-core-src-app-contracts-baseline-py"><code>packages/core/src/app/contracts/baseline.py</code></a></li>
+<li>✅ <a href="../referencias.html#alembic-versions-011-system-contracts-append-only-py"><code>alembic/versions/011_system_contracts_append_only.py</code></a>, <a href="../referencias.html#alembic-versions-009-encrypt-evidence-json-py"><code>alembic/versions/009_encrypt_evidence_json.py</code></a>, <a href="../referencias.html#alembic-versions-013-grafana-read-only-role-py"><code>alembic/versions/013_grafana_read_only_role.py</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py::_ensure_evidence_key_configured</code></a></li>
+<li>📏 CI job <code>migrations_and_dashboards</code> (Postgres 16, <code>alembic upgrade head</code> + <code>alembic check</code> + 45 queries)</li>
+<li>✅ <a href="../referencias.html#tests-test-contracts-e2e-py"><code>tests/test_contracts_e2e.py</code></a> (real Postgres)</li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Multi-tenant SaaS operation → row-level security or schema per tenant (and implement <code>tenant_id</code>, IIC-AUD-208).</li>
+<li>Incident volume beyond ~10M rows/year → monthly partitioning, TimescaleDB, or archival to object storage.</li>
+<li>A customer mandates SAP HANA Cloud → SQLAlchemy dialect evaluation; the triggers would need porting.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-003-integration-architecture.html">Previous · ADR-003 — Integration Architecture: Canonical Contract, Channel Adapters, Read-Only Connector Registry</a><a href="ADR-005-messaging.html">Next · ADR-005 — Messaging: CloudEvents 1.0 over Webhook and AMQP 1.0, Redis/RQ Queue, Idempotent Consumers</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 — DevOps &amp; CI/CD · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="12-devops-ci-cd">12 — DevOps &amp; CI/CD</h1>
+<blockquote>
+<p><strong>Review note.</strong> Workflow definitions were read from the local working tree. This review does not establish remote job results or rulesets. <a href="referencias.html#github-workflows-tests-yml">Tests workflow</a> · <a href="referencias.html#github-workflows-quality-yml">Quality workflow</a>.</p>
+</blockquote>
+<p>IIC is maintained by one architect working with several AI coding agents (Claude Code, Codex, OpenCode, Copilot). The DevOps design reflects that: <strong>repeatable checks complement owner review.</strong> Invariants, gates and generated diagrams help detect drift.</p>
+<h2 id="12-1-delivery-flow-as-implemented">12.1 Delivery flow (as implemented)</h2>
+<figure class="diagram"><a href="assets/12-devops-and-cicd-1.svg"><img src="assets/12-devops-and-cicd-1.svg" alt="12 — DevOps &amp; CI/CD · 1"></a><figcaption><a href="assets/12-devops-and-cicd-1.svg">Open diagram · SVG</a></figcaption></figure><p>Green = automated, amber = manual, dashed = not yet executed. <strong>Continuous integration is automated; continuous delivery is not.</strong> That gap is deliberate while no production environment exists.</p>
+<h2 id="12-2-source-control-strategy">12.2 Source control strategy</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Practice</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repository</td>
+<td>The IIC integrates shared compatibility snapshots and owns product delivery. Copilot Platform owns official shared releases; the FISC repository owns fiscal delivery.</td>
+<td><a href="referencias.html#docs-repository-ownership-md">Ownership</a></td>
+</tr>
+<tr>
+<td>Branching</td>
+<td><code>master</code> + short-lived feature/fix branches (<code>feat/*</code>, <code>fix/*</code>, <code>docs/*</code>); PRs into <code>master</code></td>
+<td><code>git branch -a</code>; merged PRs #4–#8</td>
+</tr>
+<tr>
+<td>Commit convention</td>
+<td>Conventional Commits plus decision/finding IDs in the scope, e.g. <code>fix(IIC-AUD-303): …</code>, <code>feat(DA-80): …</code></td>
+<td><code>git log</code> (fix 147, feat 120, docs 123)</td>
+</tr>
+<tr>
+<td>Traceability</td>
+<td>Every behavioural change cites a DA; gate <code>da_registered</code> fails if code cites a DA missing from the index</td>
+<td><a href="referencias.html#packages-core-src-app-evaluation-gates-py"><code>packages/core/src/app/evaluation/gates.py</code></a></td>
+</tr>
+<tr>
+<td>Releases</td>
+<td>Keep a Changelog; release PRs (<code>chore(release): 1.3.0 (#6)</code>, <code>1.4.0 (#7)</code>); semantic version in <a href="referencias.html#pyproject-toml"><code>pyproject.toml</code></a> (1.4.0)</td>
+<td><a href="referencias.html#changelog-md"><code>CHANGELOG.md</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<p>⚠️ <strong>Tag hygiene.</strong> Tags <code>v2.0.0</code> and <code>v2.0.1</code> (2026-09-15) predate <code>v1.4.0</code> (2026-10-20), while <a href="referencias.html#pyproject-toml"><code>pyproject.toml</code></a> says 1.4.0. The version history is not monotonic, so the stray tags should be removed or explained.</p>
+<h2 id="12-3-code-review-model">12.3 Code review model</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>What it catches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AI-assisted authoring with project invariants (<a href="referencias.html#claude-md"><code>CLAUDE.md</code></a>, <a href="referencias.html#agents-md"><code>AGENTS.md</code></a>)</td>
+<td>Agents are told which decisions must not change without a DA</td>
+</tr>
+<tr>
+<td>Machine gates (below)</td>
+<td>Drift between code, docs, DAs, prompts, datasets, connectors, diagrams</td>
+</tr>
+<tr>
+<td>Independent audits R1–R5 (read-only, numbered findings <code>IIC-AUD-nnn</code>, severity, evidence)</td>
+<td>Design and correctness issues the gates cannot see</td>
+</tr>
+<tr>
+<td>Owner review of each PR</td>
+<td>Final accountability</td>
+</tr>
+</tbody>
+</table></div>
+<p>Honest limitation: there is no second human reviewer. The audits partially compensate, and each finding is tracked to a fix commit (e.g. <code>c641d23</code> closes IIC-AUD-301/302/305).</p>
+<h2 id="12-4-ci-pipelines">12.4 CI pipelines</h2>
+<h3 id="tests-yml-on-push-pr-and-manual-dispatch"><code>tests.yml</code> — on push, PR and manual dispatch</h3>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Steps</th>
+<th>In IIC CI aggregate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test</code></td>
+<td><code>uv sync --dev --extra prometheus</code> → <code>ruff check</code> → <code>ruff format --check</code> → <code>pytest -m &quot;not integration&quot; --cov=app --cov-fail-under=80</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>security</code></td>
+<td><code>pip-audit</code> (CVEs in the lock), <code>gitleaks</code> (working tree), Bandit over the shared Python source, reports uploaded as artifacts</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>compose-smoke</code></td>
+<td>Minimal <code>.env</code> → <code>docker compose up -d api qdrant</code> → wait for <code>/health</code> → tear down</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>rag-quality</code></td>
+<td>Ingest the eval corpus into a real Qdrant service → <code>pytest -m rag_quality</code> (fastembed, no Ollama)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>neo4j-smoke</code></td>
+<td>Real Neo4j service container → <code>pytest -m neo4j_smoke</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>frontend</code></td>
+<td>Node 22: typecheck, oxlint, <code>vite build</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>docker-build</code></td>
+<td><code>docker build .</code> (proves the image builds from a clean clone)</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>The reusable <code>shared-artifacts</code> job checks compatibility distribution in the IIC aggregate. The historical fiscal job is manual. Scope-based skips and remote branch protections have separate semantics. <a href="referencias.html#docs-ci-produtos-md">CI by product</a>.</p>
+<h3 id="quality-yml-push-pr-nightly-03-17-utc-manual"><code>quality.yml</code> — push, PR, nightly <code>03:17 UTC</code>, manual</h3>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Job</th>
+<th>What it verifies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deterministic</code></td>
+<td><a href="referencias.html#scripts-quality-gate-py"><code>scripts/quality_gate.py</code></a>: 24 gates, including dataset schema and difficulty mix, corpus coverage, reranker invariant (McNemar test), promptfoo configs, LLM baseline, deployed-model evaluation, index manifest, DA index/prose/registration/uniqueness, prompt digest, docs markup, <code>file.py::symbol</code> references, env vars, connector reachability (9 surfaces), connector coverage, UI and content i18n</td>
+</tr>
+<tr>
+<td><code>migrations_and_dashboards</code></td>
+<td>Postgres 16 service → <code>alembic upgrade head</code> on an empty DB → <code>alembic check</code> (ORM == migrations) → runs the <strong>45 SQL queries</strong> used by the Grafana dashboards</td>
+</tr>
+<tr>
+<td><code>llm_eval</code></td>
+<td>promptfoo on a runner with Ollama + Qdrant; <strong>manual only</strong> (<code>workflow_dispatch</code>) because it needs a model</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Quality gates as a design tool.</strong> A gate is added whenever a class of drift has bitten once. Examples: the removed <code>docs/UC_*</code> files described a graph that did not exist, which led to <a href="referencias.html#tests-test-diagramas-py"><code>tests/test_diagramas.py</code></a>; connectors were reachable from only some surfaces, which led to <code>connector_reachable</code>; a prompt was edited without re-evaluation, which led to <code>prompt_digest_measured</code>.</p>
+<h2 id="12-5-build-and-artefacts">12.5 Build and artefacts</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Artefact</th>
+<th>Produced by</th>
+<th>Stored</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Container image</td>
+<td><a href="referencias.html#dockerfile"><code>Dockerfile</code></a> (multi-stage)</td>
+<td>CI builds only. ⚠️ No push to a registry, no SBOM, no signature</td>
+</tr>
+<tr>
+<td>SPA bundle</td>
+<td><code>npm ci &amp;&amp; npm run build</code> (Docker stage)</td>
+<td>Inside the image</td>
+</tr>
+<tr>
+<td>Quality and security reports</td>
+<td>CI</td>
+<td>Workflow artefacts</td>
+</tr>
+<tr>
+<td>Evaluation baselines</td>
+<td>promptfoo, reranker benchmark</td>
+<td><code>data/eval/*.json</code> (versioned)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="12-6-deployment-promotion-and-rollback">12.6 Deployment, promotion and rollback</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Today</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Deploy to k3d</td>
+<td><a href="referencias.html#scripts-k3d-validate-sh"><code>scripts/k3d-validate.sh</code></a> (build → load image → <code>kubectl apply -k deploy/local</code> → rollout → probes → smoke diagnoses)</td>
+<td>Run in CI on a kind/k3d runner</td>
+</tr>
+<tr>
+<td>Deploy to Kyma</td>
+<td><code>kubectl apply -k deploy/kyma</code> with immutable image tag</td>
+<td>GitOps (Argo CD / Flux) or a GitHub Actions deploy job with an environment approval</td>
+</tr>
+<tr>
+<td>Promotion</td>
+<td>Manual, same image tag across environments</td>
+<td>Tag promotion with environment gates</td>
+</tr>
+<tr>
+<td>Application rollback</td>
+<td><code>kubectl rollout undo</code> (K8s native; immutable tags make it exact)</td>
+<td>Same, automated on failed readiness</td>
+</tr>
+<tr>
+<td>Schema rollback</td>
+<td>Alembic downgrades exist per revision; forward-fix preferred</td>
+<td>Expand/contract migrations for zero-downtime</td>
+</tr>
+<tr>
+<td>Failed deployment handling</td>
+<td>Readiness gate (<code>/ready</code> 503) keeps bad pods out of the Service; RollingUpdate keeps old pods serving</td>
+<td>Add progress deadline alerts</td>
+</tr>
+</tbody>
+</table></div>
+<p>DA-82 created <code>snapshot_table</code>/<code>rollback_log</code> and a rollback endpoint. The endpoint was <strong>removed</strong> because it did not roll anything back, so only the schema remains (documented in the DA index). That is an example of the project retracting a feature rather than shipping a placebo.</p>
+<h2 id="12-7-mapping-to-the-reference-flow">12.7 Mapping to the reference flow</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Reference step</th>
+<th>IIC status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Developer → Git commit</td>
+<td>✅ pre-commit hooks</td>
+</tr>
+<tr>
+<td>Pull request → code review</td>
+<td>✅ PRs; single owner + audits</td>
+</tr>
+<tr>
+<td>Quality gates</td>
+<td>✅ 24 deterministic gates + coverage floor</td>
+</tr>
+<tr>
+<td>Security scan</td>
+<td>✅ SAST, SCA, secrets (tree + full history, 2026-10-21); ⚠️ no DAST, no image scan</td>
+</tr>
+<tr>
+<td>Unit tests</td>
+<td>✅ ~1.94k tests</td>
+</tr>
+<tr>
+<td>Build → artefact</td>
+<td>✅ build; ⚠️ no registry push</td>
+</tr>
+<tr>
+<td>Deploy → integration tests</td>
+<td>✅ compose smoke, RAG/Neo4j smoke; k3d manual</td>
+</tr>
+<tr>
+<td>Validation → production</td>
+<td>⚠️ manual, not yet executed on Kyma</td>
+</tr>
+<tr>
+<td>Observability</td>
+<td>✅ instrumented; ⚠️ no alerting rules</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="12-8-improvement-backlog">12.8 Improvement backlog</h2>
+<ol>
+<li>Push signed images with an SBOM (<code>docker buildx</code> + cosign + syft) to GHCR on tagged releases.</li>
+<li>Run <code>k3d-validate.sh</code> in CI on a k3d-capable runner (closes the &quot;k3d manual&quot; gap).</li>
+<li>Add DAST (ZAP baseline against the compose stack), image scanning (Trivy) and a full-history gitleaks scan.</li>
+<li>Expand the incremental mypy gate (IIC-AUD-316) and add an import-linter contract for the layers in chapter 06.</li>
+<li>Add a deploy job with GitHub environments (<code>staging</code>, <code>production</code>) and required approvals.</li>
+</ol>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="11-cloud-and-infrastructure.html">Previous · 11 — Cloud &amp; Infrastructure Architecture</a><a href="13-testing-strategy.html">Next · 13 — Testing Strategy</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#12-1-delivery-flow-as-implemented">12.1 Delivery flow (as implemented)</a></li><li class="h2"><a href="#12-2-source-control-strategy">12.2 Source control strategy</a></li><li class="h2"><a href="#12-3-code-review-model">12.3 Code review model</a></li><li class="h2"><a href="#12-4-ci-pipelines">12.4 CI pipelines</a></li><li class="h3"><a href="#tests-yml-on-push-pr-and-manual-dispatch">tests.yml — on push, PR and manual dispatch</a></li><li class="h3"><a href="#quality-yml-push-pr-nightly-03-17-utc-manual">quality.yml — push, PR, nightly 03:17 UTC, manual</a></li><li class="h2"><a href="#12-5-build-and-artefacts">12.5 Build and artefacts</a></li><li class="h2"><a href="#12-6-deployment-promotion-and-rollback">12.6 Deployment, promotion and rollback</a></li><li class="h2"><a href="#12-7-mapping-to-the-reference-flow">12.7 Mapping to the reference flow</a></li><li class="h2"><a href="#12-8-improvement-backlog">12.8 Improvement backlog</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

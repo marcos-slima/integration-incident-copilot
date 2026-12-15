@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-018 — Testing: Real Graph with Substituted Edges, Real Services in CI, AI Quality Evaluated Separately · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-018-testing-real-graph-with-substituted-edges-real-services-in-ci-ai-quality-evaluated-separately">ADR-018 — Testing: Real Graph with Substituted Edges, Real Services in CI, AI Quality Evaluated Separately</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-29, DA-38, DA-51, DA-53, DA-91, use-case validation 2026-10-07 (Block 5)</td>
+<td>ADR-016, ADR-007, ADR-008</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>The nine original use-case documents showed code that did not exist and contradicted behaviour (e.g. &quot;IDoc 51 matches no rule&quot;, when it does). Mock-heavy tests had passed while the real graph behaved differently. LLM outputs are probabilistic, so unit tests cannot assert answer quality.</p>
+<h2 id="decision">Decision</h2>
+<ol>
+<li><strong>Use-case tests run the compiled LangGraph</strong>, replacing only Qdrant (returns a sample chunk) and the LLM (fixed answer). If the LLM must not be called, the substitute <strong>fails</strong> when called.</li>
+<li><strong>Connectors are tested against recorded vendor responses</strong> (cassettes) through <code>httpx.MockTransport</code>.</li>
+<li><strong>Real services in CI</strong> for what mocks cannot prove: Qdrant RAG quality (fastembed), Neo4j smoke, Postgres migrations and dashboard SQL, compose <code>/health</code>.</li>
+<li><strong>AI quality is evaluated, not unit-tested:</strong> promptfoo on the real pipeline (manual job), RAG IR metrics (CI), reranker significance (gate).</li>
+<li><strong>Documentation claims are backed by tests</strong>, and diagrams are tested against the code.</li>
+</ol>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Real graph + substituted edges + CI services + separate AI evaluation</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Unit tests with mocks for every node</td>
+<td>Previous state; missed real behaviour</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Full E2E with live LLM in CI</td>
+<td>Dossier analysis; needs GPU/credentials, flaky, costly</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Snapshot testing of LLM outputs</td>
+<td>Dossier analysis; brittle under model change</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Fidelity to production behaviour · Determinism of CI · Cost · Ability to detect hallucination regressions · Speed.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>The bugs that mattered were integration bugs between nodes (state keys, ordering, guardrails); testing the real graph catches them deterministically.</li>
+<li>Fixed LLM answers test <strong>the system's reaction</strong> to model behaviour (invented source, high confidence on unknown id), which is what guardrails are for.</li>
+<li>Probabilistic quality needs statistical tools (pass rates, IR metrics, McNemar), not assertions.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Deterministic, fast, realistic CI</td>
+<td>LLM quality checked only on manual runs</td>
+</tr>
+<tr>
+<td>Hallucination handling tested</td>
+<td>Fixed LLM answers cannot test reasoning quality</td>
+</tr>
+<tr>
+<td>Docs tied to tests</td>
+<td>More test-infrastructure code (cassettes, loaders)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>1943 tests, coverage floor 80 % (84 % measured at R5, 2026-10-21).</li>
+<li>Markers separate service-dependent tests (<code>integration</code>, <code>rag_quality</code>, <code>neo4j_smoke</code>, <code>postgres_smoke</code>, <code>browser</code>).</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>No recorded load test results; no chaos tests; no mutation testing.</li>
+<li>Coverage concentration is now guarded: <a href="../referencias.html#packages-core-src-app-llm"><code>packages/core/src/app/llm</code></a> 90 %, <a href="../referencias.html#packages-core-src-app-agent"><code>packages/core/src/app/agent</code></a> 90 % and
+<a href="../referencias.html#packages-core-src-app-events"><code>packages/core/src/app/events</code></a> 85 %, with a CI per-module floor of 80 % (IIC-AUD-215).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py</code></a>, <a href="../referencias.html#tests-cassette-loader-py"><code>tests/cassette_loader.py</code></a>, <a href="../referencias.html#tests-cassettes"><code>tests/cassettes/</code></a>, <a href="../referencias.html#tests-test-diagramas-py"><code>tests/test_diagramas.py</code></a></li>
+<li>✅ <a href="../referencias.html#github-workflows-tests-yml"><code>.github/workflows/tests.yml</code></a> (jobs <code>rag-quality</code>, <code>neo4j-smoke</code>, <code>compose-smoke</code>), <a href="../referencias.html#github-workflows-quality-yml"><code>.github/workflows/quality.yml</code></a></li>
+<li>📏 Audit R5 (2026-10-21): 1943 tests, 84 % coverage</li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Self-hosted GPU runner → nightly promptfoo with trend tracking.</li>
+<li>Pilot traffic → replay anonymised real incidents as an evaluation set.</li>
+<li>Guardrail logic changes frequently → add mutation testing on <code>nodes.py</code> guardrails and <code>escalation.py</code>.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-017-deployment.html">Previous · ADR-017 — Deployment: One Immutable Image, Compose Profiles Locally, Kustomize Base + Overlays for Kubernetes</a><a href="ADR-019-scalability.html">Next · ADR-019 — Scalability: Stateless API Replicas, Shared State in Redis, Bulkheads, Queue-Based Load Levelling</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

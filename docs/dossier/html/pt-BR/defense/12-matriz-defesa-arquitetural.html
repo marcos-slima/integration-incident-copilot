@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz de Defesa Arquitetural · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/12-architecture-defense-matrix.html">English</a></div><article><h1 id="matriz-de-defesa-arquitetural">Matriz de Defesa Arquitetural</h1>
+<p>A folha de revisão em uma página: cada linha é uma decisão que você precisa defender em menos de um minuto.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Decisão</th>
+<th>Por quê</th>
+<th>Alternativa</th>
+<th>Trade-off</th>
+<th>Risco</th>
+<th>Evidência</th>
+<th>Pergunta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Monólito modular, pipeline LangGraph determinístico</td>
+<td>Auditabilidade, reprodutibilidade, um mantenedor</td>
+<td>Microsserviços; agente autônomo</td>
+<td>Sem escala por etapa; menos autonomia</td>
+<td>Módulos grandes (TD-01)</td>
+<td>ADR-001; <a href="../../referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::build_graph</code></a></td>
+<td>P2.1, P2.2, P11.2</td>
+</tr>
+<tr>
+<td>LLM só depois das regras e da checagem de evidência</td>
+<td>Custo, confiança, latência</td>
+<td>LLM para tudo</td>
+<td>Alguns casos vão para pessoas</td>
+<td>Thresholds não calibrados</td>
+<td>ADR-010; UC-01; <a href="../../referencias.html#tests-test-hitl-py"><code>tests/test_hitl.py</code></a></td>
+<td>P1.4, P11.4</td>
+</tr>
+<tr>
+<td>Supervisor roteia em código</td>
+<td>Reproduzível, gratuito</td>
+<td>Roteador por LLM</td>
+<td>Limites de palavra-chave/tipo de interface</td>
+<td>Valor das personas não medido</td>
+<td>DA-22; <a href="../../referencias.html#packages-core-src-app-agent-supervisor-py"><code>packages/core/src/app/agent/supervisor.py::classify_domain</code></a></td>
+<td>P5.10, P11.3</td>
+</tr>
+<tr>
+<td>Evidência em vez de autoavaliação</td>
+<td>Confiança do LLM não é confiável</td>
+<td>Confiar no que o modelo declara</td>
+<td>Respostas certas às vezes ficam com teto</td>
+<td>Tetos heurísticos</td>
+<td>invariante 4; <a href="../../referencias.html#tests-test-evidence-py"><code>tests/test_evidence.py</code></a></td>
+<td>P2.6, P5.4</td>
+</tr>
+<tr>
+<td>Verificação da fonte citada</td>
+<td>Detecta fontes inventadas</td>
+<td>Instrução no prompt</td>
+<td>Exige atribuição top-1</td>
+<td>Erros dentro do documento ainda possíveis</td>
+<td><a href="../../referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc02_fonte_inventada_pelo_llm_e_descartada</code></a></td>
+<td>P5.4</td>
+</tr>
+<tr>
+<td>RAG híbrido + cross-encoder, admissão após o rerank</td>
+<td>Códigos exatos + paráfrases; correção de defeito real</td>
+<td>Só denso; threshold antes do rerank</td>
+<td>~1,5 GiB por pod</td>
+<td>Benchmark saturado</td>
+<td>ADR-008; DA-25/42</td>
+<td>P5.2, P6.3</td>
+</tr>
+<tr>
+<td>Contexto top-1</td>
+<td>Evita mistura; citação verificável</td>
+<td>Contexto top-k</td>
+<td>Sem raciocínio sobre vários documentos</td>
+<td>Perde incidentes com várias causas</td>
+<td>DA-1</td>
+<td>P2.4</td>
+</tr>
+<tr>
+<td>RAG, não fine-tuning</td>
+<td>Atualização, citações, sem dataset</td>
+<td>Fine-tuning</td>
+<td>Tamanho do prompt / dependência da recuperação</td>
+<td>Cobertura do corpus</td>
+<td>cap. 09 §9.5</td>
+<td>P5.3</td>
+</tr>
+<tr>
+<td>Modelo local de pesos abertos, escolhido no pipeline real</td>
+<td>Soberania, custo, independência de fornecedor</td>
+<td>Só fronteira em nuvem; só AI Core</td>
+<td>Menos capacidade bruta</td>
+<td>Modelo do Kyma não avaliado</td>
+<td>ADR-007; promptfoo 17/17</td>
+<td>P5.1, P11.12</td>
+</tr>
+<tr>
+<td>Soberania pela origem real, fail-closed</td>
+<td>Rótulos mentem; modo desconhecido falhava aberto</td>
+<td>Roteamento por rótulo</td>
+<td>Requisições falham em vez de degradar</td>
+<td>Redação só por regex no <code>cloud_with_dlp</code></td>
+<td>ADR-013; DA-43; <code>GET /llm/policy</code></td>
+<td>P7.1</td>
+</tr>
+<tr>
+<td>AI Gateway único + policy engine</td>
+<td>Ponto único de governança</td>
+<td>Chamadas diretas dos nós</td>
+<td>Uma abstração a mais</td>
+<td>—</td>
+<td>invariante 3; <a href="../../referencias.html#packages-core-src-app-llm-routing-py"><code>packages/core/src/app/llm/routing.py::evaluate_routing</code></a></td>
+<td>P3.3</td>
+</tr>
+<tr>
+<td>Ferramentas somente leitura, registro fail-closed</td>
+<td>Injeção não vira ação</td>
+<td>Conjunto amplo de ferramentas</td>
+<td>Sem remediação</td>
+<td>—</td>
+<td>ADR-011; <a href="../../referencias.html#packages-core-src-app-mcp-policy-py"><code>packages/core/src/app/mcp/policy.py::enforce</code></a></td>
+<td>P5.7, P7.4</td>
+</tr>
+<tr>
+<td>Credencial por superfície + sessão para pessoas</td>
+<td>Raio de impacto; usabilidade</td>
+<td>Uma chave compartilhada</td>
+<td>Vários segredos</td>
+<td>Sem papéis / IdP</td>
+<td>ADR-014; DA-54</td>
+<td>P7.2</td>
+</tr>
+<tr>
+<td>CloudEvents + AMQP 1.0 + RQ + idempotência</td>
+<td>Brokers SAP nativos; at-least-once</td>
+<td>Só webhook; aiormq; Kafka</td>
+<td>Proton síncrono em app assíncrona</td>
+<td>Sem execução com broker real</td>
+<td>ADR-005; DA-40</td>
+<td>P4.3, P4.5</td>
+</tr>
+<tr>
+<td>Cinco superfícies, um pipeline</td>
+<td>Alcance nos ecossistemas de agentes</td>
+<td>Só REST</td>
+<td>Mais superfícies a proteger</td>
+<td>Instabilidade dos protocolos</td>
+<td>ADR-006</td>
+<td>P1.6</td>
+</tr>
+<tr>
+<td>Postgres opcional, gravação best-effort</td>
+<td>Clone e rode; disponibilidade</td>
+<td>Banco obrigatório</td>
+<td>Sem auditoria nos perfis sem banco</td>
+<td>Crescimento sem limite</td>
+<td>ADR-004</td>
+<td>P6.1, P9.3</td>
+</tr>
+<tr>
+<td>Qdrant</td>
+<td>Esparso + denso nativos</td>
+<td>pgvector</td>
+<td>Um serviço a mais</td>
+<td>Instância única</td>
+<td>ADR-009</td>
+<td>P6.2, P11.1</td>
+</tr>
+<tr>
+<td>Pods sem estado + estado compartilhado no Redis + bulkhead</td>
+<td>Corretude entre réplicas; latência previsível</td>
+<td>Sessão fixa; concorrência ilimitada</td>
+<td>Redis obrigatório com mais de 1 réplica</td>
+<td>Sem teste de carga</td>
+<td>ADR-019</td>
+<td>P9.5, P11.6</td>
+</tr>
+<tr>
+<td>Degradação para disponibilidade, falhas tipadas</td>
+<td>Indisponibilidade degrada, bug aparece</td>
+<td>Fallback para qualquer erro</td>
+<td>Erros explícitos</td>
+<td>Sem testes de caos</td>
+<td>ADR-020; DA-68</td>
+<td>P5.8, P9.4</td>
+</tr>
+<tr>
+<td>Uma imagem, Kustomize, validação no k3d</td>
+<td>Paridade, reprodutibilidade</td>
+<td>Helm; cópias por ambiente</td>
+<td>Kyma não comprovado</td>
+<td>Depreciação do APIRule</td>
+<td>ADR-017; <a href="../../referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a></td>
+<td>P2.5, P8.2</td>
+</tr>
+<tr>
+<td>Quality gates como testes</td>
+<td>Afirmações viram invariantes</td>
+<td>Revisão manual</td>
+<td>Manutenção dos gates</td>
+<td>Problemas de hermeticidade</td>
+<td>ADR-016; 24 gates</td>
+<td>P8.1, P8.3</td>
+</tr>
+<tr>
+<td>Grafo real + bordas substituídas</td>
+<td>Pega bugs de integração de forma determinística</td>
+<td>Mock de cada nó</td>
+<td>Qualidade do LLM avaliada à parte</td>
+<td>Sem testes de carga/caos</td>
+<td>ADR-018</td>
+<td>P8.1</td>
+</tr>
+<tr>
+<td>Evitar → orçar → medir → rotear dentro da política</td>
+<td>Custo limitado e medido</td>
+<td>Só teto por chamada</td>
+<td>Manter preços no registro</td>
+<td>Preço padrão fixo</td>
+<td>ADR-021</td>
+<td>P10.1, P10.2</td>
+</tr>
+<tr>
+<td>Observabilidade em três planos</td>
+<td>Ciente de IA, soberana</td>
+<td>APM genérico</td>
+<td>Três ferramentas</td>
+<td>Sem alertas, sem OTel</td>
+<td>ADR-015</td>
+<td>P4.4</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="11-perguntas-desafio.html">Anterior · Nível 10 — Desafio Arquitetural (Perguntas de Pressão)</a><a href="13-revisao-red-team.html">Próximo · Revisão Red Team da Arquitetura</a></nav></div></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 — Executive Summary · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="01-executive-summary">01 — Executive Summary</h1>
+<blockquote>
+<p><strong>Review note.</strong> R5 counts are historical. Current application boundaries follow <a href="referencias.html#docs-repository-ownership-md">DA-95 and the ownership matrix</a>.</p>
+</blockquote>
+<h2 id="what-iic-is">What IIC is</h2>
+<p>The <strong>Integration Incident Copilot (IIC)</strong> is an AI diagnostic agent for <strong>enterprise integration incidents</strong>, covering SAP and non-SAP systems. Typical incidents are an IDoc stuck in status 51, an expired OAuth token in a CPI iFlow, a refused RFC connection, or a failed Salesforce→SAP sync raised as a ServiceNow ticket. For each one, IIC:</p>
+<ol>
+<li>reads the incident, from a person, an ITSM webhook, an event broker or another AI agent;</li>
+<li>fetches <strong>facts from the source system</strong> through a connector;</li>
+<li>searches a <strong>curated knowledge base</strong> using hybrid RAG with a reranker;</li>
+<li>answers known errors with a <strong>deterministic rule engine</strong>, checks whether human review is required when no rule applies, and calls an eligible LLM when the case can proceed;</li>
+<li>returns the <strong>probable root cause, concrete next steps and the evidence behind them</strong>, each source tagged with a trust level.</li>
+</ol>
+<h2 id="the-problem-it-solves">The problem it solves</h2>
+<p>Integration incidents sit <strong>between</strong> systems, so no single team owns the diagnosis. Each one means correlating a message monitor, an ITSM ticket, logs and tribal knowledge across vendors. AI assistance for SAP support usually assumes <strong>SAP AI Core on BTP</strong>, which leaves out ECC on-premise landscapes and teams without a BTP AI budget (<code>README.md</code> → &quot;Why it exists&quot;; cost comparison in <a href="referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a>). IIC shows that a governed diagnostic agent can run <strong>locally (Ollama)</strong> or on a provider the customer already contracts, without giving up auditability.</p>
+<h2 id="who-uses-it">Who uses it</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>User</th>
+<th>Surface</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Integration support analysts (L1/L2 AMS, CoE)</td>
+<td>Web UI (React), REST <code>POST /diagnose</code></td>
+</tr>
+<tr>
+<td>ITSM / monitoring platforms</td>
+<td>Webhook <code>POST /events/incident</code> (CloudEvents 1.0), AMQP 1.0 (SAP Event Mesh / Solace)</td>
+</tr>
+<tr>
+<td>Other AI agents</td>
+<td>MCP (Streamable HTTP, <code>/mcp</code>), A2A 0.3 (JSON-RPC 2.0, <code>/a2a</code>)</td>
+</tr>
+<tr>
+<td>Platform administrators</td>
+<td><code>/admin</code> UI and API: model registry, credentials, systems catalogue, users, usage</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="key-capabilities-and-differentiators">Key capabilities and differentiators</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Differentiator</th>
+<th>What it means</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Deterministic first</strong></td>
+<td>28 rules (22 in code, 6 from a SKOS taxonomy) answer known errors before any LLM call. These answers consume no LLM tokens and are auditable</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py::KNOWN_ERROR_RULES</code></a>, <a href="referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py::match_known_error</code></a>; DA-33, DA-61</td>
+</tr>
+<tr>
+<td><strong>Evidence, not self-assessment</strong></td>
+<td>Each answer lists its sources with a trust level. Confidence is capped by evidence, and a source the LLM cites but never retrieved is discarded</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_assemble_evidence</code></a>, <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_apply_confidence_guardrails</code></a>; DA-15/16/25</td>
+</tr>
+<tr>
+<td><strong>Data sovereignty by real origin</strong></td>
+<td>Free text is confidential by default. Confidential data reaches only local models or explicitly allowlisted cloud origins, judged on the provider's real URL</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::classify_sensitivity</code></a>, <a href="referencias.html#packages-core-src-app-config-py"><code>packages/core/src/app/config.py</code></a> (<code>sensitivity_default=&quot;confidential&quot;</code>, <code>data_sovereignty_mode=&quot;strict&quot;</code>); DA-39/43</td>
+</tr>
+<tr>
+<td><strong>Deterministic multi-agent routing</strong></td>
+<td>A supervisor routes to an SAP, SaaS or generic specialist in plain code, with no LLM</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-supervisor-py"><code>packages/core/src/app/agent/supervisor.py::classify_domain</code></a>; DA-22, DA-63</td>
+</tr>
+<tr>
+<td><strong>Built for other agents</strong></td>
+<td>REST, MCP, A2A and CloudEvents all run the same pipeline</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a>, <a href="referencias.html#packages-core-src-app-mcp-server-py"><code>packages/core/src/app/mcp/server.py</code></a>, <a href="referencias.html#packages-core-src-app-a2a-server-py"><code>packages/core/src/app/a2a/server.py</code></a>, <a href="referencias.html#packages-core-src-app-events"><code>packages/core/src/app/events/</code></a></td>
+</tr>
+<tr>
+<td><strong>Human-in-the-loop on weak evidence</strong></td>
+<td>The pre-inference signal can return a pending decision without an LLM call. Resumable approval, editing and rejection require PostgreSQL checkpointing</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py::compute_escalation_signal</code></a>, <code>POST /incidents/{id}/review</code>; DA-44, DA-75</td>
+</tr>
+<tr>
+<td><strong>Contract drift detection</strong></td>
+<td>The OData observation command can emit an incident for a breaking change. Scheduled operation requires deployment evidence</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-contracts"><code>packages/core/src/app/contracts/</code></a>; DA-52</td>
+</tr>
+<tr>
+<td><strong>Measured and gated</strong></td>
+<td>RAG quality runs in CI. Quality gates check what the documentation claims, and the diagrams are generated from code or tested against it</td>
+<td>✅ <a href="referencias.html#github-workflows"><code>.github/workflows/</code></a>, <a href="referencias.html#packages-core-src-app-evaluation-gates-py"><code>packages/core/src/app/evaluation/gates.py</code></a>, <a href="referencias.html#tests-test-diagramas-py"><code>tests/test_diagramas.py</code></a>; DA-51</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="architecture-at-a-glance">Architecture at a glance</h2>
+<figure class="diagram"><a href="assets/01-executive-summary-1.svg"><img src="assets/01-executive-summary-1.svg" alt="01 — Executive Summary · 1"></a><figcaption><a href="assets/01-executive-summary-1.svg">Open diagram · SVG</a></figcaption></figure><h2 id="main-technologies">Main technologies</h2>
+<p>Python 3.12 · FastAPI · LangGraph/LangChain · Qdrant (dense + BM25, RRF) · cross-encoder reranker <code>mmarco-mMiniLMv2-L12-H384-v1</code> · Ollama (<code>qwen3.6:35b-a3b</code>) with OpenAI/Azure OpenAI as governed alternatives · PostgreSQL + Alembic · Redis + RQ · Neo4j (opt-in) · rdflib/SKOS · Langfuse · Prometheus/Grafana · React 19 + Vite · Docker Compose · Kubernetes manifests for SAP BTP Kyma.</p>
+<h2 id="benefits">Benefits</h2>
+<ul>
+<li><strong>Faster diagnosis of known errors:</strong> rule hits return without any LLM call (UC-04 in <a href="referencias.html#docs-casos-de-uso-md"><code>docs/CASOS_DE_USO.md</code></a>).</li>
+<li><strong>Trust through evidence:</strong> an analyst can see <em>why</em> a diagnosis was made and how much to trust it.</li>
+<li><strong>Deployable where SAP AI Core is not an option:</strong> local inference, or the customer's own cloud provider under policy.</li>
+<li><strong>Agent-ready:</strong> MCP, A2A and CloudEvents support compatible clients. End-to-end Joule registration remains a roadmap item.</li>
+</ul>
+<h2 id="current-state-honest-snapshot">Current state (honest snapshot)</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>State</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Codebase</td>
+<td>IIC owns its shell and deployment. The branch consumes the shared Python/UI components from compatibility snapshots in the workspace.</td>
+<td><a href="referencias.html#docs-repository-ownership-md">Ownership matrix</a> · <a href="referencias.html#architecture-boundaries-toml">SDK boundary</a></td>
+</tr>
+<tr>
+<td>Tests</td>
+<td>1,943 tests, 84 % coverage (CI floor 80 %)</td>
+<td>📏 audit R5, 2026-10-21, at <code>90ddb67</code></td>
+</tr>
+<tr>
+<td>Lint / SAST</td>
+<td>Ruff clean; bandit 0 High/Medium</td>
+<td>📏 audit R5</td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td>Kyma base applied through the k3d overlay; rollout, <code>/ready</code>, auth, rule-engine and LLM diagnoses, HPA 1→2 all confirmed</td>
+<td>📏 <a href="referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a></td>
+</tr>
+<tr>
+<td>SAP BTP Kyma</td>
+<td>Manifests ready, <strong>not applied</strong> to a real Kyma cluster: trial access was requested and not granted</td>
+<td>⚠️ Gap</td>
+</tr>
+<tr>
+<td>Real connectors</td>
+<td>Validated live: ServiceNow (PDI), Salesforce (Developer Edition), CAP (BTP Trial), RFC logon (ABAP Cloud Developer Trial). The rest run in demo mode</td>
+<td>📄 <a href="referencias.html#docs-en-connectors-md"><code>docs/en/CONNECTORS.md</code></a></td>
+</tr>
+<tr>
+<td>Opt-in features</td>
+<td>GraphRAG, ontology enrichment, checkpointing/HITL interrupt and web search are <strong>off by default</strong>. DA-64 wires optional <code>ontology_enrich</code> before the report; its deployment behavior still needs verification for the target configuration</td>
+<td>⚠️ audit R5</td>
+</tr>
+<tr>
+<td>Business KPIs</td>
+<td>No production usage yet, so MTTR and deflection are <strong>not measured</strong></td>
+<td>⚠️ Gap</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="future-direction">Future direction</h2>
+<p>Near term: close the R4/R5 audit findings, re-baseline promptfoo for the canonical model (DA-92), and deploy on real Kyma. Medium term: Kyma and Cloud ALM as incident sources (DA-45), SAP AI Agent Hub / Joule registration (DA-31), and GraphRAG with human-verified root causes as an operational memory. Long term: governed remediation with write tools behind the fail-closed capability registry (DA-27) and human approval.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="02-business-context.html">Next · 02 — Business Context</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#what-iic-is">What IIC is</a></li><li class="h2"><a href="#the-problem-it-solves">The problem it solves</a></li><li class="h2"><a href="#who-uses-it">Who uses it</a></li><li class="h2"><a href="#key-capabilities-and-differentiators">Key capabilities and differentiators</a></li><li class="h2"><a href="#architecture-at-a-glance">Architecture at a glance</a></li><li class="h2"><a href="#main-technologies">Main technologies</a></li><li class="h2"><a href="#benefits">Benefits</a></li><li class="h2"><a href="#current-state-honest-snapshot">Current state (honest snapshot)</a></li><li class="h2"><a href="#future-direction">Future direction</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

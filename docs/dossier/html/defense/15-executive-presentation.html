@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Executive Presentation — 10–15 Minute Talk Track · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/15-apresentacao-executiva.html">Português (Brasil)</a></div><article><h1 id="executive-presentation-10-15-minute-talk-track">Executive Presentation — 10–15 Minute Talk Track</h1>
+<p>Twelve slides, about one minute each, plus three minutes for questions. Each slide lists the <strong>message</strong> (one sentence to land), the <strong>content</strong> and the <strong>speaker notes</strong>. Diagrams reuse the dossier's Mermaid views.</p>
+<hr />
+<h2 id="1-problem-1-min">1. Problem (1 min)</h2>
+<p><strong>Message:</strong> Integration incidents are the most expensive support tickets because nobody owns the space between systems.</p>
+<p><strong>Content:</strong></p>
+<ul>
+<li>One failure, three owners: sender, middleware, receiver.</li>
+<li>Evidence scattered: message monitor, ITSM ticket, logs, wiki, a senior's memory.</li>
+<li>The same errors re-diagnosed: expired credentials, IDoc 51, pool exhaustion, contract changes.</li>
+</ul>
+<p><strong>Notes:</strong> Open with a concrete case. &quot;A Salesforce order doesn't reach S/4. ServiceNow ticket, CPI log, OData timeout. Who looks first, and where?&quot;</p>
+<h2 id="2-opportunity-1-min">2. Opportunity (1 min)</h2>
+<p><strong>Message:</strong> AI can shorten diagnosis, but only if it's trustworthy, governed and affordable for landscapes outside SAP AI Core.</p>
+<p><strong>Content:</strong> SAP-native AI assumes BTP + AI Core + HANA Cloud. Generic chatbots have no system facts and no data controls.</p>
+<h2 id="3-solution-1-min">3. Solution (1 min)</h2>
+<p><strong>Message:</strong> IIC returns root cause, next steps and the evidence behind them, with how much to trust each source.</p>
+<p><strong>Content:</strong> Five channels in (UI, REST, events, MCP, A2A) → facts + knowledge + rules + bounded AI → answer with sources, trust levels and two confidences.</p>
+<p><strong>Notes:</strong> Show the IDoc 51 screenshot from the README: answered by a rule, zero LLM calls.</p>
+<h2 id="4-architecture-1-5-min">4. Architecture (1.5 min)</h2>
+<p><strong>Message:</strong> A deterministic pipeline with the AI boxed into one step.</p>
+<p><strong>Content:</strong> Diagram from ch. 01: supervisor → connector → hybrid RAG → rules → (evidence check) → LLM via gateway → guardrails → report. One image, Kyma-ready.</p>
+<p><strong>Notes:</strong> &quot;Everything that must be identical on replay is code. The LLM writes the explanation.&quot;</p>
+<h2 id="5-ai-architecture-1-5-min">5. AI Architecture (1.5 min)</h2>
+<p><strong>Message:</strong> Evidence over self-assessment.</p>
+<p><strong>Content:</strong></p>
+<ul>
+<li>Rules first (28).</li>
+<li>Weak evidence → human <strong>before</strong> any LLM call.</li>
+<li>Hybrid RAG + multilingual reranker; top-1 context.</li>
+<li>Confidence capped by evidence; invented sources discarded.</li>
+<li>Model chosen on the real pipeline (17/17); a reproducible failure on a critical case disqualifies a model.</li>
+</ul>
+<p><strong>Notes:</strong> Tell the qwen3.6 story in two sentences: rejected once, adopted after the pipeline evolved. Same method both times.</p>
+<h2 id="6-integration-architecture-1-min">6. Integration Architecture (1 min)</h2>
+<p><strong>Message:</strong> Multi-vendor by design, SAP-native where it matters.</p>
+<p><strong>Content:</strong> 10 connectors (CPI, RFC, PO, CAP, SFSF, APIM, Ariba, ServiceNow, Salesforce, Workday); CloudEvents + AMQP 1.0 for SAP Event Mesh; idempotent consumers; OData contract drift detection; A2A + MCP for Joule-class agents.</p>
+<h2 id="7-security-1-min">7. Security (1 min)</h2>
+<p><strong>Message:</strong> Confidential by default; data goes only where policy allows, decided on the real endpoint.</p>
+<p><strong>Content:</strong> Sovereignty by real origin, fail-closed; PII redaction before prompts and traces; encryption at rest; read-only tools; credential per surface.</p>
+<p><strong>Notes:</strong> Show <code>GET /llm/policy</code> as &quot;the policy is auditable through an API&quot;.</p>
+<h2 id="8-devops-1-min">8. DevOps (1 min)</h2>
+<p><strong>Message:</strong> Quality is enforced by machines.</p>
+<p><strong>Content:</strong> About 1.94k tests, 84 % coverage; 24 quality gates that turn documentation and measurement claims into build failures; real Qdrant, Neo4j and Postgres in CI; Kubernetes bundle validated on k3d.</p>
+<h2 id="9-business-value-1-min">9. Business Value (1 min)</h2>
+<p><strong>Message:</strong> Faster diagnosis of recurring errors, governed AI adoption, retained knowledge, measurable from day one.</p>
+<p><strong>Content:</strong> KPIs already instrumented: latency, deflection, grounded rate, verified accuracy, cost per incident. Pilot plan: 4–6-week baseline, then compare.</p>
+<p><strong>Notes:</strong> Be explicit: &quot;Mechanisms are proven; business value needs a pilot. Here's how we'd measure it.&quot;</p>
+<h2 id="10-architecture-decisions-1-min">10. Architecture Decisions (1 min)</h2>
+<p><strong>Message:</strong> Every major choice is a recorded, revisitable decision.</p>
+<p><strong>Content:</strong> ~90 DAs → 21 ADRs; three examples:</p>
+<ul>
+<li>Threshold moved after the reranker.</li>
+<li>Sovereignty switched from provider label to real origin.</li>
+<li>Human review moved before the LLM call.</li>
+</ul>
+<h2 id="11-limitations-1-min">11. Limitations (1 min)</h2>
+<p><strong>Message:</strong> Here is what is not proven yet, and the plan.</p>
+<p><strong>Content:</strong> Not on Kyma yet; production model not evaluated; no backups or alerts; 6 of 10 connectors not tenant-validated; secrets history purged 2026-10-21 (residual PR refs accepted); no load test.</p>
+<p><strong>Notes:</strong> Saying this yourself is the credibility moment of the talk.</p>
+<h2 id="12-future-evolution-1-min">12. Future Evolution (1 min)</h2>
+<p><strong>Message:</strong> From diagnostic copilot to integration-operations agent platform, governed at every step.</p>
+<p><strong>Content:</strong> Near: Kyma, evaluation, ops readiness. Mid: incident deduplication, calibrated escalation, verified-cause memory, Cloud ALM source, Joule/Agent Hub registration. Target: governed remediation with approvals, predictive signals.</p>
+<hr />
+<h2 id="closing-line">Closing line</h2>
+<blockquote>
+<p>&quot;IIC doesn't ask you to trust AI. It shows you the evidence, tells you how much to trust it, and asks a human when the evidence isn't enough.&quot;</p>
+</blockquote>
+<h2 id="likely-questions-in-the-q-a-slot">Likely questions in the Q&amp;A slot</h2>
+<p>Q1.3 (value) · Q2.2 (why this architecture) · Q5.4 (hallucination) · Q7.1 (data protection) · Q11.6 (scale) · Q11.8 (what you'd change).</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="14-maturity-assessment.html">Previous · Architecture Maturity Assessment</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#1-problem-1-min">1. Problem (1 min)</a></li><li class="h2"><a href="#2-opportunity-1-min">2. Opportunity (1 min)</a></li><li class="h2"><a href="#3-solution-1-min">3. Solution (1 min)</a></li><li class="h2"><a href="#4-architecture-1-5-min">4. Architecture (1.5 min)</a></li><li class="h2"><a href="#5-ai-architecture-1-5-min">5. AI Architecture (1.5 min)</a></li><li class="h2"><a href="#6-integration-architecture-1-min">6. Integration Architecture (1 min)</a></li><li class="h2"><a href="#7-security-1-min">7. Security (1 min)</a></li><li class="h2"><a href="#8-devops-1-min">8. DevOps (1 min)</a></li><li class="h2"><a href="#9-business-value-1-min">9. Business Value (1 min)</a></li><li class="h2"><a href="#10-architecture-decisions-1-min">10. Architecture Decisions (1 min)</a></li><li class="h2"><a href="#11-limitations-1-min">11. Limitations (1 min)</a></li><li class="h2"><a href="#12-future-evolution-1-min">12. Future Evolution (1 min)</a></li><li class="h2"><a href="#closing-line">Closing line</a></li><li class="h2"><a href="#likely-questions-in-the-q-a-slot">Likely questions in the Q&amp;A slot</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

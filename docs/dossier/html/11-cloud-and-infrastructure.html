@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 — Cloud &amp; Infrastructure Architecture · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="11-cloud-infrastructure-architecture">11 — Cloud &amp; Infrastructure Architecture</h1>
+<blockquote>
+<p><strong>Review note.</strong> The dated k3d evidence covers a Kubernetes overlay that excludes APIRule. Production ingress, identity, routing and inference still need validation on a managed Kyma instance. <a href="referencias.html#docs-evidencia-k3d-2026-10-18-md">Lab evidence</a>.</p>
+</blockquote>
+<p>IIC is <strong>cloud-portable by construction</strong>: one OCI image, configured only through environment variables, with optional backing services. The same image runs natively on a workstation, in Docker Compose, on generic Kubernetes (k3d) and on SAP BTP Kyma.</p>
+<h2 id="11-1-environments">11.1 Environments</h2>
+<figure class="diagram"><a href="assets/11-cloud-and-infrastructure-1.svg"><img src="assets/11-cloud-and-infrastructure-1.svg" alt="11 — Cloud &amp; Infrastructure Architecture · 1"></a><figcaption><a href="assets/11-cloud-and-infrastructure-1.svg">Open diagram · SVG</a></figcaption></figure><div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Environment</th>
+<th>Purpose</th>
+<th>Infrastructure</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Development</td>
+<td>Build, debug, evaluate models</td>
+<td>Workstation (AMD Ryzen AI Max+ 395, 128 GB unified RAM, ROCm), <code>uv</code> + Python 3.12, Ollama native, Docker Compose profiles</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Integration/Test</td>
+<td>Automated quality on every push/PR + nightly</td>
+<td>GitHub Actions <code>ubuntu-latest</code>, service containers (Qdrant, Neo4j, Postgres)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Pre-production</td>
+<td>Prove the K8s bundle on real Kubernetes</td>
+<td>k3d single node, <a href="referencias.html#deploy-local"><code>deploy/local/</code></a> overlay adds Qdrant + Redis, <a href="referencias.html#scripts-k3d-validate-sh"><code>scripts/k3d-validate.sh</code></a></td>
+<td>📏 2026-10-18</td>
+</tr>
+<tr>
+<td>Production</td>
+<td>Customer-facing runtime</td>
+<td>SAP BTP Kyma (<a href="referencias.html#deploy-kyma"><code>deploy/kyma/</code></a>)</td>
+<td>⚠️ Not provisioned: Kyma trial access requested, not granted</td>
+</tr>
+</tbody>
+</table></div>
+<p>There is no separate QA environment. k3d plays the pre-production role, and its result is evidence of manifest correctness, not of production capacity.</p>
+<h2 id="11-2-compute-and-containers">11.2 Compute and containers</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Design</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Image</td>
+<td>Multi-stage: <code>node:22-slim</code> builds the SPA → <code>python:3.12.15-slim</code> builder with pinned <code>uv</code> → runtime as non-root <code>appuser</code>; <code>/app/data</code> owned by <code>appuser</code> (k3d bug fix)</td>
+<td><a href="referencias.html#dockerfile"><code>Dockerfile</code></a></td>
+</tr>
+<tr>
+<td>CPU-only ML</td>
+<td><code>torch</code> pinned to the CPU index (removes ~4.5 GB of CUDA from the image); reranker and fastembed run on CPU</td>
+<td><a href="referencias.html#pyproject-toml"><code>pyproject.toml</code></a> (<code>[tool.uv.sources]</code>)</td>
+</tr>
+<tr>
+<td>Roles</td>
+<td>Same image: API (<code>uvicorn</code>) and worker (<code>rq worker diagnosis</code>)</td>
+<td><a href="referencias.html#deploy-kyma-deployment-yaml"><code>deploy/kyma/deployment.yaml</code></a>, <a href="referencias.html#deploy-kyma-worker-yaml"><code>deploy/kyma/worker.yaml</code></a></td>
+</tr>
+<tr>
+<td>Resources (API and worker)</td>
+<td>requests <code>250m</code> / <code>1536Mi</code>, limits <code>1000m</code> / <code>2Gi</code>, measured on 2026-10-07 (DEP-01)</td>
+<td>manifests</td>
+</tr>
+<tr>
+<td>Scaling</td>
+<td>HPA min 2, max 6, CPU 70 % (API only; worker fixed at 1)</td>
+<td><a href="referencias.html#deploy-kyma-hpa-yaml"><code>deploy/kyma/hpa.yaml</code></a>; 📏 k3d 1→2</td>
+</tr>
+<tr>
+<td>Probes</td>
+<td>Readiness <code>/ready</code> (probes configured dependencies; 503 if degraded), liveness <code>/health</code></td>
+<td><a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a></td>
+</tr>
+<tr>
+<td>Security context</td>
+<td><code>runAsNonRoot</code>, uid 1000, seccomp, drop ALL, no privilege escalation</td>
+<td><a href="referencias.html#deploy-kyma-deployment-yaml"><code>deploy/kyma/deployment.yaml</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Why 1.5 GiB per pod.</strong> The pod holds the cross-encoder reranker, the fastembed model and the BM25 model in memory, and PyTorch's CPU runtime dominates the footprint. This is the main driver of per-replica cost, and it is why GPU inference was deliberately kept <strong>outside</strong> the pod (Ollama or a managed endpoint).</p>
+<h2 id="11-3-networking-ingress-dns-certificates">11.3 Networking, ingress, DNS, certificates</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Kyma</th>
+<th>Compose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ingress</td>
+<td><code>APIRule</code> (<code>gateway.kyma-project.io/v1beta1</code>) on <code>kyma-system/kyma-gateway</code>, host <code>integration-incident-copilot.&lt;CLUSTER_DOMAIN&gt;</code></td>
+<td><code>127.0.0.1</code> port bindings</td>
+</tr>
+<tr>
+<td>TLS / certificates</td>
+<td>Terminated at the Kyma Istio gateway (cluster wildcard certificate)</td>
+<td>Not applicable (loopback)</td>
+</tr>
+<tr>
+<td>Service</td>
+<td>ClusterIP <code>:80</code> → container <code>:8000</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>East-west</td>
+<td>Plain in-cluster DNS (<code>qdrant:6333</code>, <code>redis:6379</code>)</td>
+<td>Compose network</td>
+</tr>
+<tr>
+<td>Egress</td>
+<td>LLM endpoints, SAP/SaaS systems, approved web sources</td>
+<td>Same</td>
+</tr>
+</tbody>
+</table></div>
+<p>⚠️ The <code>v1beta1</code> APIRule schema is deprecated in recent Kyma versions; migrate to APIRule v2 together with the JWT access strategy. No <code>NetworkPolicy</code> restricts egress yet.</p>
+<h2 id="11-4-managed-services-and-data-planes">11.4 Managed services and data planes</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Kyma deployment model</th>
+<th>Alternative on BTP / hyperscaler</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qdrant</td>
+<td>Provisioned separately (Helm chart or the <a href="referencias.html#deploy-local"><code>deploy/local/</code></a> manifests)</td>
+<td>Qdrant Cloud; or pgvector + sparse alternative (see ch. 08 trade-off)</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>Provisioned separately</td>
+<td>A managed Redis from the hyperscaler under the BTP subaccount (Azure Cache, ElastiCache, Memorystore); check current BTP service availability per region</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td><strong>Not in the Kyma profile</strong> (no <code>DATABASE_URL</code>)</td>
+<td>BTP PostgreSQL, hyperscaler option</td>
+</tr>
+<tr>
+<td>Neo4j</td>
+<td>Off</td>
+<td>AuraDB</td>
+</tr>
+<tr>
+<td>LLM</td>
+<td>OpenAI + Azure OpenAI (allowlisted)</td>
+<td>SAP Generative AI Hub (would be another origin under the same policy)</td>
+</tr>
+<tr>
+<td>Secrets</td>
+<td>K8s Secret</td>
+<td>BTP Credential Store / external-secrets operator</td>
+</tr>
+<tr>
+<td>Observability</td>
+<td>Langfuse host empty in Kyma ConfigMap; <code>/metrics</code> for Prometheus</td>
+<td>Kyma telemetry module, SAP Cloud Logging</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="11-5-configuration-management">11.5 Configuration management</h2>
+<ul>
+<li><strong>Twelve-factor configuration:</strong> <a href="referencias.html#packages-core-src-app-config-py"><code>packages/core/src/app/config.py</code></a> (pydantic-settings) is the only reader of the environment. <code>.env.example</code> documents every variable, and the <code>docs_env_vars</code> gate fails if a document cites a variable the code does not read.</li>
+<li><strong>Runtime overrides:</strong> with the DB enabled, <code>llm_runtime_config</code> overrides selected settings without a redeploy, edited from <code>/admin</code> (DA-46).</li>
+<li><strong>Kustomize:</strong> <a href="referencias.html#deploy-kyma-kustomization-yaml"><code>deploy/kyma/kustomization.yaml</code></a> is the base; <a href="referencias.html#deploy-local-kustomization-yaml"><code>deploy/local/kustomization.yaml</code></a> overlays it for k3d. The Kyma files are reused without being copied.</li>
+<li><strong>Immutable image tags:</strong> the Kyma manifest uses <code>&lt;REGISTRY&gt;/integration-incident-copilot:&lt;TAG&gt;</code> and immutable tags are required (commit <code>ba63b0f</code>).</li>
+</ul>
+<h2 id="11-6-infrastructure-as-code-status">11.6 Infrastructure as Code status</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>K8s manifests (Deployment, HPA, Service, APIRule, ConfigMap, Secret template, worker, namespace)</td>
+<td>✅ Versioned, Kustomize</td>
+</tr>
+<tr>
+<td>Local stack</td>
+<td>✅ <a href="referencias.html#docker-compose-yml"><code>docker-compose.yml</code></a> with profiles</td>
+</tr>
+<tr>
+<td>Grafana provisioning + dashboards</td>
+<td>✅ <a href="referencias.html#deploy-grafana"><code>deploy/grafana/</code></a> (4 dashboards)</td>
+</tr>
+<tr>
+<td>BTP subaccount, Kyma cluster, entitlements, service instances</td>
+<td>⚠️ Manual (no Terraform <code>sap/btp</code> provider, no <code>btp</code> CLI scripts)</td>
+</tr>
+<tr>
+<td>Qdrant / Redis on Kyma</td>
+<td>⚠️ Manual (only k3d manifests exist)</td>
+</tr>
+<tr>
+<td>Image registry and push</td>
+<td>⚠️ No pipeline step pushes images (CI only runs <code>docker build</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="11-7-infrastructure-risks">11.7 Infrastructure risks</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Impact</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kyma never exercised</td>
+<td>Unknown platform-specific issues (APIRule version, Istio sidecars, egress)</td>
+<td>k3d evidence narrows it; first real deploy must run <a href="referencias.html#scripts-k3d-validate-sh"><code>scripts/k3d-validate.sh</code></a>-equivalent checks</td>
+</tr>
+<tr>
+<td>Local LLM host is a single workstation</td>
+<td>SPOF for local inference</td>
+<td>Policy-respecting cloud fallback; for customers, a second inference node or managed endpoint</td>
+</tr>
+<tr>
+<td>No DB in Kyma profile</td>
+<td>No audit trail, no admin, no FinOps in that profile</td>
+<td>Add managed Postgres before any customer pilot</td>
+</tr>
+<tr>
+<td>Embedding backend differs between environments (768-d vs 384-d)</td>
+<td>Wrong-neighbour retrieval if indexes are mixed</td>
+<td>Embedding identity guard + re-ingest per environment (DA-45)</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="10-security-architecture.html">Previous · 10 — Security Architecture</a><a href="12-devops-and-cicd.html">Next · 12 — DevOps &amp; CI/CD</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#11-1-environments">11.1 Environments</a></li><li class="h2"><a href="#11-2-compute-and-containers">11.2 Compute and containers</a></li><li class="h2"><a href="#11-3-networking-ingress-dns-certificates">11.3 Networking, ingress, DNS, certificates</a></li><li class="h2"><a href="#11-4-managed-services-and-data-planes">11.4 Managed services and data planes</a></li><li class="h2"><a href="#11-5-configuration-management">11.5 Configuration management</a></li><li class="h2"><a href="#11-6-infrastructure-as-code-status">11.6 Infrastructure as Code status</a></li><li class="h2"><a href="#11-7-infrastructure-risks">11.7 Infrastructure risks</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

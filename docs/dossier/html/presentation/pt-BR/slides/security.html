@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O dado só vai para onde a política permite · IIC</title>
+<link rel="stylesheet" href="../../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../../index.html">Índice</a><a href="../../../index.html#capitulos">Capítulos</a><a href="../../../index.html#defesa">Defesa</a><a href="../../../index.html#apresentacoes">Apresentações</a><a href="../../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout wide"><div class="content"><div class="crumb"><a href="../../../index.html">Índice</a><span>Slides PT-BR</span><a href="../../en/slides/security.html">English</a></div><div class="slide"><section id="security" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:clamp(1rem,6cqw,5rem) 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">07 · Segurança</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,3.27cqw,41.76px);font-weight:700;line-height:1.1;color:#14213D">O dado só vai para onde a política permite</h2>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FFFFFF;padding:40px;border:1px solid #DCDFE6;border-radius:16px">
+<x-icon name="Lock" style="color:#1F5FAD;width:48px;height:48px"></x-icon>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,1.82cqw,23.20px);font-weight:600;line-height:1.15">Confidencial por padrão</h3>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.4;color:#4A5568">Texto sem marcação e dado real do sistema são tratados como confidenciais. O cliente só pode elevar a sensibilidade.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FFFFFF;padding:40px;border:1px solid #DCDFE6;border-radius:16px">
+<x-icon name="Globe" style="color:#1F5FAD;width:48px;height:48px"></x-icon>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,1.82cqw,23.20px);font-weight:600;line-height:1.15">Decidido pelo endpoint real</h3>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.4;color:#4A5568">Dado confidencial só chega a modelos locais ou origens liberadas. Sem provider elegível, erro explícito, nunca vazamento silencioso.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FFFFFF;padding:40px;border:1px solid #DCDFE6;border-radius:16px">
+<x-icon name="Key" style="color:#1F5FAD;width:48px;height:48px"></x-icon>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:clamp(1rem,1.82cqw,23.20px);font-weight:600;line-height:1.15">Nada pode agir</h3>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.4;color:#4A5568">Ferramentas somente leitura, uma credencial por superfície, capacidades negadas por padrão.</p>
+</div>
+</div>
+<p style="font-size:clamp(1rem,1.27cqw,16.24px);line-height:1.4;color:#14213D">Dados pessoais redigidos antes de prompts e traces · criptografia em repouso · política efetiva auditável por API · aderente à LGPD por desenho</p>
+<p style="position:absolute;left:clamp(1rem,6cqw,5rem);bottom:64px;width:1200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#5A6478">Integration Incident Copilot · Apresentação executiva</p>
+<p style="position:absolute;right:clamp(1rem,6cqw,5rem);bottom:64px;width:200px;font-size:clamp(1rem,1.09cqw,13.92px);color:#5A6478;text-align:right">8</p>
+<details class="speaker"><summary>Notas do apresentador</summary><p>A regra de desenho: negar por padrão em toda decisão de confiança, e degradar só por disponibilidade. Por que o endpoint real importa: o rótulo “openai” pode ser a OpenAI ou um gateway corporativo, então a política resolve a URL de verdade. Se perguntarem, o GET /llm/policy mostra a política efetiva sem expor credenciais. Para público brasileiro, ligue à LGPD: dado pessoal não vai para prompt nem para trace. Atenção: “aderente por desenho” não é certificação. Como não há ferramentas de escrita, uma prompt injection no pior caso gera uma recomendação ruim, nunca uma ação.</p></details>
+</section>
+</div><nav class="pager" aria-label="Navegação entre documentos"><a href="integration.html">Anterior · Multi-fornecedor por desenho, nativo SAP onde importa</a><a href="devops.html">Próximo · Qualidade imposta por máquinas</a></nav></div></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

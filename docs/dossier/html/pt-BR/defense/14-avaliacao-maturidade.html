@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avaliação de Maturidade da Arquitetura · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/14-maturity-assessment.html">English</a></div><article><h1 id="avaliacao-de-maturidade-da-arquitetura">Avaliação de Maturidade da Arquitetura</h1>
+<blockquote>
+<p><strong>Nota de revisão.</strong> Avaliação histórica da revisão indicada no texto. Consulte a <a href="../../REVISAO.html">revisão atual</a> para as evidências e pendências verificadas.</p>
+</blockquote>
+<p>Escala: <strong>1 Inicial</strong> (ad hoc) → <strong>2 Em desenvolvimento</strong> (práticas existem, mas inconsistentes) → <strong>3 Definida</strong> (documentada, aplicada, repetível) → <strong>4 Gerenciada</strong> (medida e controlada) → <strong>5 Otimizada</strong> (melhorada continuamente a partir de medições).</p>
+<p>Avaliado em <code>cde10c9</code> (2026-10-21), para um <strong>produto antes da produção</strong>.</p>
+<figure class="diagram"><a href="../../assets/pt-BR-defense-14-avaliacao-maturidade-1.svg"><img src="../../assets/pt-BR-defense-14-avaliacao-maturidade-1.svg" alt="Avaliação de Maturidade da Arquitetura · 1"></a><figcaption><a href="../../assets/pt-BR-defense-14-avaliacao-maturidade-1.svg">Abrir diagrama · SVG</a></figcaption></figure><div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dimensão</th>
+<th>Nível</th>
+<th>Justificativa</th>
+<th>Para chegar ao próximo nível</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Arquitetura de negócio</strong></td>
+<td>2 Em desenvolvimento</td>
+<td>Problema, personas, KPIs e fontes de dados definidos; personas não validadas com usuários; sem piloto nem valor medido</td>
+<td>Piloto com linha de base de MTTR; personas validadas</td>
+</tr>
+<tr>
+<td><strong>Arquitetura de solução</strong></td>
+<td>3 Definida</td>
+<td>Estilo, princípios e cenários de qualidade explícitos, 21 ADRs, matriz de rastreabilidade; diagramas gerados</td>
+<td>Fitness functions de arquitetura medidas em produção</td>
+</tr>
+<tr>
+<td><strong>Arquitetura de software</strong></td>
+<td>4 Gerenciada</td>
+<td>Contratos claros, padrões, invariantes impostos por gates, ~1,94 mil testes com 84 % de cobertura</td>
+<td>Verificador de tipos, contratos de import, divisão de módulos (TD-01/03) para chegar ao 5</td>
+</tr>
+<tr>
+<td><strong>Arquitetura de integração</strong></td>
+<td>4 Gerenciada</td>
+<td>Contrato canônico, cinco canais, idempotência, circuit breakers, drift de contrato, mapa de cobertura calculado a partir de dados</td>
+<td>Validação em ambiente real para todos os conectores; execução com broker real; contexto de trace</td>
+</tr>
+<tr>
+<td><strong>Arquitetura de dados</strong></td>
+<td>3 Definida</td>
+<td>Bancos adequados a cada uso, migrations verificadas no CI, garantia append-only, criptografia</td>
+<td>Retenção, backups, particionamento; thresholds dependentes do embedding medidos de novo</td>
+</tr>
+<tr>
+<td><strong>Arquitetura de IA</strong></td>
+<td>4 Gerenciada</td>
+<td>Desenho determinístico primeiro, seleção de modelo no pipeline real, gate de digest do prompt, gate estatístico do reranker, guardrails testados, política de soberania</td>
+<td>Escalonamento calibrado; modelo de produção avaliado; monitoramento online de acurácia</td>
+</tr>
+<tr>
+<td><strong>Segurança</strong></td>
+<td>3 Definida</td>
+<td>Políticas fail-closed, credencial por superfície, criptografia, SAST/SCA/varredura de segredos, testes de RBAC</td>
+<td>Histórico purgeado (refs de PR residuais); KMS (RT-01/02); IdP + papéis; DAST</td>
+</tr>
+<tr>
+<td><strong>Cloud</strong></td>
+<td>2 Em desenvolvimento</td>
+<td>Imagem portável, pacote K8s validado no k3d; Kyma não provisionado; serviços provisionados manualmente</td>
+<td>Deploy no Kyma; IaC para o BTP (Terraform <code>sap/btp</code>); serviços de dados gerenciados</td>
+</tr>
+<tr>
+<td><strong>DevOps</strong></td>
+<td>3 Definida</td>
+<td>CI forte com gates de invariantes, pre-commit, releases; CD manual; sem publicação de imagem</td>
+<td>Entrega automatizada com ambientes, SBOM e assinatura</td>
+</tr>
+<tr>
+<td><strong>Observabilidade</strong></td>
+<td>2 Em desenvolvimento</td>
+<td>Métricas, traces e dashboards SQL (testados) existem; sem alertas, sem logs centralizados, sem OTel</td>
+<td>Alertas + SLOs + envio de logs</td>
+</tr>
+<tr>
+<td><strong>Confiabilidade</strong></td>
+<td>2 Em desenvolvimento</td>
+<td>Caminhos de degradação desenhados e testados em unidade; SPOFs conhecidos; sem evidência de carga, caos ou DR</td>
+<td>Testes de carga e caos, ensaio de DR, autoescala dos workers</td>
+</tr>
+<tr>
+<td><strong>FinOps</strong></td>
+<td>2 Em desenvolvimento</td>
+<td>Orçamento, medição e métricas de custo implementados; sem preços reais carregados, sem dados de gasto</td>
+<td>Dados de gasto do piloto; dashboard de custo; preços reais</td>
+</tr>
+<tr>
+<td><strong>Governança</strong></td>
+<td>3 Definida</td>
+<td>~90 DAs com texto, gates sobre o registro de decisões, auditorias independentes com achados rastreados, mapeamento GRC</td>
+<td>Resultados das decisões revistos contra métricas (critérios de revisão disparados por dados)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Leitura.</strong> A arquitetura está <strong>mais madura no desenho (IA, software, integração) do que na operação (cloud, observabilidade, confiabilidade, FinOps)</strong>. Isso é típico de um produto antes do primeiro piloto em produção, e define o roadmap: os itens de curto prazo do cap. 20 levam todas as dimensões de nível 2 para o nível 3.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="13-revisao-red-team.html">Anterior · Revisão Red Team da Arquitetura</a><a href="15-apresentacao-executiva.html">Próximo · Apresentação Executiva — Roteiro de 10–15 Minutos</a></nav></div></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

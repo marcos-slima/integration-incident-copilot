@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture Maturity Assessment · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/14-avaliacao-maturidade.html">Português (Brasil)</a></div><article><h1 id="architecture-maturity-assessment">Architecture Maturity Assessment</h1>
+<blockquote>
+<p><strong>Review note.</strong> Historical assessment at its stated baseline. See the <a href="../REVISAO.html">review register</a> for current evidence and follow-up.</p>
+</blockquote>
+<p>Scale: <strong>1 Initial</strong> (ad hoc) → <strong>2 Developing</strong> (practices exist, inconsistent) → <strong>3 Defined</strong> (documented, applied, repeatable) → <strong>4 Managed</strong> (measured and controlled) → <strong>5 Optimized</strong> (continuously improved from measurements).</p>
+<p>Assessed at <code>cde10c9</code> (2026-10-21), for a <strong>pre-production product</strong>.</p>
+<figure class="diagram"><a href="../assets/defense-14-maturity-assessment-1.svg"><img src="../assets/defense-14-maturity-assessment-1.svg" alt="Architecture Maturity Assessment · 1"></a><figcaption><a href="../assets/defense-14-maturity-assessment-1.svg">Open diagram · SVG</a></figcaption></figure><div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Level</th>
+<th>Justification</th>
+<th>Next level requires</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Business Architecture</strong></td>
+<td>2 Developing</td>
+<td>Problem, personas, KPIs and data sources defined; personas not validated with users; no pilot or measured value</td>
+<td>Pilot with baseline MTTR; validated personas</td>
+</tr>
+<tr>
+<td><strong>Solution Architecture</strong></td>
+<td>3 Defined</td>
+<td>Explicit style, principles, quality scenarios, 21 ADRs, traceability matrix; generated diagrams</td>
+<td>Architecture fitness functions measured in production</td>
+</tr>
+<tr>
+<td><strong>Software Architecture</strong></td>
+<td>4 Managed</td>
+<td>Clear contracts, patterns, invariants enforced by gates, ~1.94k tests at 84 % coverage</td>
+<td>Type checker, import contracts, module split (TD-01/03) for 5</td>
+</tr>
+<tr>
+<td><strong>Integration Architecture</strong></td>
+<td>4 Managed</td>
+<td>Canonical contract, five channels, idempotency, circuit breakers, contract drift, coverage map calculated from data</td>
+<td>Real-tenant validation for all connectors; real broker run; trace context</td>
+</tr>
+<tr>
+<td><strong>Data Architecture</strong></td>
+<td>3 Defined</td>
+<td>Purpose-fit stores, migrations checked in CI, append-only guarantee, encryption</td>
+<td>Retention, backups, partitioning; embedding-dependent thresholds re-measured</td>
+</tr>
+<tr>
+<td><strong>AI Architecture</strong></td>
+<td>4 Managed</td>
+<td>Deterministic-first design, real-pipeline model selection, prompt digest gating, statistical reranker gate, guardrails tested, sovereignty policy</td>
+<td>Calibrated escalation; production model evaluated; online accuracy monitoring</td>
+</tr>
+<tr>
+<td><strong>Security</strong></td>
+<td>3 Defined</td>
+<td>Fail-closed policies, credential per surface, encryption, SAST/SCA/secret scan, RBAC tests</td>
+<td>History purged; residual PR refs + KMS (RT-01/02); IdP + roles; DAST</td>
+</tr>
+<tr>
+<td><strong>Cloud</strong></td>
+<td>2 Developing</td>
+<td>Portable image, K8s bundle validated on k3d; Kyma not provisioned; manual service provisioning</td>
+<td>Kyma deploy; IaC for BTP (Terraform <code>sap/btp</code>); managed data services</td>
+</tr>
+<tr>
+<td><strong>DevOps</strong></td>
+<td>3 Defined</td>
+<td>Strong CI with invariant gates, pre-commit, releases; CD manual; no image publishing</td>
+<td>Automated delivery with environments, SBOM and signing</td>
+</tr>
+<tr>
+<td><strong>Observability</strong></td>
+<td>2 Developing</td>
+<td>Metrics, traces, SQL dashboards (tested) exist; no alerts, no central logs, no OTel</td>
+<td>Alerts + SLOs + log shipping</td>
+</tr>
+<tr>
+<td><strong>Reliability</strong></td>
+<td>2 Developing</td>
+<td>Degradation paths designed and unit-tested; SPOFs known; no chaos, DR or load evidence</td>
+<td>Load and chaos tests, DR drill, worker autoscaling</td>
+</tr>
+<tr>
+<td><strong>FinOps</strong></td>
+<td>2 Developing</td>
+<td>Budget, metering and cost metrics implemented; no real prices loaded, no spend data</td>
+<td>Pilot spend data; cost dashboard; real prices</td>
+</tr>
+<tr>
+<td><strong>Governance</strong></td>
+<td>3 Defined</td>
+<td>~90 DAs with prose, gates on decision registration, independent audits with tracked findings, GRC mapping</td>
+<td>Decision outcomes reviewed against metrics (revisit criteria triggered by data)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Reading.</strong> The architecture is <strong>more mature in design (AI, software, integration) than in operation (cloud, observability, reliability, FinOps)</strong>. That's typical for a product before its first production pilot, and it defines the roadmap: the near-term items in ch. 20 move every Level-2 dimension to Level 3.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="13-red-team-review.html">Previous · Red Team Architecture Review</a><a href="15-executive-presentation.html">Next · Executive Presentation — 10–15 Minute Talk Track</a></nav></div></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

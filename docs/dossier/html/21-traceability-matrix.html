@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21 — Architecture Traceability Matrix · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="21-architecture-traceability-matrix">21 — Architecture Traceability Matrix</h1>
+<blockquote>
+<p><strong>Review note.</strong> Evidence columns keep the date or environment of the measured result. The shared implementation is inspected in this branch’s compatibility snapshot. <a href="referencias.html#docs-traceability-md">Technical traceability</a>.</p>
+</blockquote>
+<p>Each row traces one capability from the business need to its runtime evidence. <strong>Runtime evidence</strong> is something produced by running the system (a test run against the real graph or services, a k3d run, a benchmark), not a reading of the code. &quot;—&quot; means none exists yet.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Business requirement</th>
+<th>Functional requirement</th>
+<th>Decision (DA)</th>
+<th>Component</th>
+<th>Technology</th>
+<th>Code</th>
+<th>Test</th>
+<th>Deployment</th>
+<th>Runtime evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>BO-1 Faster diagnosis of known errors</td>
+<td>FR-05 Deterministic answers</td>
+<td>DA-33, DA-61</td>
+<td>Rule engine</td>
+<td>Python regex, rdflib/SKOS</td>
+<td><a href="referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py::match_known_error</code></a></td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc01_idoc_51_resolvido_pelo_rule_engine</code></a></td>
+<td>All profiles (<code>RULE_ENGINE_ENABLED=true</code>)</td>
+<td>📏 k3d: IDoc 51 → <code>rule_engine:sap_idoc_status_51</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>BO-1 Facts without manual log-on</td>
+<td>FR-03 Connector facts</td>
+<td>DA-59, DA-34, DA-56</td>
+<td>Connector layer</td>
+<td>httpx, OAuth2, pyrfc</td>
+<td><a href="referencias.html#packages-core-src-app-connectors-init-py"><code>packages/core/src/app/connectors/__init__.py::get_connector</code></a></td>
+<td><a href="referencias.html#tests-test-connectors-py"><code>tests/test_connectors.py</code></a> (cassettes)</td>
+<td>Env var per connector</td>
+<td>📏 Live: ServiceNow PDI, Salesforce DE, CAP BTP Trial, RFC logon</td>
+</tr>
+<tr>
+<td>3</td>
+<td>BO-5 Reuse knowledge</td>
+<td>FR-04 Hybrid retrieval + rerank</td>
+<td>DA-1, DA-17, DA-25, DA-29, DA-42</td>
+<td>Retriever</td>
+<td>Qdrant (dense + BM25, RRF), cross-encoder</td>
+<td><a href="referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py::retrieve</code></a></td>
+<td>CI <code>rag-quality</code> (<code>pytest -m rag_quality</code>)</td>
+<td>Qdrant service</td>
+<td>📏 Reranker benchmark n=90; k3d: 70 points indexed</td>
+</tr>
+<tr>
+<td>4</td>
+<td>BO-2 Trustworthy answers</td>
+<td>FR-07 Evidence + two confidences</td>
+<td>DA-15, DA-16, DA-25</td>
+<td>Trust layer</td>
+<td>Pydantic</td>
+<td><a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_assemble_evidence</code></a></td>
+<td><a href="referencias.html#tests-test-evidence-py"><code>tests/test_evidence.py</code></a></td>
+<td>All</td>
+<td>📏 UC-02: evidence 0.88, diagnosis ≈ 0.70</td>
+</tr>
+<tr>
+<td>5</td>
+<td>BO-2 No invented sources</td>
+<td>FR-07 Cited-source verification</td>
+<td>DA-3</td>
+<td>Guardrails</td>
+<td>Python</td>
+<td><a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_apply_confidence_guardrails</code></a></td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc02_fonte_inventada_pelo_llm_e_descartada</code></a></td>
+<td>All</td>
+<td>📏 promptfoo guardrail cases 17/17</td>
+</tr>
+<tr>
+<td>6</td>
+<td>BO-2 Humans decide on weak evidence</td>
+<td>FR-08 Escalation + HITL</td>
+<td>DA-44, DA-75</td>
+<td>Escalation, HITL</td>
+<td>LangGraph <code>interrupt</code>, PostgresSaver</td>
+<td><a href="referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py::compute_escalation_signal</code></a></td>
+<td><a href="referencias.html#tests-test-hitl-py"><code>tests/test_hitl.py</code></a>, <a href="referencias.html#tests-test-escalation-py"><code>tests/test_escalation.py</code></a></td>
+<td><code>CHECKPOINTING_ENABLED</code> (opt-in)</td>
+<td>Empirical run 2026-09-28 (DA-44 docstring); — in production</td>
+</tr>
+<tr>
+<td>7</td>
+<td>BO-4 Protect confidential data</td>
+<td>NFR-08 Sovereignty</td>
+<td>DA-26, DA-39, DA-43</td>
+<td>AI Gateway</td>
+<td>Policy engine</td>
+<td><a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::classify_sensitivity</code></a></td>
+<td><a href="referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py</code></a></td>
+<td>Kyma: <code>cloud_with_dlp</code> + allowlist</td>
+<td><code>GET /llm/policy</code> shows the effective policy; 📏 k3d run with <code>strict</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>BO-4 No PII in prompts/traces</td>
+<td>NFR-09 Redaction</td>
+<td>DA-30, DA-69</td>
+<td>Redaction</td>
+<td>Regex</td>
+<td><a href="referencias.html#packages-core-src-app-redaction-py"><code>packages/core/src/app/redaction.py::redact_pii_text</code></a></td>
+<td><a href="referencias.html#tests-test-redaction-py"><code>tests/test_redaction.py</code></a></td>
+<td>All</td>
+<td>— (no production traces yet)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>BO-4 Secrets/evidence at rest</td>
+<td>NFR-10 Encryption</td>
+<td>DA-47, DA-60</td>
+<td>Crypto</td>
+<td>Fernet</td>
+<td><a href="referencias.html#packages-core-src-app-admin-crypto-py"><code>packages/core/src/app/admin/crypto.py</code></a></td>
+<td><a href="referencias.html#tests-test-evidence-crypto-py"><code>tests/test_evidence_crypto.py</code></a>, <a href="referencias.html#tests-test-admin-crypto-py"><code>tests/test_admin_crypto.py</code></a></td>
+<td>Requires master key</td>
+<td>Startup refuses without key (code path)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>BO-3 Run without SAP AI Core</td>
+<td>NFR-16 Portability + provider choice</td>
+<td>DA-20, DA-45, DA-92</td>
+<td>LLM factory/gateway</td>
+<td>Ollama, OpenAI, Azure OpenAI</td>
+<td><a href="referencias.html#packages-core-src-app-llm-factory-py"><code>packages/core/src/app/llm/factory.py::invoke_with_hybrid_fallback</code></a></td>
+<td><a href="referencias.html#tests-test-llm-factory-py"><code>tests/test_llm_factory.py</code></a>, <a href="referencias.html#tests-test-determinism-cross-provider-py"><code>tests/test_determinism_cross_provider.py</code></a></td>
+<td>Compose (Ollama), Kyma (cloud)</td>
+<td>📏 k3d: <code>llm_provider_used: ollama</code> on a Salesforce case</td>
+</tr>
+<tr>
+<td>11</td>
+<td>BO-6 Integrate with ops tooling</td>
+<td>FR-10 CloudEvents + AMQP 1.0</td>
+<td>DA-23, DA-32, DA-40</td>
+<td>Events</td>
+<td>FastAPI, qpid-proton, RQ, Redis</td>
+<td><a href="referencias.html#packages-core-src-app-events-consumer-py"><code>packages/core/src/app/events/consumer.py::handle_incident_event_async</code></a></td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc07_webhook_cloudevents</code></a>, <a href="referencias.html#tests-test-idempotency-py"><code>tests/test_idempotency.py</code></a>, <a href="referencias.html#tests-test-amqp-consumer-py"><code>tests/test_amqp_consumer.py</code></a></td>
+<td>Worker deployment</td>
+<td>— (no real broker run)</td>
+</tr>
+<tr>
+<td>12</td>
+<td>BO-6 Agent ecosystems</td>
+<td>FR-10 MCP + A2A</td>
+<td>DA-14, DA-19, DA-27, DA-63</td>
+<td>MCP server, A2A, policy</td>
+<td>mcp SDK v2, JSON-RPC</td>
+<td><a href="referencias.html#packages-core-src-app-mcp-policy-py"><code>packages/core/src/app/mcp/policy.py::enforce</code></a></td>
+<td><a href="referencias.html#tests-test-mcp-py"><code>tests/test_mcp.py</code></a>, <a href="referencias.html#tests-test-mcp-policy-py"><code>tests/test_mcp_policy.py</code></a>, <a href="referencias.html#tests-test-a2a-py"><code>tests/test_a2a.py</code></a></td>
+<td>Same API image</td>
+<td>—</td>
+</tr>
+<tr>
+<td>13</td>
+<td>BO-1 Prevent breakage</td>
+<td>FR-12 Contract drift</td>
+<td>DA-52</td>
+<td>Contracts</td>
+<td>defusedxml, Postgres trigger</td>
+<td><a href="referencias.html#packages-core-src-app-contracts-diff-py"><code>packages/core/src/app/contracts/diff.py::diff_contracts</code></a></td>
+<td><a href="referencias.html#tests-test-contracts-e2e-py"><code>tests/test_contracts_e2e.py</code></a> (real Postgres)</td>
+<td>CLI observation; scheduling pending validation</td>
+<td>📏 CI <code>migrations_and_dashboards</code> (schema)</td>
+</tr>
+<tr>
+<td>14</td>
+<td>BO-5 Learn from verified causes</td>
+<td>FR-11 Verification</td>
+<td>DA-28, DA-50</td>
+<td>Graph store, recorder</td>
+<td>Neo4j, Postgres</td>
+<td><a href="referencias.html#packages-core-src-app-rag-graph-store-py"><code>packages/core/src/app/rag/graph_store.py::verify_incident</code></a></td>
+<td><a href="referencias.html#tests-test-graph-store-py"><code>tests/test_graph_store.py</code></a>, CI <code>neo4j-smoke</code></td>
+<td><code>GRAPH_RAG_ENABLED</code> (opt-in)</td>
+<td>📏 CI Neo4j smoke</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Auditability</td>
+<td>FR-09 Provenance</td>
+<td>DA-53</td>
+<td>Recorder, prompts</td>
+<td>SQLAlchemy, PromptSpec</td>
+<td><a href="referencias.html#packages-core-src-app-services-incident-recorder-py"><code>packages/core/src/app/services/incident_recorder.py::record_incident</code></a></td>
+<td><a href="referencias.html#tests-test-incident-recorder-py"><code>tests/test_incident_recorder.py</code></a>, gate <code>prompt_digest_measured</code></td>
+<td>Requires <code>DATABASE_URL</code></td>
+<td>📏 Gate PASS on 2026-10-21</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Cost control</td>
+<td>NFR-17 Budget + metering</td>
+<td>DA-48, DA-67, DA-70</td>
+<td>Budget, metering</td>
+<td>tiktoken <code>cl100k_base</code>, Prometheus</td>
+<td><a href="referencias.html#packages-core-src-app-llm-budget-py"><code>packages/core/src/app/llm/budget.py</code></a></td>
+<td><a href="referencias.html#tests-test-budget-ledger-py"><code>tests/test_budget_ledger.py</code></a>, <a href="referencias.html#tests-test-metrics-finops-py"><code>tests/test_metrics_finops.py</code></a></td>
+<td>All</td>
+<td>— (no cloud spend recorded)</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Availability</td>
+<td>NFR-01 Degradation</td>
+<td>DA-21, DA-41, DA-65</td>
+<td>Retriever, circuit breaker</td>
+<td>Redis</td>
+<td><a href="referencias.html#packages-core-src-app-circuit-breaker-py"><code>packages/core/src/app/circuit_breaker.py</code></a></td>
+<td><a href="referencias.html#tests-test-da65-rag-degradation-py"><code>tests/test_da65_rag_degradation.py</code></a>,</td>
+<td>Redis for multi-replica</td>
+<td>— (no chaos run)</td>
+</tr>
+<tr>
+<td>18</td>
+<td>Scalability</td>
+<td>NFR-05 Horizontal scale</td>
+<td>DA-24, DA-41</td>
+<td>Kyma bundle</td>
+<td>K8s HPA</td>
+<td><a href="referencias.html#deploy-kyma-hpa-yaml"><code>deploy/kyma/hpa.yaml</code></a></td>
+<td><a href="referencias.html#tests-test-kyma-manifests-py"><code>tests/test_kyma_manifests.py</code></a></td>
+<td>Kyma / k3d</td>
+<td>📏 k3d HPA 1→2 replicas at 398 %/70 % CPU</td>
+</tr>
+<tr>
+<td>19</td>
+<td>Maintainability</td>
+<td>NFR-14 Docs tested</td>
+<td>DA-51</td>
+<td>Quality gates</td>
+<td>Python</td>
+<td><a href="referencias.html#packages-core-src-app-evaluation-gates-py"><code>packages/core/src/app/evaluation/gates.py</code></a></td>
+<td><a href="referencias.html#tests-test-quality-gate-py"><code>tests/test_quality_gate.py</code></a></td>
+<td>CI <code>quality.yml</code></td>
+<td>📏 23 gates, 0 FAIL, 2 WARN (2026-10-21)</td>
+</tr>
+<tr>
+<td>20</td>
+<td>Security</td>
+<td>NFR-07 Auth per surface</td>
+<td>DA-18, DA-54, DA-91</td>
+<td>Auth</td>
+<td>compare_digest, PBKDF2, HMAC cookies</td>
+<td><a href="referencias.html#packages-core-src-app-auth-guard-py"><code>packages/core/src/app/auth_guard.py::check_key</code></a></td>
+<td><a href="referencias.html#tests-test-rbac-comprehensive-py"><code>tests/test_rbac_comprehensive.py</code></a></td>
+<td><code>REQUIRE_AUTH=true</code> in Kyma</td>
+<td>📏 k3d: <code>/diagnose</code> without key → 401</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="21-1-coverage-of-the-matrix">21.1 Coverage of the matrix</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Evidence level</th>
+<th>Rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Code + test + runtime evidence</td>
+<td>1, 2, 3, 4, 5, 7, 10, 13, 14, 15, 18, 19, 20</td>
+</tr>
+<tr>
+<td>Code + test, no runtime evidence</td>
+<td>6, 8, 9, 11, 12, 16, 17</td>
+</tr>
+</tbody>
+</table></div>
+<p>The rows without runtime evidence are exactly the ones the near-term roadmap targets: a broker run, production traces, chaos tests and cloud spend. The matrix is the checklist for turning ⚠️ into 📏.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="20-evolution-roadmap.html">Previous · 20 — Architecture Evolution Roadmap</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#21-1-coverage-of-the-matrix">21.1 Coverage of the matrix</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

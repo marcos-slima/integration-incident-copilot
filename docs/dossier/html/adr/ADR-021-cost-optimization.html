@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-021 — Cost Optimization: Avoid the Call, Budget Before It, Meter After It, Route by Cost Within Policy · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-021-cost-optimization-avoid-the-call-budget-before-it-meter-after-it-route-by-cost-within-policy">ADR-021 — Cost Optimization: Avoid the Call, Budget Before It, Meter After It, Route by Cost Within Policy</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-1, DA-26, DA-33, DA-46/48, DA-66, DA-67, DA-70, DA-72, DA-75</td>
+<td>ADR-007, ADR-010, ADR-015</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>The main variable cost of an AI diagnostic system is <strong>how often and how expensively it calls an LLM</strong>. The first gateway checked an estimated cost per call against a fixed cap, so a diagnosis with several calls (ReAct steps, retries, failover) never accumulated spend (DA-67). Usage was estimated rather than metered. The graph used to call the LLM even when the result would be discarded for weak evidence (DA-75). The target segment explicitly includes customers for whom SAP AI Core's fixed costs are prohibitive.</p>
+<h2 id="decision">Decision</h2>
+<ol>
+<li><strong>Avoid the call:</strong> rule engine first; escalation pre-check sends weak-evidence cases to a human <strong>before</strong> any LLM call.</li>
+<li><strong>Small prompts:</strong> top-1 chunk, smart truncation.</li>
+<li><strong>Budget per diagnosis</strong> (<code>diagnosis_budget_usd</code>, default USD 1.00, 25 % reserve): token estimate (<code>cl100k_base</code>, fallback <code>len//4</code>) × registry price; a candidate is ineligible if it does not fit.</li>
+<li><strong>Meter reality:</strong> persist provider <code>usage_metadata</code>; ledger records estimated vs actual cost and the deviation.</li>
+<li><strong>Cost-aware routing within policy:</strong> the policy engine scores eligible candidates by cost and latency only <strong>after</strong> sovereignty, capability and circuit constraints.</li>
+<li><strong>Local-first inference</strong> with zero marginal token cost.</li>
+</ol>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Avoid → budget → meter → route within policy, local-first</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Per-call cost cap only</td>
+<td>Previous state; replaced by DA-67</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Always use the cheapest cloud model</td>
+<td>Dossier analysis; ignores sovereignty and quality</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Escalate to a paid model when the local answer looks weak</td>
+<td>DA-44 prepared the signal; tier-3 paid escalation deliberately not implemented</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Response caching</td>
+<td>Dossier analysis; not yet implemented</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Cost per incident · Predictability (no runaway diagnoses) · Accuracy of cost data · Quality impact · Compliance with sovereignty.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>Each percentage point of deterministic deflection removes LLM cost linearly. That lever is larger than model price differences.</li>
+<li>A task-level budget bounds the worst case of agentic loops.</li>
+<li>Real metering turns FinOps into data (dashboards, ledger) instead of estimates.</li>
+<li>Hard constraints first, preferences second: cost optimisation can never violate sovereignty.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Low, bounded cost per incident</td>
+<td>Some cases routed to humans that a paid model might have answered</td>
+</tr>
+<tr>
+<td>Accurate cost visibility</td>
+<td>Registry pricing must be maintained</td>
+</tr>
+<tr>
+<td>Zero marginal cost locally</td>
+<td>Hardware and operations for local inference</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Without registry prices, the code assumes a flat USD 0.01/1K tokens for OpenAI/Azure. That overestimates small models and can make the budget reject cheap candidates, so real prices must be loaded.</li>
+<li>Budget ledger is in memory per process (valid while a diagnosis runs on one replica).</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>TCO comparison relies on a single third-party source and is stale (TD-18).</li>
+<li>No deduplication or caching yet, which are the largest levers at scale (chapter 15).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-llm-budget-py"><code>packages/core/src/app/llm/budget.py</code></a>, <a href="../referencias.html#packages-core-src-app-llm-routing-py"><code>packages/core/src/app/llm/routing.py::evaluate_routing</code></a>, <a href="../referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::invoke_via_gateway</code></a>, <a href="../referencias.html#packages-core-src-app-admin-metering-py"><code>packages/core/src/app/admin/metering.py</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-admin-models-py"><code>packages/core/src/app/admin/models.py</code></a> (<code>llm_models.price_in_per_1m</code>, <code>price_out_per_1m</code>, <code>monthly_limit_tokens</code>; <code>llm_budget_ledger</code>)</li>
+<li>✅ <a href="../referencias.html#tests-test-budget-ledger-py"><code>tests/test_budget_ledger.py</code></a>, <a href="../referencias.html#tests-test-metering-py"><code>tests/test_metering.py</code></a>, <a href="../referencias.html#tests-test-metrics-finops-py"><code>tests/test_metrics_finops.py</code></a>, <a href="../referencias.html#tests-test-incident-escalation-cost-py"><code>tests/test_incident_escalation_cost.py</code></a></li>
+<li>📄 <a href="../referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Pilot data on rule/HITL deflection and tokens per diagnosis → recompute break-even, tune budget defaults.</li>
+<li>Volume ≥ 10× → incident fingerprint deduplication and semantic cache; prompt caching where providers support it.</li>
+<li>A paid tier-3 escalation becomes desirable → implement it behind the same budget and sovereignty policy (DA-44 signal is ready).</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-020-resilience.html">Previous · ADR-020 — Resilience: Fail-Soft for Availability, Fail-Closed for Security, Typed Failure Handling</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

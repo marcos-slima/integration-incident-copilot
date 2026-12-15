@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-011 — Tool Architecture: Minimal Read-Only Tools, Declarative Capability Contracts, Fail-Closed Enforcement · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-011-tool-architecture-minimal-read-only-tools-declarative-capability-contracts-fail-closed-enforcement">ADR-011 — Tool Architecture: Minimal Read-Only Tools, Declarative Capability Contracts, Fail-Closed Enforcement</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-19, DA-27, DA-57, DA-63, DA-71</td>
+<td>ADR-006, ADR-010, ADR-013</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>Tools are where an LLM's output becomes an action. An external review pointed out that <strong>once write tools exist, prompt injection becomes an operational authorisation problem, not just an answer-quality problem</strong> (DA-27). Web search had been an unconditional tool, which made it an egress path for incident data (DA-57), and its results reached the LLM without sanitisation (DA-71).</p>
+<h2 id="decision">Decision</h2>
+<ol>
+<li><strong>Inside the graph:</strong> a single tool, <code>web_search_tool</code>, available <strong>only</strong> when <code>WEB_SEARCH_ENABLED</code>, the <code>WEB_SEARCH_POLICY</code> and an <strong>approved source</strong> for the <code>interface_type</code> all allow it. The query is sanitised, and results are sanitised, truncated and delimited as untrusted data.</li>
+<li><strong>Exposed to agents (MCP):</strong> read-only tools only (<code>diagnose_incident</code>, <code>list_connectors</code>).</li>
+<li><strong>Capability contracts are data:</strong> <code>packages/core/data/skills/*.yaml</code> declare <code>risk_level</code>, <code>destructive</code>, <code>scopes_required</code>, <code>approval_required</code>, <code>data_sensitivity</code>, timeouts and domains.</li>
+<li><strong>Enforcement is fail-closed:</strong> <code>enforce()</code> is the first line of every tool, and an unregistered tool is denied.</li>
+</ol>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Minimal read-only tools + YAML contracts + fail-closed <code>enforce()</code></td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Rich toolset (connectors as LLM-callable tools, remediation actions)</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Hardcoded registry dict in code</td>
+<td>Previous state; replaced by YAML in DA-63</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Web search always available</td>
+<td>Previous behaviour; restricted by DA-57</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Default-allow with a deny list</td>
+<td>Rejected in DA-27 (security requires deny-by-default)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Blast radius of prompt injection · Data egress control · Auditability of capabilities · Ease of adding capabilities safely · Usefulness to agents.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>Connectors are called <strong>by code</strong> in the graph, not by the LLM, so the model cannot choose which system to query or with which identifier.</li>
+<li>Declarative contracts let security review a capability as data, and give the supervisor and the registry one shared source of truth.</li>
+<li>Fail-closed makes the <strong>future</strong> safe: a write tool such as <code>restart_iflow</code> cannot be exposed by accident.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tiny attack surface; injection cannot act</td>
+<td>Agents cannot ask IIC to <em>do</em> things</td>
+</tr>
+<tr>
+<td>Controlled web egress</td>
+<td>Web context unavailable for most interface types until sources are approved</td>
+</tr>
+<tr>
+<td>Capabilities reviewable as data</td>
+<td>One more artefact type to version (YAML), checked by gates</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>The Dockerfile must copy <a href="../referencias.html#packages-core-data-skills"><code>packages/core/data/skills/</code></a> (gate-checked); <code>DEFAULT_SKILLS_DIR</code> is anchored to the package, not the CWD (DA-63 bug fix).</li>
+<li><code>approval_required</code> exists in the contract, but nothing produces an approval token yet. The HITL endpoint is the natural approval channel.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>Pattern-based sanitisation is not complete (defence in depth only).</li>
+<li>No per-key scopes on MCP yet.</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-mcp-policy-py"><code>packages/core/src/app/mcp/policy.py::enforce</code></a>, <a href="../referencias.html#packages-core-src-app-mcp-skill-registry-py"><code>packages/core/src/app/mcp/skill_registry.py::load_skills</code></a>, <a href="../referencias.html#packages-core-data-skills-diagnose-incident-yaml"><code>packages/core/data/skills/diagnose_incident.yaml</code></a>, <a href="../referencias.html#packages-core-data-skills-list-connectors-yaml"><code>packages/core/data/skills/list_connectors.yaml</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_web_search_allowed</code></a>, <a href="../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::sanitize_untrusted_input</code></a></li>
+<li>✅ <a href="../referencias.html#tests-test-mcp-policy-py"><code>tests/test_mcp_policy.py</code></a>, <a href="../referencias.html#tests-test-skill-registry-py"><code>tests/test_skill_registry.py</code></a>, <a href="../referencias.html#tests-test-web-search-tool-guardrails-py"><code>tests/test_web_search_tool_guardrails.py</code></a>, <a href="../referencias.html#tests-test-web-search-injection-py"><code>tests/test_web_search_injection.py</code></a>, <a href="../referencias.html#tests-test-web-search-sources-py"><code>tests/test_web_search_sources.py</code></a></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Governed remediation enters scope → write tools with <code>destructive: true</code>, <code>approval_required: true</code>, per-key scopes, audit, and approval via HITL; start with reversible actions.</li>
+<li>An enterprise search API replaces DuckDuckGo → new approved-source model per tenant.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-010-agent-architecture.html">Previous · ADR-010 — Agent Architecture: Deterministic Supervisor, Domain Specialists, Bounded ReAct, Human-in-the-Loop</a><a href="ADR-012-prompt-strategy.html">Next · ADR-012 — Prompt Strategy: Versioned Prompt Artefact, Persona Template, Structured Output, Guardrails in Code</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

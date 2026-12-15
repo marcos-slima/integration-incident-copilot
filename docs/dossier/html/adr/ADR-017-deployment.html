@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-017 — Deployment: One Immutable Image, Compose Profiles Locally, Kustomize Base + Overlays for Kubernetes · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-017-deployment-one-immutable-image-compose-profiles-locally-kustomize-base-overlays-for-kubernetes">ADR-017 — Deployment: One Immutable Image, Compose Profiles Locally, Kustomize Base + Overlays for Kubernetes</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted; Kyma apply pending access</td>
+<td>DA-24, informal note 23 (multi-stage build), DEP-01 (resources), k3d validation 2026-10-18</td>
+<td>ADR-002, ADR-016, ADR-019</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>The same product must start with <strong>zero infrastructure</strong> (developer, CI), with <strong>optional services</strong> (observability, async, GraphRAG, local mail), on <strong>generic Kubernetes</strong> and on <strong>SAP BTP Kyma</strong>. Earlier images could not be built from a clean clone (the frontend was not built inside), ran as root, re-synced dependencies on start, and failed to write <code>/app/data</code> in-pod.</p>
+<h2 id="decision">Decision</h2>
+<ul>
+<li><strong>Multi-stage Dockerfile:</strong> <code>node:22-slim</code> builds the SPA → <code>python:3.12.15-slim</code> builder with a pinned <code>uv</code> and a locked sync → runtime as non-root <code>appuser</code>, <code>CMD</code> calls <code>.venv/bin/uvicorn</code> directly, data directory owned by <code>appuser</code>, torch from the CPU index.</li>
+<li><strong>Compose profiles:</strong> default (<code>api</code>, <code>qdrant</code>), <code>observability</code>, <code>async</code>, <code>graphrag</code>, <code>container-ollama</code>, <code>mailpit</code>, <code>messagepit</code>, with ports bound to <code>127.0.0.1</code>.</li>
+<li><strong>Kustomize:</strong> <a href="../referencias.html#deploy-kyma"><code>deploy/kyma/</code></a> is the base (namespace, Deployment, HPA, worker, Service, APIRule, ConfigMap, Secret template). <a href="../referencias.html#deploy-local"><code>deploy/local/</code></a> overlays it for k3d with Qdrant and Redis, so the base is never copied.</li>
+<li><strong>Immutable image tags</strong>; <code>secret.yaml</code> never committed (template only).</li>
+<li><strong>Validation script</strong> <a href="../referencias.html#scripts-k3d-validate-sh"><code>scripts/k3d-validate.sh</code></a> performs build → import → apply → rollout → probes → auth → diagnoses.</li>
+</ul>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>One image + Compose profiles + Kustomize base/overlays</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Helm chart</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Separate images per role (API, worker)</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Copy manifests per environment</td>
+<td>Rejected: k3d overlay reuses and patches the Kyma base</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Buildpacks (CF)</td>
+<td>ADR-002</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Reproducibility from a clean clone · Environment parity · Simplicity for one maintainer · Proof on real Kubernetes before Kyma · Image size and security.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>One image guarantees that what was validated on k3d is what runs on Kyma; roles differ only by command.</li>
+<li>Kustomize overlays fit a small set of environments without templating complexity; Helm would add value only for third-party distribution.</li>
+<li>Profiles keep &quot;clone and run&quot; true while making every optional service one flag away.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Parity and reproducibility</td>
+<td>~1.5 GiB per pod (ML dependencies shared by both roles)</td>
+</tr>
+<tr>
+<td>Simple manifests</td>
+<td>No Helm values interface for customers</td>
+</tr>
+<tr>
+<td>Proven on real K8s</td>
+<td>Kyma specifics still unproven</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Resource requests/limits (250m/1536Mi → 1000m/2Gi) come from a measurement (DEP-01), not a guess (the original values were guesses, DA-24 limitation).</li>
+<li>Readiness gates traffic on dependency health; rollbacks are <code>kubectl rollout undo</code> on immutable tags.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>No registry push, SBOM or signing in CI; manual apply.</li>
+<li>APIRule <code>v1beta1</code> deprecation; worker without probes (IIC-AUD-314).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#dockerfile"><code>Dockerfile</code></a>, <a href="../referencias.html#docker-compose-yml"><code>docker-compose.yml</code></a>, <a href="../referencias.html#deploy-kyma-kustomization-yaml"><code>deploy/kyma/kustomization.yaml</code></a>, <a href="../referencias.html#deploy-local-kustomization-yaml"><code>deploy/local/kustomization.yaml</code></a>, <a href="../referencias.html#scripts-k3d-validate-sh"><code>scripts/k3d-validate.sh</code></a></li>
+<li>✅ <a href="../referencias.html#tests-test-kyma-manifests-py"><code>tests/test_kyma_manifests.py</code></a>, <a href="../referencias.html#tests-test-local-overlay-py"><code>tests/test_local_overlay.py</code></a>; CI <code>compose-smoke</code>, <code>docker-build</code></li>
+<li>📏 <a href="../referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Distribution to customers' clusters → Helm chart (or Kustomize remote base) with documented values.</li>
+<li>Separate scaling of worker vs API with different resources → split images or slim the worker.</li>
+<li>GitOps adoption → Argo CD/Flux applications pointing at the overlays.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-016-cicd.html">Previous · ADR-016 — CI/CD: GitHub Actions with Machine-Verified Invariants (&quot;Documentation as Tested Code&quot;)</a><a href="ADR-018-testing.html">Next · ADR-018 — Testing: Real Graph with Substituted Edges, Real Services in CI, AI Quality Evaluated Separately</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

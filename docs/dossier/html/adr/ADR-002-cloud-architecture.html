@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-002 — Cloud Architecture: Portable Container, SAP BTP Kyma as Target Runtime · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-002-cloud-architecture-portable-container-sap-btp-kyma-as-target-runtime">ADR-002 — Cloud Architecture: Portable Container, SAP BTP Kyma as Target Runtime</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted; production target not yet provisioned</td>
+<td>DA-24, DA-38, DA-39, DA-45</td>
+<td>ADR-001, ADR-017, ADR-019</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>The target customers include SAP landscapes <strong>with</strong> BTP and landscapes <strong>without</strong> it (ECC on-premise, no BTP AI budget). The product must run on a workstation for development and demos, in a customer's Kubernetes, and on SAP BTP. Inference may be local (Ollama) or a provider the customer already has.</p>
+<h2 id="decision">Decision</h2>
+<p>Package IIC as <strong>one OCI image</strong> configured only through environment variables, with every backing service optional. Use <strong>SAP BTP Kyma</strong> (Kubernetes) as the production target and <strong>generic Kubernetes (k3d)</strong> as the proof that the same bundle runs anywhere. Keep GPU inference <strong>outside</strong> the application pods.</p>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Portable container; Kyma target; inference external</td>
+<td>Chosen (DA-24)</td>
+</tr>
+<tr>
+<td>B</td>
+<td>SAP BTP Cloud Foundry (buildpack)</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>C</td>
+<td>SAP AI Core as the runtime for the whole application</td>
+<td><a href="../referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a></td>
+</tr>
+<tr>
+<td>D</td>
+<td>Hyperscaler-native PaaS (Azure Container Apps, AWS ECS) only</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Deeper BTP integration first (XSUAA, Destination service, Connectivity)</td>
+<td>Explicitly scoped out in DA-24 (&quot;real manifests, not deeper BTP integration&quot;)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Portability (BTP and non-BTP) · SAP ecosystem fit · Operational control (HPA, sidecars, workers) · Cost · Ability to run heavy Python ML dependencies · Time to first deploy.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A</strong>, with E deferred.</p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>Kyma is SAP's Kubernetes runtime on BTP. It supports multi-container workloads, HPA, a worker deployment and APIRule ingress, and the same manifests work on any Kubernetes. That serves both customer types with one artefact.</li>
+<li>Cloud Foundry buildpacks fit poorly with a ~1.5 GiB footprint that includes PyTorch (CPU), fastembed and a separate RQ worker, and they offer less control over probes and scaling.</li>
+<li>AI Core is an inference and training platform, not an application runtime. Requiring it would exclude the customers the product exists for.</li>
+<li>Deeper BTP bindings (XSUAA, Destinations) would tie the core to BTP. They belong at the edge (APIRule JWT, connector configuration) when a BTP customer needs them.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One artefact for BTP, any K8s, Compose</td>
+<td>BTP-native conveniences (Destination service, XSUAA scopes) not used yet</td>
+</tr>
+<tr>
+<td>Inference choice independent of the app tier</td>
+<td>A separate inference tier to operate when local</td>
+</tr>
+<tr>
+<td>Small, CPU-only image (torch CPU wheel)</td>
+<td>GPU reranking not available in-pod</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Configuration differs per environment only through the ConfigMap/Secret (e.g. Kyma: <code>gpt-4o-mini</code> + Azure fallback, <code>cloud_with_dlp</code>, <code>fastembed</code>).</li>
+<li>Embedding backends can differ per environment, so an <strong>embedding identity guard</strong> is required (DA-45).</li>
+<li>Qdrant and Redis are provisioned separately on Kyma; no Postgres in the Kyma profile today.</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>Kyma-specific behaviour (APIRule schema version, Istio, egress) is unverified because cluster access was never granted.</li>
+<li>Without Postgres, the Kyma profile has no audit trail.</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#deploy-kyma"><code>deploy/kyma/</code></a> (Deployment, HPA 2–6, worker, APIRule, ConfigMap, Secret template, Kustomize)</li>
+<li>✅ <a href="../referencias.html#dockerfile"><code>Dockerfile</code></a> (multi-stage, non-root, CPU torch)</li>
+<li>📏 <a href="../referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a>: base applied with the local overlay on k3s, rollout, probes, auth, diagnoses, HPA 1→2</li>
+<li>✅ <a href="../referencias.html#tests-test-kyma-manifests-py"><code>tests/test_kyma_manifests.py</code></a></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>First BTP customer requires XSUAA/IAS and the Destination service → implement edge bindings (APIRule v2 JWT, destination lookup in connectors).</li>
+<li>GPU reranking or local inference must be co-located → separate GPU node pool.</li>
+<li>A customer standardises on Cloud Foundry only.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-001-overall-architecture.html">Previous · ADR-001 — Overall Architecture: Modular Monolith with a Deterministic Agentic Pipeline</a><a href="ADR-003-integration-architecture.html">Next · ADR-003 — Integration Architecture: Canonical Contract, Channel Adapters, Read-Only Connector Registry</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

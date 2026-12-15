@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20 — Architecture Evolution Roadmap · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="20-architecture-evolution-roadmap">20 — Architecture Evolution Roadmap</h1>
+<blockquote>
+<p><strong>Review note.</strong> Time horizons are planning assumptions. DA-95 product ownership is already defined; migration of IIC workspace dependencies and consumer validation remain pending in this branch. <a href="referencias.html#docs-repository-ownership-md">Ownership and cutover</a>.</p>
+</blockquote>
+<h2 id="20-1-from-current-state-to-target">20.1 From current state to target</h2>
+<figure class="diagram"><a href="assets/20-evolution-roadmap-1.svg"><img src="assets/20-evolution-roadmap-1.svg" alt="20 — Architecture Evolution Roadmap · 1"></a><figcaption><a href="assets/20-evolution-roadmap-1.svg">Open diagram · SVG</a></figcaption></figure><h2 id="20-2-near-term-0-3-months-production-readiness">20.2 Near term (0–3 months): production readiness</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Why</th>
+<th>Depends on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Close high-severity findings: residual PR-ref purge and credential rotation, master-key column, CVEs, ontology node placement</td>
+<td>Credibility and security</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Kyma deployment with managed Postgres, Redis and Qdrant; APIRule v2 + JWT (IAS/XSUAA)</td>
+<td>Production platform</td>
+<td>Kyma access</td>
+</tr>
+<tr>
+<td>promptfoo evaluation of the cloud model used in Kyma</td>
+<td>Production quality evidence</td>
+<td>Credentials</td>
+</tr>
+<tr>
+<td>Alert rules, JSON logs with correlation id, OTel context</td>
+<td>Operability</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Backups + retention on <code>incidents</code></td>
+<td>Data safety and cost</td>
+<td>Postgres</td>
+</tr>
+<tr>
+<td>Image push + SBOM + signing; automated k3d run in CI</td>
+<td>Delivery</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Recorded load test (rule vs LLM path)</td>
+<td>Capacity planning</td>
+<td>k3d</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="20-3-mid-term-3-9-months-value-at-scale">20.3 Mid term (3–9 months): value at scale</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Incident fingerprint + deduplication + semantic cache</strong></td>
+<td>The biggest cost and scale lever (chapter 15)</td>
+</tr>
+<tr>
+<td><strong>Calibrated escalation</strong> using verified incidents</td>
+<td>Better HITL precision; fewer wasted reviews</td>
+</tr>
+<tr>
+<td><strong>Verified-cause memory</strong>: verified root causes written back into the curated corpus with review</td>
+<td>Turns operations into knowledge (closes the loop)</td>
+</tr>
+<tr>
+<td>GraphRAG on by default once verified data exists</td>
+<td>History-aware diagnosis</td>
+</tr>
+<tr>
+<td><strong>SAP Cloud ALM and Kyma as incident sources</strong> (DA-45)</td>
+<td>Detection → diagnosis without human hand-off</td>
+</tr>
+<tr>
+<td><strong>Joule / SAP AI Agent Hub registration</strong> (DA-31) via A2A/MCP</td>
+<td>IIC as a specialist skill in SAP's agent ecosystem</td>
+</tr>
+<tr>
+<td>Role-based UI (analyst / reviewer / admin) with OIDC</td>
+<td>Enterprise adoption</td>
+</tr>
+<tr>
+<td>Real-tenant validation for every connector</td>
+<td>Trustworthy facts</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="20-4-target-architecture-9-18-months">20.4 Target architecture (9–18 months)</h2>
+<figure class="diagram"><a href="assets/20-evolution-roadmap-2.svg"><img src="assets/20-evolution-roadmap-2.svg" alt="20 — Architecture Evolution Roadmap · 2"></a><figcaption><a href="assets/20-evolution-roadmap-2.svg">Open diagram · SVG</a></figcaption></figure><h2 id="20-5-evaluation-of-candidate-evolutions">20.5 Evaluation of candidate evolutions</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Evolution</th>
+<th>Value</th>
+<th>Risk</th>
+<th>Prerequisites already in place</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Autonomous incident remediation</strong></td>
+<td>High (MTTR)</td>
+<td>High (operational damage, injection becomes action)</td>
+<td>Fail-closed capability registry with <code>destructive</code>/<code>approval_required</code> (DA-27/63), HITL interrupt (DA-75), audit trail</td>
+<td><strong>Governed, not autonomous</strong>: start with low-risk reversible actions (restart iFlow, re-process IDoc) behind human approval; autonomy only per action class with a measured success rate</td>
+</tr>
+<tr>
+<td><strong>Predictive incident detection</strong></td>
+<td>Medium–high</td>
+<td>Medium (false alarms)</td>
+<td>Contract drift (DA-52) is already a predictive signal; usage and circuit metrics</td>
+<td>Extend from contract drift to certificate/credential expiry and error-rate trends first; ML forecasting later</td>
+</tr>
+<tr>
+<td><strong>Multi-agent architecture</strong> (beyond supervisor + 3)</td>
+<td>Medium</td>
+<td>Medium (cost, non-determinism)</td>
+<td>Supervisor, YAML skills, A2A</td>
+<td>Add specialists only where personas measurably beat the generic one (DA-22 limitation 3 still unmeasured)</td>
+</tr>
+<tr>
+<td><strong>Advanced RAG</strong> (query rewriting, multi-hop, parent-child chunks)</td>
+<td>Medium</td>
+<td>Low–medium</td>
+<td>Hybrid + reranker + calibrated admission</td>
+<td>Only after a harder evaluation corpus exists (TD-09)</td>
+</tr>
+<tr>
+<td><strong>Knowledge graph</strong> (topology System→API→iFlow→Credential)</td>
+<td>High for root-cause <em>propagation</em></td>
+<td>Medium (data acquisition)</td>
+<td>Neo4j model, SKOS taxonomy, <code>integration_systems</code> catalogue</td>
+<td>Feed topology from real sources (CPI/APIM metadata, CALM), never invented (DA-28 principle)</td>
+</tr>
+<tr>
+<td><strong>Event-driven architecture</strong> (end to end)</td>
+<td>High at scale</td>
+<td>Low</td>
+<td>CloudEvents, AMQP 1.0, idempotency, RQ</td>
+<td>Natural next step with correlation</td>
+</tr>
+<tr>
+<td><strong>ITSM integration</strong> (write-back)</td>
+<td>High</td>
+<td>Low–medium</td>
+<td>ServiceNow connector (read)</td>
+<td>Post diagnosis as work note; status sync</td>
+</tr>
+<tr>
+<td><strong>Observability integration</strong> (CALM, Cloud Logging, OTel)</td>
+<td>High</td>
+<td>Low</td>
+<td><code>/metrics</code>, Langfuse</td>
+<td>OTel first</td>
+</tr>
+<tr>
+<td><strong>SAP Joule integration</strong></td>
+<td>High (SAP ecosystem reach)</td>
+<td>Dependent on SAP program access</td>
+<td>A2A 0.3 agent card, MCP server</td>
+<td>Register via SAP's agent catalogue when available (DA-31)</td>
+</tr>
+<tr>
+<td><strong>Autonomous workflows</strong></td>
+<td>Medium</td>
+<td>High</td>
+<td>LangGraph + checkpointing</td>
+<td>Only as approved runbooks with human gates</td>
+</tr>
+<tr>
+<td><strong>Additional integration platforms</strong> (MuleSoft, Boomi, Azure Integration Services, AWS EventBridge)</td>
+<td>Medium</td>
+<td>Low</td>
+<td>9-surface connector checklist + coverage map (DA-58/59)</td>
+<td>Driven by customer demand</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="20-6-positioning-on-the-sap-ai-architecture-path">20.6 Positioning on the SAP AI architecture path</h2>
+<p>The roadmap deliberately converges with SAP's direction without depending on it:</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>SAP direction</th>
+<th>IIC alignment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Joule agents and agent interoperability</td>
+<td>A2A + MCP already exposed</td>
+</tr>
+<tr>
+<td>Cloud ALM as the operations hub</td>
+<td>CALM as signal source; IIC as the &quot;why and what to do&quot; layer</td>
+</tr>
+<tr>
+<td>Generative AI Hub / AI Core</td>
+<td>Another origin under the same sovereignty policy (no code change in the graph)</td>
+</tr>
+<tr>
+<td>BTP Kyma as the extension runtime</td>
+<td>Validated bundle, waiting for an environment</td>
+</tr>
+<tr>
+<td>Event-driven integration (Advanced Event Mesh)</td>
+<td>AMQP 1.0 consumer, CloudEvents contract</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="19-risks-and-limitations.html">Previous · 19 — Risks &amp; Limitations</a><a href="21-traceability-matrix.html">Next · 21 — Architecture Traceability Matrix</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#20-1-from-current-state-to-target">20.1 From current state to target</a></li><li class="h2"><a href="#20-2-near-term-0-3-months-production-readiness">20.2 Near term (0–3 months): production readiness</a></li><li class="h2"><a href="#20-3-mid-term-3-9-months-value-at-scale">20.3 Mid term (3–9 months): value at scale</a></li><li class="h2"><a href="#20-4-target-architecture-9-18-months">20.4 Target architecture (9–18 months)</a></li><li class="h2"><a href="#20-5-evaluation-of-candidate-evolutions">20.5 Evaluation of candidate evolutions</a></li><li class="h2"><a href="#20-6-positioning-on-the-sap-ai-architecture-path">20.6 Positioning on the SAP AI architecture path</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

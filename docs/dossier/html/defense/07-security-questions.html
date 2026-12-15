@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 7 — Security Questions · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/07-perguntas-seguranca.html">Português (Brasil)</a></div><article><h1 id="level-7-security-questions">Level 7 — Security Questions</h1>
+<h2 id="q7-1-how-do-you-protect-sensitive-incident-data">Q7.1 — How do you protect sensitive incident data?</h2>
+<p><strong>Short answer.</strong> Confidential by default. Untagged text is treated as confidential, and real connector data always is. Confidential data reaches only local models, or (in <code>cloud_with_dlp</code> mode) cloud origins explicitly allowlisted <strong>by real URL</strong>, after redaction. If no eligible provider exists, the request fails with a policy violation instead of leaking. PII is redacted before prompts, traces, the graph store and persistence, and evidence is encrypted at rest.</p>
+<p><strong>Deep answer: why &quot;real origin&quot; matters.</strong> The label <code>openai</code> might be OpenAI or a corporate gateway. Deciding on the label was a loophole, and an unknown mode used to fail open. Now the gateway resolves the actual endpoint, an empty allowlist denies, and the decision happens <strong>before</strong> the client is instantiated (DA-43).</p>
+<p><strong>Trade-offs.</strong> Some requests fail rather than degrade to an ineligible provider.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py::test_confidential_data_never_reaches_cloud_even_when_local_configured_as_primary</code></a>; <code>GET /llm/policy</code>; ADR-013.</p>
+<hr />
+<h2 id="q7-2-how-is-authorization-implemented">Q7.2 — How is authorization implemented?</h2>
+<p><strong>Short answer.</strong> Each key opens exactly one surface:</p>
+<ul>
+<li>REST/MCP API key.</li>
+<li>A2A key.</li>
+<li>Event Mesh key.</li>
+<li>Admin key.</li>
+</ul>
+<p>Humans log in with an HMAC-signed <code>HttpOnly</code>/<code>SameSite=Strict</code> cookie, accepted by the REST handlers that declare the session-or-API-key dependency, including diagnosis, review and verification. Agent tools are authorised against YAML capability contracts, deny by default. A test matrix asserts that every endpoint rejects the wrong credential.</p>
+<p><strong>Self-critique.</strong> There are no user roles yet (analyst, reviewer, admin) and no IdP federation. For an enterprise pilot: OIDC (IAS/Entra), roles, and JWT at the APIRule.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#tests-test-rbac-comprehensive-py"><code>tests/test_rbac_comprehensive.py</code></a>; ADR-014; <a href="../referencias.html#packages-core-src-app-mcp-policy-py"><code>packages/core/src/app/mcp/policy.py::enforce</code></a>.</p>
+<hr />
+<h2 id="q7-3-how-are-secrets-managed">Q7.3 — How are secrets managed?</h2>
+<p><strong>Short answer.</strong> <code>.env</code> in development and a Kubernetes Secret in Kyma; only a template is versioned. LLM provider keys live in the registry, Fernet-encrypted, and the API returns them masked. gitleaks runs in pre-commit and CI.</p>
+<p><strong>Self-critique, said before they find it:</strong></p>
+<ul>
+<li>The history was purged on 2026-10-21 and CI scans tree + full history (IIC-AUD-204). Residual GitHub-managed <code>refs/pull/*</code> from merged PRs still point to old commits; the maintainer accepted this risk on 2026-10-21 pending GitHub Support. Rotation of any real credentials is still required.</li>
+<li>The master key belongs in an external secret store or KMS.</li>
+</ul>
+<p><strong>Evidence.</strong> ch. 10 §10.4; findings S1/S2.</p>
+<hr />
+<h2 id="q7-4-how-do-you-protect-the-ai-layer">Q7.4 — How do you protect the AI layer?</h2>
+<p><strong>Short answer.</strong> By structure first, then filters:</p>
+<ul>
+<li>No write tools.</li>
+<li>Connectors are called by code, not by the model.</li>
+<li>Web egress is off by default and restricted to approved sites per interface.</li>
+<li>Untrusted content is sanitised and delimited.</li>
+<li>Confidence is bounded and cited sources verified.</li>
+<li>Every LLM call passes through one gateway with policy, budget and audit.</li>
+</ul>
+<hr />
+<h2 id="q7-5-what-would-a-penetration-tester-find-first">Q7.5 — What would a penetration tester find first?</h2>
+<p><strong>Short answer.</strong> Probably:</p>
+<ol>
+<li>API-key-only authentication at the edge; the APIRule is <code>noop</code>, with no gateway JWT or mTLS.</li>
+<li>Secrets in git history.</li>
+<li>No DAST or image scanning in the pipeline.</li>
+<li><code>readOnlyRootFilesystem: false</code> and no <code>NetworkPolicy</code>.</li>
+</ol>
+<p>These are all in the prioritised findings list with fixes.</p>
+<p><strong>Evidence.</strong> ch. 10 §10.10.</p>
+<hr />
+<h2 id="q7-6-is-it-compliant-iso-27001-soc-2-lgpd-gdpr">Q7.6 — Is it compliant (ISO 27001, SOC 2, LGPD/GDPR)?</h2>
+<p><strong>Short answer.</strong> It's <strong>designed for</strong> compliance, not certified. There's a control mapping and checklist for ISO 27001 and SOC 2, a compliance export, data minimisation (redaction), encryption, provenance and an audit trail. For LGPD/GDPR, the relevant properties are local processing, no PII in prompts or traces, and a pending retention policy. Certification is an organisational process; the architecture supports it.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#docs-grm-mapping-md"><code>docs/GRM_MAPPING.md</code></a>, <a href="../referencias.html#docs-grm-checklist-md"><code>docs/GRM_CHECKLIST.md</code></a>; DA-89/90.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="06-data-questions.html">Previous · Level 6 — Data Questions</a><a href="08-devops-questions.html">Next · Level 8 — DevOps Questions</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#q7-1-how-do-you-protect-sensitive-incident-data">Q7.1 — How do you protect sensitive incident data?</a></li><li class="h2"><a href="#q7-2-how-is-authorization-implemented">Q7.2 — How is authorization implemented?</a></li><li class="h2"><a href="#q7-3-how-are-secrets-managed">Q7.3 — How are secrets managed?</a></li><li class="h2"><a href="#q7-4-how-do-you-protect-the-ai-layer">Q7.4 — How do you protect the AI layer?</a></li><li class="h2"><a href="#q7-5-what-would-a-penetration-tester-find-first">Q7.5 — What would a penetration tester find first?</a></li><li class="h2"><a href="#q7-6-is-it-compliant-iso-27001-soc-2-lgpd-gdpr">Q7.6 — Is it compliant (ISO 27001, SOC 2, LGPD/GDPR)?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nível 8 — Perguntas de DevOps · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/08-devops-questions.html">English</a></div><article><h1 id="nivel-8-perguntas-de-devops">Nível 8 — Perguntas de DevOps</h1>
+<h2 id="p8-1-explique-seu-ci-cd">P8.1 — Explique seu CI/CD.</h2>
+<p><strong>Resposta curta.</strong> Dois workflows no GitHub Actions.</p>
+<ul>
+<li><code>tests.yml</code>: lint e formatação, cerca de 1,94 mil testes com piso de cobertura de 80 %, pip-audit + bandit + gitleaks, smoke test do Compose, qualidade do RAG contra um Qdrant real, smoke test do Neo4j, build do frontend e build Docker.</li>
+<li><code>quality.yml</code>: 24 gates determinísticos a cada push e toda noite, migrations do Alembic mais as 45 consultas dos dashboards num Postgres real, e uma avaliação manual do LLM.</li>
+</ul>
+<p>O CI é automatizado; a entrega é manual por enquanto, porque ainda não existe ambiente de produção.</p>
+<p><strong>Resposta aprofundada: o que tem de diferente.</strong> Os gates transformam <strong>afirmações</strong> da documentação e das medições em falhas de build:</p>
+<ul>
+<li>uma DA citada no código mas ausente do índice;</li>
+<li>um <code>file.py::symbol</code> na documentação que não existe mais;</li>
+<li>uma variável de ambiente citada nos docs que o código não lê;</li>
+<li>um prompt alterado sem reavaliação;</li>
+<li>um conector sem uma das 9 superfícies;</li>
+<li>uma troca de reranker sem evidência estatística.</li>
+</ul>
+<p>Eu acrescentei um gate cada vez que um tipo de desvio me pegou uma vez.</p>
+<p><strong>Evidência.</strong> ADR-016; cap. 12.</p>
+<hr />
+<h2 id="p8-2-o-que-acontece-depois-de-um-commit">P8.2 — O que acontece depois de um commit?</h2>
+<p><strong>Resposta curta.</strong> O pre-commit roda ruff, formatação, gitleaks e checagens de YAML localmente. O push ou PR dispara os workflows do IIC. O seletor de mudanças determina o escopo e os jobs de status agregam os resultados. Um PR de release atualiza o changelog e cria a tag. O deploy é o <a href="../../referencias.html#scripts-k3d-validate-sh"><code>scripts/k3d-validate.sh</code></a> em pré-produção e <code>kubectl apply -k deploy/kyma</code> com tag imutável no Kyma.</p>
+<p><strong>Autocrítica.</strong> Ainda não há push para registry, SBOM nem assinatura; a validação no k3d não está no CI; as tags <code>v2.0.x</code> são anteriores à <code>v1.4.0</code> e precisam ser arrumadas.</p>
+<hr />
+<h2 id="p8-3-quais-sao-seus-quality-gates">P8.3 — Quais são seus quality gates?</h2>
+<p><strong>Resposta curta.</strong> Vinte e quatro verificações registradas, com estas famílias principais:</p>
+<ul>
+<li><strong>Dados de avaliação:</strong> esquema do dataset, mistura de dificuldade, cobertura do corpus.</li>
+<li><strong>Invariantes de IA:</strong> significância do reranker, configs do promptfoo, linha de base do LLM, avaliação do modelo implantado, digest do prompt.</li>
+<li><strong>Log de decisões:</strong> DAs documentadas, registradas, únicas, índice atualizado, frescor das candidatas.</li>
+<li><strong>Integridade dos docs:</strong> marcação, referências de código, variáveis de ambiente.</li>
+<li><strong>Superfícies do produto:</strong> alcance dos conectores, mapa de cobertura, i18n.</li>
+</ul>
+<p>Mais cobertura ≥ 80 %, <code>alembic check</code> e o SQL dos dashboards.</p>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#scripts-quality-gate-py"><code>scripts/quality_gate.py</code></a>; <a href="../../referencias.html#packages-core-src-app-evaluation-gates-py"><code>packages/core/src/app/evaluation/gates.py</code></a>.</p>
+<hr />
+<h2 id="p8-4-como-voce-faz-rollback">P8.4 — Como você faz rollback?</h2>
+<p><strong>Resposta curta.</strong> Aplicação: <code>kubectl rollout undo</code>. Tags de imagem imutáveis tornam o rollback exato, e o gating por readiness faz uma versão ruim nunca receber tráfego, porque o <code>/ready</code> devolve 503 se as dependências não estão saudáveis. Esquema: correção para frente por padrão, com downgrades do Alembic disponíveis. Eu removi um &quot;endpoint de rollback&quot; (DA-82) porque ele não desfazia nada de verdade. Um placebo é pior que uma lacuna assumida.</p>
+<hr />
+<h2 id="p8-5-como-voce-trata-deploys-que-falham">P8.5 — Como você trata deploys que falham?</h2>
+<p><strong>Resposta curta.</strong> O rolling update mantém os pods antigos atendendo enquanto os novos falham no readiness. O liveness reinicia pods travados. O script do k3d verifica rollout, probes, autenticação e diagnósticos reais antes de eu promover. O que falta para produção: alertas de progress deadline e rollback automático em caso de falha de readiness.</p>
+<hr />
+<h2 id="p8-6-como-voce-entrega-com-seguranca-sendo-um-mantenedor-unico-que-trabalha-com-agentes-de-codigo-de-ia">P8.6 — Como você entrega com segurança sendo um mantenedor único que trabalha com agentes de código de IA?</h2>
+<p><strong>Resposta curta.</strong> Com invariantes verificados por máquina. <a href="../../referencias.html#claude-md"><code>CLAUDE.md</code></a> e <a href="../../referencias.html#agents-md"><code>AGENTS.md</code></a> listam as decisões que os agentes não podem mudar sem uma DA, os gates pegam desvios e os diagramas são gerados a partir do código. Auditorias independentes (R1–R5) revisam o desenho, com achados numerados rastreados até o commit que os corrige. Aprendi isso depois que uma mudança gerada por IA sobrescreveu o trabalho de uma sessão paralela.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="07-perguntas-seguranca.html">Anterior · Nível 7 — Perguntas de Segurança</a><a href="09-perguntas-confiabilidade-escalabilidade.html">Próximo · Nível 9 — Perguntas de Confiabilidade e Escalabilidade</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>Nesta página</h2><ul><li class="h2"><a href="#p8-1-explique-seu-ci-cd">P8.1 — Explique seu CI/CD.</a></li><li class="h2"><a href="#p8-2-o-que-acontece-depois-de-um-commit">P8.2 — O que acontece depois de um commit?</a></li><li class="h2"><a href="#p8-3-quais-sao-seus-quality-gates">P8.3 — Quais são seus quality gates?</a></li><li class="h2"><a href="#p8-4-como-voce-faz-rollback">P8.4 — Como você faz rollback?</a></li><li class="h2"><a href="#p8-5-como-voce-trata-deploys-que-falham">P8.5 — Como você trata deploys que falham?</a></li><li class="h2"><a href="#p8-6-como-voce-entrega-com-seguranca-sendo-um-mantenedor-unico-que-trabalha-com-agentes-de-codigo-de-ia">P8.6 — Como você entrega com segurança sendo um mantenedor único que trabalha com agentes de código de IA?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

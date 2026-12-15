@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perguntas de Custo · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/10-cost-questions.html">English</a></div><article><h1 id="perguntas-de-custo">Perguntas de Custo</h1>
+<h2 id="p10-1-quanto-custa-um-diagnostico">P10.1 — Quanto custa um diagnóstico?</h2>
+<p><strong>Resposta curta.</strong> Depende principalmente de <strong>quantas vezes o LLM é chamado</strong>, não de qual modelo:</p>
+<ul>
+<li>Respostas do rule engine custam zero token.</li>
+<li>Casos com evidência fraca vão para uma pessoa sem chamada ao LLM.</li>
+<li>Inferência local tem custo marginal de token igual a zero.</li>
+<li>Custo em nuvem = tokens × preço, medido pelo consumo real informado pelo provider e gravado por incidente (<code>cost_usd</code>).</li>
+</ul>
+<p>O número com que eu me comprometeria depois de um piloto é o p95 do custo por incidente; a rede de segurança é um orçamento de USD 1,00 por diagnóstico.</p>
+<p><strong>Resposta aprofundada.</strong> Custo por incidente = parcela de infraestrutura + P(caminho com LLM) × Σ tokens × preço. Cada ponto percentual de deflexão determinística tira custo de LLM de forma linear. Por isso o rule engine e o gate de revisão humana antes do LLM são funcionalidades de custo tanto quanto de qualidade.</p>
+<p><strong>Evidência.</strong> cap. 17; ADR-021; <a href="../../referencias.html#packages-core-src-app-llm-budget-py"><code>packages/core/src/app/llm/budget.py</code></a>.</p>
+<hr />
+<h2 id="p10-2-como-voce-impede-um-agente-descontrolado-de-queimar-o-orcamento">P10.2 — Como você impede um agente descontrolado de queimar o orçamento?</h2>
+<p><strong>Resposta curta.</strong> Cada diagnóstico abre um orçamento. Antes de cada chamada, o custo estimado (tokens via <code>cl100k_base</code> × preço do registro) vezes 1,25 (reserva) precisa caber no que resta, senão aquele candidato fica inelegível. Depois da chamada, cobra-se o consumo real. O ReAct é limitado a 8 passos; classes de falha não reprocessáveis param na hora; há limites mensais de tokens por modelo no registro.</p>
+<p><strong>Autocrítica.</strong> Sem preços reais no registro, um padrão fixo de USD 0,01 por mil tokens superestima os modelos cloud pequenos e pode rejeitá-los indevidamente. Em produção é preciso carregar os preços reais.</p>
+<hr />
+<h2 id="p10-3-local-nuvem-ou-sap-ai-core-o-que-e-mais-barato">P10.3 — Local, nuvem ou SAP AI Core: o que é mais barato?</h2>
+<p><strong>Resposta curta.</strong> Depende do volume e das restrições:</p>
+<ul>
+<li><strong>Local:</strong> hardware uma vez, mais energia; empata com APIs de nuvem em 6 a 12 meses de uso moderado, e compensa acima de ~50 a 100 milhões de tokens por mês.</li>
+<li><strong>Contrato Azure/OpenAI que o cliente já tem:</strong> nenhum custo fixo novo.</li>
+<li><strong>AI Core:</strong> paga-se pela governança nativa SAP, mas exige HANA Cloud, que os números de terceiros colocam em €130 mil a €270 mil no primeiro ano.</li>
+</ul>
+<p>Trato esses números como ordem de grandeza de uma fonte única; o documento de TCO precisa ser atualizado.</p>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a>; cap. 17 §17.4.</p>
+<hr />
+<h2 id="p10-4-o-que-voce-otimizaria-primeiro-em-escala">P10.4 — O que você otimizaria primeiro em escala?</h2>
+<p><strong>Resposta curta.</strong></p>
+<ol>
+<li>Deduplicar tempestades de alertas (a maior alavanca).</li>
+<li>Medir e aumentar a taxa de deflexão do rule engine.</li>
+<li>Cache de prompt sobre o prefixo estável e versionado.</li>
+<li>Rotear modelos elegíveis mais baratos para domínios de baixo risco, pela pontuação de custo do policy engine.</li>
+<li>Uma política de retenção, para o armazenamento parar de crescer sem limite.</li>
+</ol>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="09-perguntas-confiabilidade-escalabilidade.html">Anterior · Nível 9 — Perguntas de Confiabilidade e Escalabilidade</a><a href="11-perguntas-desafio.html">Próximo · Nível 10 — Desafio Arquitetural (Perguntas de Pressão)</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>Nesta página</h2><ul><li class="h2"><a href="#p10-1-quanto-custa-um-diagnostico">P10.1 — Quanto custa um diagnóstico?</a></li><li class="h2"><a href="#p10-2-como-voce-impede-um-agente-descontrolado-de-queimar-o-orcamento">P10.2 — Como você impede um agente descontrolado de queimar o orçamento?</a></li><li class="h2"><a href="#p10-3-local-nuvem-ou-sap-ai-core-o-que-e-mais-barato">P10.3 — Local, nuvem ou SAP AI Core: o que é mais barato?</a></li><li class="h2"><a href="#p10-4-o-que-voce-otimizaria-primeiro-em-escala">P10.4 — O que você otimizaria primeiro em escala?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

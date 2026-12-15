@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 — Testing Strategy · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="13-testing-strategy">13 — Testing Strategy</h1>
+<h2 id="13-1-philosophy">13.1 Philosophy</h2>
+<ol>
+<li><strong>Test the real graph, substitute only the edges.</strong> Use-case tests run the compiled LangGraph with only Qdrant and the LLM replaced. Where the LLM <strong>must not</strong> be called, the substitute fails the test if it is called (<a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py</code></a>).</li>
+<li><strong>Numbers in documents come from tests.</strong> <a href="referencias.html#docs-casos-de-uso-md"><code>docs/CASOS_DE_USO.md</code></a> cites values produced by tests, and the gates check the document's code references.</li>
+<li><strong>Infrastructure tests run against real services in CI</strong> (Qdrant, Neo4j, Postgres), not only fakes.</li>
+<li><strong>Probabilistic parts are evaluated, not unit-tested.</strong> LLM quality is measured with promptfoo on the real pipeline; retrieval quality with IR metrics.</li>
+</ol>
+<h2 id="13-2-test-pyramid-as-built">13.2 Test pyramid (as built)</h2>
+<figure class="diagram"><a href="assets/13-testing-strategy-1.svg"><img src="assets/13-testing-strategy-1.svg" alt="13 — Testing Strategy · 1"></a><figcaption><a href="assets/13-testing-strategy-1.svg">Open diagram · SVG</a></figcaption></figure><div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Test files</td>
+<td>129</td>
+<td>October 2026 dossier snapshot</td>
+</tr>
+<tr>
+<td>Tests</td>
+<td>1,943 (1,943 passed, 21 skipped, 17 deselected)</td>
+<td>📏 audit R5 at <code>90ddb67</code></td>
+</tr>
+<tr>
+<td>Line coverage</td>
+<td>84 % (floor 80 % enforced in CI)</td>
+<td>📏 audit R5; <a href="referencias.html#github-workflows-tests-yml"><code>.github/workflows/tests.yml</code></a></td>
+</tr>
+<tr>
+<td>Markers</td>
+<td><code>integration</code>, <code>rag_quality</code>, <code>neo4j_smoke</code>, <code>postgres_smoke</code>, <code>browser</code></td>
+<td><a href="referencias.html#pyproject-toml"><code>pyproject.toml</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="13-3-coverage-by-test-type">13.3 Coverage by test type</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>How it is done in IIC</th>
+<th>Representative evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Unit</strong></td>
+<td>Pure functions (guardrails, escalation, routing, redaction, calibration, budget, diff)</td>
+<td><a href="referencias.html#tests-test-escalation-py"><code>tests/test_escalation.py</code></a>, <a href="referencias.html#tests-test-llm-routing-py"><code>tests/test_llm_routing.py</code></a>, <a href="referencias.html#tests-test-redaction-py"><code>tests/test_redaction.py</code></a>, <a href="referencias.html#tests-test-contracts-diff-py"><code>tests/test_contracts_diff.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Component</strong></td>
+<td>Each connector against recorded HTTP bodies (cassettes) via <code>httpx.MockTransport</code></td>
+<td><code>tests/cassettes/*.json</code> (9 vendor responses), <a href="referencias.html#tests-test-connectors-py"><code>tests/test_connectors.py</code></a>, <a href="referencias.html#tests-test-cap-connector-py"><code>tests/test_cap_connector.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Contract (provider-side)</strong></td>
+<td>Strict CloudEvents envelope; A2A JSON-RPC; MCP tool schema; <code>DiagnosisResponse</code> fields</td>
+<td><a href="referencias.html#tests-test-events-py"><code>tests/test_events.py</code></a>, <a href="referencias.html#tests-test-a2a-py"><code>tests/test_a2a.py</code></a>, <a href="referencias.html#tests-test-mcp-py"><code>tests/test_mcp.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Contract (consumer-side, SAP)</strong></td>
+<td>OData <code>$metadata</code> drift detection end-to-end against real Postgres</td>
+<td><a href="referencias.html#tests-test-contracts-e2e-py"><code>tests/test_contracts_e2e.py</code></a>, <a href="referencias.html#tests-test-contracts-odata-py"><code>tests/test_contracts_odata.py</code></a></td>
+</tr>
+<tr>
+<td><strong>API</strong></td>
+<td>FastAPI <code>TestClient</code> per surface; auth matrix across all endpoints</td>
+<td><a href="referencias.html#tests-test-api-py"><code>tests/test_api.py</code></a>, <a href="referencias.html#tests-test-rbac-comprehensive-py"><code>tests/test_rbac_comprehensive.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Use case / E2E (in-process)</strong></td>
+<td>Real graph, stubbed edges, nine scenarios</td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Integration (real services)</strong></td>
+<td>Qdrant RAG quality, Neo4j smoke, Postgres checkpointing and migrations</td>
+<td>CI jobs <code>rag-quality</code>, <code>neo4j-smoke</code>; <a href="referencias.html#tests-test-checkpointing-postgres-py"><code>tests/test_checkpointing_postgres.py</code></a>; <code>migrations_and_dashboards</code></td>
+</tr>
+<tr>
+<td><strong>UI</strong></td>
+<td>Playwright browser tests for the admin UI (skipped without Chromium); CSP checks</td>
+<td><a href="referencias.html#tests-test-admin-ui-browser-py"><code>tests/test_admin_ui_browser.py</code></a>, <a href="referencias.html#tests-test-admin-ui-csp-py"><code>tests/test_admin_ui_csp.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Deployment</strong></td>
+<td>Manifest assertions (probes, resources, security context), k3d overlay, compose smoke</td>
+<td><a href="referencias.html#tests-test-kyma-manifests-py"><code>tests/test_kyma_manifests.py</code></a>, <a href="referencias.html#tests-test-local-overlay-py"><code>tests/test_local_overlay.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Resilience</strong></td>
+<td>Qdrant/Neo4j down, graph timeout, circuit breaker with Redis, connector fallback</td>
+<td><a href="referencias.html#tests-test-da65-rag-degradation-py"><code>tests/test_da65_rag_degradation.py</code></a>, <a href="referencias.html#tests-test-nodes-graph-degradation-py"><code>tests/test_nodes_graph_degradation.py</code></a>, <a href="referencias.html#tests-test-graph-timeout-py"><code>tests/test_graph_timeout.py</code></a>,</td>
+</tr>
+<tr>
+<td><strong>Security</strong></td>
+<td>Auth, brute force, injection, web egress, sovereignty, crypto, CSP</td>
+<td><a href="referencias.html#tests-test-security-py"><code>tests/test_security.py</code></a>, <a href="referencias.html#tests-test-prompt-injection-py"><code>tests/test_prompt_injection.py</code></a>, <a href="referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py</code></a>, <a href="referencias.html#tests-test-evidence-crypto-py"><code>tests/test_evidence_crypto.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Determinism</strong></td>
+<td>Cross-provider seed/temperature handling</td>
+<td><a href="referencias.html#tests-test-determinism-cross-provider-py"><code>tests/test_determinism_cross_provider.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Documentation</strong></td>
+<td>Diagrams vs code; quality gates themselves tested</td>
+<td><a href="referencias.html#tests-test-diagramas-py"><code>tests/test_diagramas.py</code></a>, <a href="referencias.html#tests-test-quality-gate-py"><code>tests/test_quality_gate.py</code></a> (124 tests)</td>
+</tr>
+<tr>
+<td><strong>Performance / load</strong></td>
+<td><a href="referencias.html#packages-core-src-app-scripts-load-test-py"><code>packages/core/src/app/scripts/load_test.py</code></a> (p50/p95/p99, TPS, success rate); 3 tests on the harness itself</td>
+<td><a href="referencias.html#tests-test-load-testing-py"><code>tests/test_load_testing.py</code></a>; ⚠️ no recorded load-test result</td>
+</tr>
+<tr>
+<td><strong>Regression</strong></td>
+<td>Full suite on every push; nightly deterministic gate</td>
+<td>CI</td>
+</tr>
+<tr>
+<td><strong>AI evaluation</strong></td>
+<td>promptfoo (17 real-pipeline cases, guardrail traps); RAG eval (Hit@1, MRR@5, nDCG@5); reranker significance test</td>
+<td><code>promptfooconfig.yaml</code>, <a href="referencias.html#data-eval"><code>data/eval/</code></a>, gate <code>reranker_invariant</code></td>
+</tr>
+<tr>
+<td><strong>Hallucination tests</strong></td>
+<td>Unknown identifier must not get high confidence; invented source must be discarded; &quot;wrong-cause traps&quot; (e.g. &quot;OData changed contract after patch — not a timeout&quot;)</td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc02_fonte_inventada_pelo_llm_e_descartada</code></a>; promptfoo cases</td>
+</tr>
+<tr>
+<td><strong>Prompt evaluation</strong></td>
+<td>Prompt digest pinned to a measured baseline; any change forces re-evaluation</td>
+<td><a href="referencias.html#data-eval-prompt-baseline-json"><code>data/eval/prompt_baseline.json</code></a>, gate <code>prompt_digest_measured</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="13-4-what-is-not-tested-or-tested-weakly">13.4 What is not tested, or tested weakly</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gap</th>
+<th>Risk</th>
+<th>Recommendation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connectors against real tenants (except ServiceNow, Salesforce, CAP, RFC logon)</td>
+<td>Real-mode schema mismatches</td>
+<td>Recorded-from-tenant cassettes per connector; scheduled live smoke in a sandbox tenant</td>
+</tr>
+<tr>
+<td>AMQP against a real Solace/AEM broker</td>
+<td>Disposition/DMQ behaviour unverified</td>
+<td>Solace PubSub+ standard container in CI</td>
+</tr>
+<tr>
+<td>Load and stress with real results</td>
+<td>Unknown p95 under concurrency; the roadmap target &quot;p95 ≤ 15 s&quot; conflicts with ~22 s average per promptfoo case</td>
+<td>Run <code>load_test.py</code> against k3d with rule-only and LLM-mix profiles; publish results</td>
+</tr>
+<tr>
+<td>Kyma model (<code>gpt-4o-mini</code>/Azure) quality</td>
+<td>Production quality unmeasured; accepted exception in <code>promptfoo_baseline.json</code> with owner and review by 2027-01-31 (IIC-AUD-217)</td>
+<td>promptfoo run with cloud credentials; expired exception becomes FAIL</td>
+</tr>
+<tr>
+<td>Coverage concentration</td>
+<td>84 % overall; measured 2026-10-21: <a href="referencias.html#packages-core-src-app-llm"><code>packages/core/src/app/llm</code></a> 90 %, <a href="referencias.html#packages-core-src-app-agent"><code>packages/core/src/app/agent</code></a> 90 %, <a href="referencias.html#packages-core-src-app-events"><code>packages/core/src/app/events</code></a> 85 % (IIC-AUD-215)</td>
+<td>CI enforces an overall 80 % test coverage floor; individual modules are inspected separately</td>
+</tr>
+<tr>
+<td>Environment-dependent failures (AMQP test with SSL-less proton; gate without <code>.git</code>)</td>
+<td>Flaky outside CI</td>
+<td>IIC-AUD-309/310 fixes</td>
+</tr>
+<tr>
+<td>Type safety</td>
+<td>mypy adopted incrementally on 9 contract/config/quality modules; legacy <a href="referencias.html#packages-core-src-app"><code>packages/core/src/app/</code></a> not covered yet (IIC-AUD-316)</td>
+<td>Expand <code>[tool.mypy].files</code> module by module; do not add <code>ignore_errors</code></td>
+</tr>
+<tr>
+<td>Mutation testing</td>
+<td>Guardrail tests may pass with weakened conditions</td>
+<td>mutmut on <code>nodes.py</code> guardrails and <code>escalation.py</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="13-5-how-to-run">13.5 How to run</h2>
+<pre><code class="language-bash">uv run pytest -m &quot;not integration&quot; --cov=app            # CI default
+uv run pytest -m rag_quality                            # needs Qdrant + EMBEDDING_BACKEND=fastembed
+uv run pytest -m neo4j_smoke                            # needs Neo4j
+uv run python scripts/quality_gate.py                   # 24 gates
+npx promptfoo@0.124.1 eval -c promptfooconfig.yaml      # needs the model
+</code></pre>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="12-devops-and-cicd.html">Previous · 12 — DevOps &amp; CI/CD</a><a href="14-observability-and-operations.html">Next · 14 — Observability &amp; Operations</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#13-1-philosophy">13.1 Philosophy</a></li><li class="h2"><a href="#13-2-test-pyramid-as-built">13.2 Test pyramid (as built)</a></li><li class="h2"><a href="#13-3-coverage-by-test-type">13.3 Coverage by test type</a></li><li class="h2"><a href="#13-4-what-is-not-tested-or-tested-weakly">13.4 What is not tested, or tested weakly</a></li><li class="h2"><a href="#13-5-how-to-run">13.5 How to run</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

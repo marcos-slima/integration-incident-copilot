@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 — Integration Architecture · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="07-integration-architecture">07 — Integration Architecture</h1>
+<p>IIC is an integration product in two senses: it <strong>is integrated</strong> (channels in) and it <strong>integrates</strong> (facts and models out). Both directions follow the same rule: <em>one canonical contract inside, adapters at the edge</em>.</p>
+<h2 id="7-1-inbound-interfaces">7.1 Inbound interfaces</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Endpoint / transport</th>
+<th>Style</th>
+<th>Contract</th>
+<th>Auth</th>
+<th>Rate limit</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REST sync</td>
+<td><code>POST /diagnose</code></td>
+<td>Synchronous request/response</td>
+<td><code>IncidentRequest</code> → <code>DiagnosisResponse</code></td>
+<td>Session cookie or <code>X-API-Key</code></td>
+<td>10/min</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a></td>
+</tr>
+<tr>
+<td>REST async</td>
+<td><code>POST /diagnose/async</code>, <code>GET /diagnose/async/{job_id}</code></td>
+<td>Asynchronous with polling</td>
+<td>Same + <code>job_id</code></td>
+<td>Same</td>
+<td>10/min</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-queue-py"><code>packages/core/src/app/queue.py::enqueue_diagnosis</code></a></td>
+</tr>
+<tr>
+<td>Event webhook</td>
+<td><code>POST /events/incident</code></td>
+<td>Asynchronous, 202 Accepted</td>
+<td><strong>Strict CloudEvents 1.0</strong>, <code>type=com.sap.integration.incident.detected.v1</code></td>
+<td><code>X-Event-Mesh-Api-Key</code></td>
+<td>10/min</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-models-models-py"><code>packages/core/src/app/models/models.py::IncidentEventEnvelope</code></a></td>
+</tr>
+<tr>
+<td>Event broker</td>
+<td>AMQP 1.0 broker queue; confirm the configured SAP messaging offering in the target tenant</td>
+<td>Asynchronous consumer, manual credit flow (initial <code>amqp_prefetch</code>, then 1 per settled message)</td>
+<td>Same envelope</td>
+<td>Broker credentials, TLS</td>
+<td>Broker flow control</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-events-amqp-consumer-py"><code>packages/core/src/app/events/amqp_consumer.py::AmqpConsumerTask</code></a></td>
+</tr>
+<tr>
+<td>A2A</td>
+<td><code>POST /a2a</code> (JSON-RPC 2.0: <code>message/send</code>, <code>tasks/get</code>), <code>GET /.well-known/agent-card.json</code></td>
+<td>Sync or non-blocking task</td>
+<td>A2A 0.3 task model</td>
+<td>Dedicated A2A key</td>
+<td>Explicit limit, same as <code>/diagnose</code></td>
+<td>✅ <a href="referencias.html#packages-core-src-app-a2a-server-py"><code>packages/core/src/app/a2a/server.py</code></a></td>
+</tr>
+<tr>
+<td>MCP</td>
+<td><code>/mcp/</code> (Streamable HTTP) — tools <code>diagnose_incident</code>, <code>list_connectors</code></td>
+<td>Tool call</td>
+<td>MCP tool schema</td>
+<td>API key + capability policy</td>
+<td>—</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-mcp-server-py"><code>packages/core/src/app/mcp/server.py</code></a></td>
+</tr>
+<tr>
+<td>Human loop</td>
+<td><code>POST /incidents/{id}/review</code>, <code>POST /incidents/{id}/verify</code></td>
+<td>Synchronous</td>
+<td><code>ReviewIncidentRequest</code>, <code>VerifyIncidentRequest</code></td>
+<td>Session or API key</td>
+<td>10/min</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a></td>
+</tr>
+<tr>
+<td>Admin</td>
+<td><code>/admin/api/*</code></td>
+<td>REST CRUD</td>
+<td>Pydantic models in <a href="referencias.html#packages-core-src-app-admin-routes-py"><code>packages/core/src/app/admin/routes.py</code></a></td>
+<td><code>ADMIN_API_KEY</code></td>
+<td>—</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Policy</td>
+<td><code>GET /llm/policy</code></td>
+<td>Read-only</td>
+<td>Effective sovereignty/routing policy</td>
+<td>Session or API key</td>
+<td>—</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::describe_effective_policy</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Why five channels and one pipeline.</strong> Integration incidents are raised by people (UI), by systems (ITSM, monitors, brokers) and, more and more, by other agents (Joule-class, ITSM copilots). Each channel is a thin adapter that produces an <code>IncidentRequest</code> and calls <code>run_diagnosis</code>. That gives one behaviour, one test surface and one evidence model, whatever the entry point.</p>
+<h2 id="7-2-outbound-interfaces">7.2 Outbound interfaces</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Protocol</th>
+<th>Purpose</th>
+<th>Auth</th>
+<th>Timeout</th>
+<th>Resilience</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SAP CPI / Integration Suite</td>
+<td>OData v2 over HTTPS</td>
+<td>Message processing facts</td>
+<td>OAuth2 client credentials</td>
+<td>10 s</td>
+<td>Circuit per system, token cache</td>
+</tr>
+<tr>
+<td>SAP ECC / S/4HANA</td>
+<td>RFC (pyrfc + NW RFC SDK 7.50)</td>
+<td>IDoc / system facts</td>
+<td>User/password</td>
+<td><code>rfc_timeout_seconds=20</code></td>
+<td>Only communication failures count for the circuit</td>
+</tr>
+<tr>
+<td>SAP PO/PI</td>
+<td>REST facade (Message Monitor)</td>
+<td>Message status</td>
+<td>Basic or OAuth2 (via APIM)</td>
+<td>per connector</td>
+<td>Same</td>
+</tr>
+<tr>
+<td>SAP CAP on BTP</td>
+<td>OData v4</td>
+<td>App-level errors</td>
+<td>XSUAA OAuth2</td>
+<td>per connector</td>
+<td>Same</td>
+</tr>
+<tr>
+<td>SAP SuccessFactors EC</td>
+<td>OData v2 <code>PerPerson('&lt;id&gt;')</code></td>
+<td>Employee/replication facts</td>
+<td>OAuth2</td>
+<td>per connector</td>
+<td>Same</td>
+</tr>
+<tr>
+<td>SAP API Management</td>
+<td>Analytics events API</td>
+<td>Throttling / auth failures</td>
+<td>OAuth2</td>
+<td>per connector</td>
+<td>Same — ⚠️ schema not validated against a tenant</td>
+</tr>
+<tr>
+<td>SAP Ariba, Workday, Salesforce, ServiceNow</td>
+<td>REST / SOQL / Table API</td>
+<td>Vendor-side facts and ITSM tickets</td>
+<td>OAuth2 / Basic</td>
+<td>per connector</td>
+<td>Same</td>
+</tr>
+<tr>
+<td>LLM providers</td>
+<td>HTTPS (Ollama, OpenAI, Azure OpenAI)</td>
+<td>Inference</td>
+<td>Fernet-stored keys</td>
+<td><code>llm_request_timeout_seconds=90</code></td>
+<td>Circuit (3 failures / 30 s), typed failover</td>
+</tr>
+<tr>
+<td>Qdrant</td>
+<td>HTTP/gRPC</td>
+<td>Retrieval</td>
+<td>Optional key</td>
+<td>client default</td>
+<td>Degrade to <code>[]</code></td>
+</tr>
+<tr>
+<td>Neo4j</td>
+<td>Bolt</td>
+<td>Graph history</td>
+<td>User/password</td>
+<td>driver default</td>
+<td>Skip on <code>(DriverError, TransientError)</code></td>
+</tr>
+<tr>
+<td>DuckDuckGo</td>
+<td>HTTPS</td>
+<td>Web search tool (opt-in)</td>
+<td>—</td>
+<td>—</td>
+<td>Fail-closed policy; results sanitised</td>
+</tr>
+<tr>
+<td>SMTP (Mailpit / Resend)</td>
+<td>SMTP / API</td>
+<td>User activation e-mails</td>
+<td>Provider key</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="7-3-integration-patterns-and-how-each-is-implemented">7.3 Integration patterns and how each is implemented</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Implementation</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Canonical data model</strong></td>
+<td><code>IncidentRequest</code> / <code>DiagnosisResponse</code> / <code>Evidence</code> shared by every channel</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-models-models-py"><code>packages/core/src/app/models/models.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Adapter per system</strong></td>
+<td><code>SAPConnector</code> subclasses; one setting per connector switches real vs demo</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-connectors-init-py"><code>packages/core/src/app/connectors/__init__.py</code></a> (<code>_REAL_MODE_SETTING</code>)</td>
+</tr>
+<tr>
+<td><strong>Synchronous vs asynchronous</strong></td>
+<td>UI, MCP and A2A blocking are sync (human or agent waiting); events and the async API are queued, to decouple acceptance from execution; the webhook and async submission still have rate limits</td>
+<td>✅ DA-23 limitation (1) resolved by RQ (<a href="referencias.html#packages-core-src-app-queue-py"><code>packages/core/src/app/queue.py</code></a>)</td>
+</tr>
+<tr>
+<td><strong>Queue-based load levelling</strong></td>
+<td>RQ on Redis; workers scale separately from the API</td>
+<td>✅ <a href="referencias.html#deploy-kyma-worker-yaml"><code>deploy/kyma/worker.yaml</code></a></td>
+</tr>
+<tr>
+<td><strong>Retry with backoff</strong></td>
+<td>RQ <code>Retry(max=3, interval=[10, 60, 300])</code> for events; gateway backoff for LLM transport failures; AMQP redelivery up to <code>amqp_max_redeliveries=3</code></td>
+<td>✅ <a href="referencias.html#packages-core-src-app-queue-py"><code>packages/core/src/app/queue.py::enqueue_incident_event</code></a>, <a href="referencias.html#packages-core-src-app-llm-failures-py"><code>packages/core/src/app/llm/failures.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Dead letter</strong></td>
+<td>RQ <code>FailedJobRegistry</code>; AMQP REJECTED after max redeliveries → broker DMQ</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-events-amqp-consumer-py"><code>packages/core/src/app/events/amqp_consumer.py</code></a>; ⚠️ DMQ depends on broker queue config</td>
+</tr>
+<tr>
+<td><strong>Idempotent receiver</strong></td>
+<td>Key = <code>(source, id)</code>; Redis claim with a processing lease → completed/released; RQ <code>job_id</code> as a second level; in-memory fallback</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-events-idempotency-py"><code>packages/core/src/app/events/idempotency.py::is_duplicate</code></a>, <a href="referencias.html#packages-core-src-app-events-idempotency-py"><code>packages/core/src/app/events/idempotency.py::mark_completed</code></a></td>
+</tr>
+<tr>
+<td><strong>Circuit breaker</strong></td>
+<td>Per connector (5 failures / 30 s) and per LLM provider (3 / 30 s). Only availability failures (5xx, 429, network) count; 401/403 never open it</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-circuit-breaker-py"><code>packages/core/src/app/circuit_breaker.py</code></a>, <a href="referencias.html#packages-core-src-app-connectors-base-py"><code>packages/core/src/app/connectors/base.py::circuit_breaker_guard</code></a></td>
+</tr>
+<tr>
+<td><strong>Timeouts</strong></td>
+<td>Connector HTTP timeouts, RFC 20 s, LLM 90 s, graph 180 s watchdog, readiness probe timeout</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-config-py"><code>packages/core/src/app/config.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Bulkhead / admission control</strong></td>
+<td>4 concurrent graph invocations per process; excess → 503 + <code>Retry-After</code></td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Correlation</strong></td>
+<td><code>incident_id</code> generated per run; exposed in eligible response modes and recorded in SQL when persistence succeeds; Langfuse <code>trace_id</code> in the response and DB; CloudEvents <code>id</code>/<code>source</code> as event key; A2A <code>contextId</code> = task id</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::run_diagnosis</code></a>, <a href="referencias.html#packages-core-src-app-a2a-task-manager-py"><code>packages/core/src/app/a2a/task_manager.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Distributed tracing</strong></td>
+<td>Langfuse spans per node (<code>observe_span</code>), masked with <code>redact_pii_deep</code></td>
+<td>✅; ⚠️ no W3C <code>traceparent</code> propagation to/from callers</td>
+</tr>
+<tr>
+<td><strong>Contract monitoring</strong></td>
+<td>OData <code>$metadata</code> normalisation + canonical hash + breaking/additive diff</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-contracts"><code>packages/core/src/app/contracts/</code></a>; DA-52</td>
+</tr>
+<tr>
+<td><strong>Error normalisation</strong></td>
+<td>Connectors never raise: <code>ConnectorResult(status=&quot;error&quot;, is_fallback=True)</code></td>
+<td>✅ <a href="referencias.html#packages-core-src-app-connectors-base-py"><code>packages/core/src/app/connectors/base.py::token_error_result</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="event-driven-flow-webhook-and-amqp">Event-driven flow (webhook and AMQP)</h3>
+<figure class="diagram"><a href="assets/07-integration-architecture-1.svg"><img src="assets/07-integration-architecture-1.svg" alt="07 — Integration Architecture · 1"></a><figcaption><a href="assets/07-integration-architecture-1.svg">Open diagram · SVG</a></figcaption></figure><p>Without <code>REDIS_URL</code> (development), the webhook runs the diagnosis in FastAPI <code>BackgroundTasks</code>. That path is <strong>not durable</strong>, and the code documents it.</p>
+<h2 id="7-4-positioning-against-the-sap-integration-and-ai-portfolio">7.4 Positioning against the SAP integration and AI portfolio</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>SAP component</th>
+<th>Relationship today</th>
+<th>Status</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SAP BTP, Kyma runtime</strong></td>
+<td>Target runtime: Deployment, HPA, APIRule, ConfigMap/Secret, worker</td>
+<td>Bundle validated on k3d; ⚠️ not applied to Kyma</td>
+<td><a href="referencias.html#deploy-kyma"><code>deploy/kyma/</code></a>, <a href="referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a></td>
+</tr>
+<tr>
+<td><strong>SAP Integration Suite – Cloud Integration</strong></td>
+<td>Source of facts (OData connector) and of incidents (event type defined for CPI monitors)</td>
+<td>Demo mode; ⚠️ not validated against a tenant</td>
+<td><a href="referencias.html#packages-core-src-app-connectors-odata-connector-py"><code>packages/core/src/app/connectors/odata_connector.py</code></a></td>
+</tr>
+<tr>
+<td><strong>SAP Event Mesh / Advanced Event Mesh</strong></td>
+<td>Event channel: CloudEvents over AMQP 1.0 (switched from AMQP 0.9.1, which these brokers do not support)</td>
+<td>Unit-tested; ⚠️ real broker untested</td>
+<td>DA-32/40</td>
+</tr>
+<tr>
+<td><strong>SAP API Management</strong></td>
+<td>Source of throttling/auth analytics; optional OAuth front for PO</td>
+<td>Speculative schema ⚠️</td>
+<td><a href="referencias.html#packages-core-src-app-connectors-apimanagement-connector-py"><code>packages/core/src/app/connectors/apimanagement_connector.py</code></a>, DA-56</td>
+</tr>
+<tr>
+<td><strong>SAP CAP</strong></td>
+<td>Source of facts (OData v4 + XSUAA)</td>
+<td>✅ validated on BTP Trial</td>
+<td><a href="referencias.html#packages-core-src-app-connectors-cap-connector-py"><code>packages/core/src/app/connectors/cap_connector.py</code></a></td>
+</tr>
+<tr>
+<td><strong>ABAP (ECC / S/4HANA)</strong></td>
+<td>RFC source (logon validated on ABAP Cloud Developer Trial; <code>BAPI_IDOC_STATUS</code> not available there)</td>
+<td>Partial ✅</td>
+<td><a href="referencias.html#packages-core-src-app-connectors-rfc-connector-py"><code>packages/core/src/app/connectors/rfc_connector.py</code></a></td>
+</tr>
+<tr>
+<td><strong>SAP PO/PI</strong></td>
+<td>Message Monitor via facade</td>
+<td>Demo; non-public API ⚠️</td>
+<td>DA-56</td>
+</tr>
+<tr>
+<td><strong>SAP SuccessFactors EC</strong></td>
+<td><code>PerPerson</code> facts; replication state <strong>not</strong> read</td>
+<td>Demo ⚠️</td>
+<td>DA-34</td>
+</tr>
+<tr>
+<td><strong>SAP Cloud ALM</strong></td>
+<td>Complementary: CALM detects <em>what</em> failed, IIC explains <em>why</em> and <em>what to do</em>. CALM as an incident source is planned</td>
+<td>Planned (DA-45 Kyma/CALM source)</td>
+<td>Project decision record</td>
+</tr>
+<tr>
+<td><strong>SAP Business AI / Joule</strong></td>
+<td>IIC exposes A2A + MCP, the protocols agent ecosystems use, so it can act as a specialist skill for Joule-class orchestrators. Registration in SAP's agent catalogue is pending</td>
+<td>Planned (DA-31)</td>
+<td><a href="referencias.html#packages-core-src-app-a2a-agent-card-py"><code>packages/core/src/app/a2a/agent_card.py</code></a>, <a href="referencias.html#packages-core-src-app-mcp-server-py"><code>packages/core/src/app/mcp/server.py</code></a></td>
+</tr>
+<tr>
+<td><strong>SAP AI Core / Generative AI Hub</strong></td>
+<td>Deliberately <strong>not</strong> required; a TCO comparison supports the self-hosted option. The provider abstraction can add an AI Core origin under the same sovereignty policy</td>
+<td>Analysis</td>
+<td><a href="referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a></td>
+</tr>
+<tr>
+<td><strong>SAP Build, ABAP Cloud, Datasphere, BDC</strong></td>
+<td>No integration today</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Architectural stance.</strong> IIC complements SAP's portfolio rather than competing with it. It covers the gap between monitoring (Cloud ALM, CPI monitor) and resolution, works for non-BTP landscapes, and plugs into SAP-native agent ecosystems through open protocols (A2A, MCP, CloudEvents) instead of proprietary coupling.</p>
+<h2 id="7-5-known-integration-limitations">7.5 Known integration limitations</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Limitation</th>
+<th>Impact</th>
+<th>Mitigation path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Most connectors not validated against real tenants</td>
+<td>Real-mode behaviour may differ from mocks</td>
+<td>Tenant validation per connector; mock scenarios mirror documented API shapes</td>
+</tr>
+<tr>
+<td>Webhook authentication is an API key only (no HMAC signature or mTLS)</td>
+<td>Origin of events not cryptographically proven</td>
+<td>APIRule JWT / mTLS on Kyma; HMAC signature verification</td>
+</tr>
+<tr>
+<td>No W3C trace context propagation</td>
+<td>Cross-system traces stop at the IIC boundary</td>
+<td>Accept and emit <code>traceparent</code></td>
+</tr>
+<tr>
+<td>The 10/min sync rate limit is per identity</td>
+<td>Bulk callers must use the async or event path</td>
+<td>By design</td>
+</tr>
+<tr>
+<td>APIRule <code>noop</code> handler</td>
+<td>Gateway-level auth absent; app-level auth only</td>
+<td>Move to <code>jwt</code> with IAS/XSUAA (APIRule v2)</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="06-software-architecture.html">Previous · 06 — Software Architecture</a><a href="08-data-architecture.html">Next · 08 — Data Architecture</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#7-1-inbound-interfaces">7.1 Inbound interfaces</a></li><li class="h2"><a href="#7-2-outbound-interfaces">7.2 Outbound interfaces</a></li><li class="h2"><a href="#7-3-integration-patterns-and-how-each-is-implemented">7.3 Integration patterns and how each is implemented</a></li><li class="h3"><a href="#event-driven-flow-webhook-and-amqp">Event-driven flow (webhook and AMQP)</a></li><li class="h2"><a href="#7-4-positioning-against-the-sap-integration-and-ai-portfolio">7.4 Positioning against the SAP integration and AI portfolio</a></li><li class="h2"><a href="#7-5-known-integration-limitations">7.5 Known integration limitations</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

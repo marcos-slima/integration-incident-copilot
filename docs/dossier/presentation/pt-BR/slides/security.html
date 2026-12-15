@@ -1,0 +1,27 @@
+<section id="security" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:28px;letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">07 · Segurança</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:700;line-height:1.1;color:#14213D">O dado só vai para onde a política permite</h2>
+</div>
+<div style="display:flex;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FFFFFF;padding:40px;border:1px solid #DCDFE6;border-radius:16px">
+<x-icon name="Lock" style="color:#1F5FAD;width:48px;height:48px"></x-icon>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:40px;font-weight:600;line-height:1.15">Confidencial por padrão</h3>
+<p style="font-size:28px;line-height:1.4;color:#4A5568">Texto sem marcação e dado real do sistema são tratados como confidenciais. O cliente só pode elevar a sensibilidade.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FFFFFF;padding:40px;border:1px solid #DCDFE6;border-radius:16px">
+<x-icon name="Globe" style="color:#1F5FAD;width:48px;height:48px"></x-icon>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:40px;font-weight:600;line-height:1.15">Decidido pelo endpoint real</h3>
+<p style="font-size:28px;line-height:1.4;color:#4A5568">Dado confidencial só chega a modelos locais ou origens liberadas. Sem provider elegível, erro explícito, nunca vazamento silencioso.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FFFFFF;padding:40px;border:1px solid #DCDFE6;border-radius:16px">
+<x-icon name="Key" style="color:#1F5FAD;width:48px;height:48px"></x-icon>
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:40px;font-weight:600;line-height:1.15">Nada pode agir</h3>
+<p style="font-size:28px;line-height:1.4;color:#4A5568">Ferramentas somente leitura, uma credencial por superfície, capacidades negadas por padrão.</p>
+</div>
+</div>
+<p style="font-size:28px;line-height:1.4;color:#14213D">Dados pessoais redigidos antes de prompts e traces · criptografia em repouso · política efetiva auditável por API · aderente à LGPD por desenho</p>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#5A6478">Integration Incident Copilot · Apresentação executiva</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;color:#5A6478;text-align:right">8</p>
+<aside>A regra de desenho: negar por padrão em toda decisão de confiança, e degradar só por disponibilidade. Por que o endpoint real importa: o rótulo “openai” pode ser a OpenAI ou um gateway corporativo, então a política resolve a URL de verdade. Se perguntarem, o GET /llm/policy mostra a política efetiva sem expor credenciais. Para público brasileiro, ligue à LGPD: dado pessoal não vai para prompt nem para trace. Atenção: “aderente por desenho” não é certificação. Como não há ferramentas de escrita, uma prompt injection no pior caso gera uma recomendação ruim, nunca uma ação.</aside>
+</section>

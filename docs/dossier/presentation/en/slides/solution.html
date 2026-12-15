@@ -1,0 +1,26 @@
+<section id="solution" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:28px;letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">03 · Solution</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:700;line-height:1.1;color:#14213D">Root cause, next steps, and the evidence behind them</h2>
+</div>
+<div style="display:flex;gap:48px;align-items:start">
+<div style="flex:1;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:24px 32px;border:1px solid #DCDFE6;border-radius:12px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Incident in</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Web UI · REST · CloudEvents · AMQP 1.0 · MCP · A2A</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#14213D;padding:24px 32px;border-radius:12px">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600;color:#F7F6F2">IIC</h3>
+<p style="font-size:24px;line-height:1.35;color:#C9D4E5">System facts · curated knowledge · deterministic rules · bounded AI</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFFFFF;padding:24px 32px;border:1px solid #DCDFE6;border-radius:12px;border-left:8px solid #E07A2E">
+<h3 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:36px;font-weight:600">Answer out</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5568">Cause, steps and sources with trust levels. Right: IDoc status 51 answered by a rule, with zero LLM calls.</p>
+</div>
+</div>
+<img src="../../../../assets/diagnostico-idoc51.png" alt="IIC web UI showing the diagnosis of an IDoc in status 51: probable root cause, four next steps and the reference rule_engine:sap_idoc_status_51, confidence High 90%" style="width:720px;height:535px;object-fit:contain;border-radius:12px">
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1400px;font-size:24px;color:#5A6478">Integration Incident Copilot · Executive presentation · Screenshot: real run, UI in Portuguese</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;color:#5A6478;text-align:right">4</p>
+<aside>One sentence: IIC reads the incident, fetches facts from the source system, searches a curated knowledge base, and returns the probable root cause, concrete next steps and the sources it relied on, each tagged with how far it can be trusted. Point at the screenshot: a real run of the quickstart. The rule engine answered a known error, IDoc status 51, with four concrete steps (WE02/WE05, SE16N on EDID4, reprocess via BD87 or WE19) and no LLM call. The UI is in Portuguese; mention that it also runs in English.</aside>
+</section>

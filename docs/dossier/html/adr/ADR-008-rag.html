@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-008 — RAG: Hybrid Retrieval, Cross-Encoder Rerank, Score-Based Admission, Top-1 Context · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-008-rag-hybrid-retrieval-cross-encoder-rerank-score-based-admission-top-1-context">ADR-008 — RAG: Hybrid Retrieval, Cross-Encoder Rerank, Score-Based Admission, Top-1 Context</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-1, DA-17, DA-25, DA-29, DA-38, DA-42, DA-44, DA-45, DA-65</td>
+<td>ADR-007, ADR-009, ADR-012</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>Integration incidents mix <strong>exact tokens</strong> (IDoc status 51, HTTP 401, SAP basis error codes, transaction codes) with <strong>semantic descriptions</strong> in Portuguese and English. Early defects shaped the design:</p>
+<ul>
+<li>Blending several retrieved documents caused hallucinated combinations (DA-1).</li>
+<li>A score threshold applied <strong>before</strong> the reranker discarded good BM25 hits with moderate cosine, such as 0.47 (DA-25).</li>
+<li>Clamping the cross-encoder logits to [0,1] destroyed information (DA-42).</li>
+<li>A reference-fallback threshold justified by a non-existent corpus rejected 20/20 true queries (DA-44).</li>
+</ul>
+<h2 id="decision">Decision</h2>
+<ol>
+<li><strong>Hybrid search</strong> on the curated tier: dense + BM25 sparse, server-side RRF fusion (prefetch 20 per leg).</li>
+<li><strong>Floor tier</strong> (<code>sap_reference_library</code>) consulted only when the curated tier is weak, with a <strong>measured</strong> threshold (0.665). It can be switched off for licensing reasons.</li>
+<li><strong>Rerank all candidates</strong> with a multilingual cross-encoder (<code>mmarco-mMiniLMv2-L12-H384-v1</code>), then <strong>apply the sigmoid transformation</strong>. Admission uses the reranker sigmoid when available; dense cosine is the fallback. Admission happens after reranking.</li>
+<li><strong>Top-1</strong> admitted chunk goes into the prompt; top-3 are kept as evidence.</li>
+<li><strong>Graceful degradation</strong>: Qdrant down → <code>[]</code>.</li>
+<li><strong>Embedding identity</strong> is part of the index contract (dimension/model guard).</li>
+</ol>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Hybrid + rerank + score-based post-rerank admission + top-1</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Dense-only semantic search</td>
+<td>Dossier analysis; weak on exact error codes</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Top-k context (3–5 chunks) in the prompt</td>
+<td>Rejected in DA-1 (context blending)</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Threshold before the reranker</td>
+<td>Rejected in DA-25</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Clamp rerank logits</td>
+<td>Rejected in DA-42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Fine-tuning instead of RAG</td>
+<td>Dossier analysis, chapter 09 §9.5</td>
+</tr>
+<tr>
+<td>G</td>
+<td><code>bge-reranker-base</code></td>
+<td>DA-29 benchmark: equal quality, ~3.6× slower</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Hit@1 / MRR@5 / nDCG@5 on the evaluation set · Exact-token recall · Multilingual fit · Latency on CPU · Traceability (citable sources) · Robustness to outages.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>BM25 catches error codes that embeddings blur; dense search catches paraphrases. RRF needs no score normalisation between them.</li>
+<li>Reranking <em>before</em> admission lets the strongest pairwise judge decide relevance; the sigmoid provides a bounded [0,1] score. Its midpoint does not establish a calibrated probability.</li>
+<li>Top-1 context trades recall for <strong>attribution</strong>: the cited source can be verified, which enables the cited-source guardrail (ADR-012).</li>
+<li>RAG over fine-tuning: knowledge freshness, citations and no labelled dataset requirement.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Exact + semantic recall</td>
+<td>Two models in memory (embedding + reranker), ~1.5 GiB per pod</td>
+</tr>
+<tr>
+<td>Verifiable citations</td>
+<td>Multi-document reasoning (top-1)</td>
+</tr>
+<tr>
+<td>Calibrated, comparable scores</td>
+<td>Calibration is generic sigmoid, not fitted on IIC data</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Two-tier corpus gives two escalation thresholds (0.45 curated, 0.62 floor), both hypotheses until calibrated.</li>
+<li>CI evaluates retrieval on a real Qdrant with fastembed (no Ollama).</li>
+<li>The reranker is an <strong>invariant</strong>: changing it requires a DA plus a significance test (gate <code>reranker_invariant</code>, McNemar).</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>Saturated benchmark: at n=90 no reranker is significantly better than the baseline. The 15-document corpus no longer discriminates (TD-09).</li>
+<li>The 0.665 threshold is valid only for <code>nomic-embed-text</code>; Kyma uses fastembed (TD-08).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py::retrieve</code></a>, <a href="../referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py::_evidence_admission_score</code></a>, <a href="../referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py::_sigmoid_calibrate</code></a>, <a href="../referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py::rerank</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-rag-embedding-guard-py"><code>packages/core/src/app/rag/embedding_guard.py</code></a>, <a href="../referencias.html#packages-core-src-app-rag-index-manifest-py"><code>packages/core/src/app/rag/index_manifest.py</code></a></li>
+<li>📏 <a href="../referencias.html#docs-reranker-benchmark-md"><code>docs/RERANKER_BENCHMARK.md</code></a>, <a href="../referencias.html#data-eval-reranker-benchmark-results-json"><code>data/eval/reranker_benchmark_results.json</code></a>; CI <code>rag-quality</code>; <a href="../referencias.html#data-eval-rag-eval-dataset-json"><code>data/eval/rag_eval_dataset.json</code></a> (110 items)</li>
+<li>✅ <a href="../referencias.html#tests-test-retriever-py"><code>tests/test_retriever.py</code></a>, <a href="../referencias.html#tests-test-retriever-evidence-threshold-py"><code>tests/test_retriever_evidence_threshold.py</code></a>, <a href="../referencias.html#tests-test-da65-rag-degradation-py"><code>tests/test_da65_rag_degradation.py</code></a></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Corpus grows beyond ~50 curated documents, or harder evaluation queries exist → re-benchmark rerankers and consider top-k with per-chunk attribution.</li>
+<li>Multi-hop incidents (cause spans systems) become common → graph-assisted retrieval (GraphRAG verified history, topology).</li>
+<li>Embedding backend unified across environments → re-measure thresholds once.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-007-ai-model.html">Previous · ADR-007 — AI Model: Local-First Open-Weight LLM behind a Provider-Agnostic Gateway, Selected on the Real Pipeline</a><a href="ADR-009-vector-store.html">Next · ADR-009 — Vector Store: Qdrant with Native Hybrid (Dense + Sparse) Search</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

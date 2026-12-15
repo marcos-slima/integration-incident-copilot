@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18 — Technical Debt · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="18-technical-debt">18 — Technical Debt</h1>
+<blockquote>
+<p><strong>Review note.</strong> October audit findings are historical. Current dispositions above use this checkout where the source was verified.</p>
+</blockquote>
+<p>Debt is recorded honestly, with its origin and the trigger for paying it. Sources: the code at <code>cde10c9</code>, independent audits R1–R5 (<code>IIC-AUD-nnn</code>), and the &quot;limitations&quot; sections of each DA.</p>
+<h2 id="18-1-debt-register">18.1 Debt register</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Debt</th>
+<th>Type</th>
+<th>Origin / why it was accepted</th>
+<th>Interest paid today</th>
+<th>Pay-off trigger</th>
+<th>Ref</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TD-01</td>
+<td><a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py</code></a> (~1.6k lines) mixes node functions, guardrails, evidence, web search, XAI</td>
+<td>Design</td>
+<td>Kept the pipeline readable in one place during fast iteration</td>
+<td>Harder reviews; merge conflicts with parallel AI sessions</td>
+<td>Next guardrail change</td>
+<td>ch. 06</td>
+</tr>
+<tr>
+<td>TD-02</td>
+<td><a href="referencias.html#packages-core-src-app-admin-routes-py"><code>packages/core/src/app/admin/routes.py</code></a> (~1.65k lines) and <a href="referencias.html#packages-core-src-app-evaluation-gates-py"><code>packages/core/src/app/evaluation/gates.py</code></a> (~1.95k lines)</td>
+<td>Design</td>
+<td>Feature-by-feature growth</td>
+<td>Navigation cost</td>
+<td>Next admin feature</td>
+<td>—</td>
+</tr>
+<tr>
+<td>TD-03</td>
+<td>Internal layer contracts and incremental typing</td>
+<td>Process</td>
+<td>DA-95 now enforces product import boundaries</td>
+<td>Shared-core layers still rely on conventions</td>
+<td>Before broader team ownership</td>
+<td><a href="referencias.html#architecture-boundaries-toml"><code>architecture/boundaries.toml</code></a></td>
+</tr>
+<tr>
+<td>TD-04</td>
+<td>Global <code>settings</code> singleton instead of injected config</td>
+<td>Design</td>
+<td>Simple for a monolith; tests patch it</td>
+<td>Test isolation needs care (<a href="referencias.html#tests-conftest-py"><code>tests/conftest.py</code></a>)</td>
+<td>Multi-tenant config</td>
+<td>IIC-AUD-029</td>
+</tr>
+<tr>
+<td>TD-05</td>
+<td>Graph watchdog does not cancel the worker thread</td>
+<td>Implementation</td>
+<td>Python threads cannot be killed safely</td>
+<td>A hung call holds a slot</td>
+<td>Move LLM calls to async with cancellation</td>
+<td>ch. 15</td>
+</tr>
+<tr>
+<td>TD-06</td>
+<td>Per-diagnosis budget ledger is in memory per process</td>
+<td>Implementation</td>
+<td>One diagnosis runs on one replica</td>
+<td>None today</td>
+<td>Distributed or resumable runs (checkpointing across pods)</td>
+<td>DA-67</td>
+</tr>
+<tr>
+<td>TD-07</td>
+<td>Escalation thresholds 0.45 / 0.62 not calibrated</td>
+<td>Data/ML</td>
+<td>Explicit starting hypotheses</td>
+<td>Possibly too much or too little HITL</td>
+<td>First 500 verified incidents</td>
+<td>DA-44</td>
+</tr>
+<tr>
+<td>TD-08</td>
+<td><code>REFERENCE_FALLBACK_THRESHOLD = 0.665</code> valid only for <code>nomic-embed-text</code>; Kyma uses fastembed</td>
+<td>Data/ML</td>
+<td>Measured once, at 26 % corpus completeness</td>
+<td>Wrong fallback behaviour on Kyma</td>
+<td>Before Kyma go-live</td>
+<td>ch. 09</td>
+</tr>
+<tr>
+<td>TD-09</td>
+<td>Reranker benchmark saturated (15-document corpus)</td>
+<td>Data/ML</td>
+<td>Small curated corpus</td>
+<td>Model choices cannot be validated</td>
+<td>Corpus &gt; 50 documents or harder queries</td>
+<td><a href="referencias.html#docs-reranker-benchmark-md"><code>docs/RERANKER_BENCHMARK.md</code></a></td>
+</tr>
+<tr>
+<td>TD-10</td>
+<td>DA-80 NER validator not wired; spaCy not in the lock</td>
+<td>Dead code</td>
+<td>Delivered as a module, never integrated</td>
+<td>False sense of protection</td>
+<td>Wire or delete</td>
+<td>IIC-AUD-206</td>
+</tr>
+<tr>
+<td>TD-11</td>
+<td><code>tenant_id</code> persisted in <code>incidents.tenant_id</code>; isolation is not fail-closed across all queries</td>
+<td>Misleading API</td>
+<td>Prepared for multi-tenancy</td>
+<td>Multi-tenant isolation still pending (DA-79)</td>
+<td>Remove or implement</td>
+<td>IIC-AUD-208</td>
+</tr>
+<tr>
+<td>TD-12</td>
+<td>DA-82 is schema-only; DA-86 version routes switch relational metadata without restoring vector content</td>
+<td>Schema/operation</td>
+<td>Separate deployment and knowledge histories</td>
+<td>Clarify operator workflow before treating rollback as recovery</td>
+<td>Demonstrate end-to-end restore</td>
+<td><a href="referencias.html#packages-core-src-app-admin-routes-py"><code>packages/core/src/app/admin/routes.py</code></a></td>
+</tr>
+<tr>
+<td>TD-13</td>
+<td>Earlier post-report ontology placement corrected in DA-64</td>
+<td>Opt-in runtime</td>
+<td>Enrichment now runs before report</td>
+<td>Validate taxonomy and output in the target environment</td>
+<td>Before enabling in an operated deployment</td>
+<td><a href="referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py</code></a></td>
+</tr>
+<tr>
+<td>TD-14</td>
+<td><code>llm_credentials_master_key</code> column in <code>llm_runtime_config</code></td>
+<td>Security design</td>
+<td>Runtime config mirrored every setting</td>
+<td>Risk if populated</td>
+<td>Immediately</td>
+<td>ch. 10</td>
+</tr>
+<tr>
+<td>TD-15</td>
+<td>Kyma worker readiness and Redis secret handling require verification</td>
+<td>Ops</td>
+<td>Current manifest expands <code>REDIS_URL</code> into RQ arguments and declares no worker liveness probe</td>
+<td>Verify secret exposure, failure visibility and alerts</td>
+<td>Before managed Kyma</td>
+<td><a href="referencias.html#deploy-kyma-worker-yaml"><code>deploy/kyma/worker.yaml</code></a></td>
+</tr>
+<tr>
+<td>TD-16</td>
+<td>Resolved: <code>mcp&gt;=2.0,&lt;3</code>; ruff/uv/langchain-openai pinned (IIC-AUD-307/312/313)</td>
+<td>Build</td>
+<td>Floors set early</td>
+<td>Fresh installs can break</td>
+<td>Next lock refresh</td>
+<td>IIC-AUD-307/312</td>
+</tr>
+<tr>
+<td>TD-17</td>
+<td>CVEs closed; history purged 2026-10-21; residual GitHub-managed <code>refs/pull/*</code> accepted (IIC-AUD-204)</td>
+<td>Security</td>
+<td>—</td>
+<td>Residual refs cannot be updated by push</td>
+<td>GitHub Support purge; KMS (TD-14)</td>
+<td>IIC-AUD-203/204</td>
+</tr>
+<tr>
+<td>TD-18</td>
+<td>Docs drift fixed for IIC-AUD-207/211/212/214 (SECURITY STRIDE/digest, TCO model, README metrics, EN headers); gates cover links/symbols/env</td>
+<td>Documentation</td>
+<td>Docs grow faster than gates cover prose</td>
+<td>Credibility in reviews</td>
+<td>Before publishing externally</td>
+<td>IIC-AUD-207/211/212/214</td>
+</tr>
+<tr>
+<td>TD-19</td>
+<td>Version tags not monotonic (<code>v2.0.x</code> older than <code>v1.4.0</code>)</td>
+<td>Release</td>
+<td>Early tagging experiments</td>
+<td>Confusing provenance</td>
+<td>Next release</td>
+<td>ch. 12</td>
+</tr>
+<tr>
+<td>TD-20</td>
+<td>No image push, SBOM, signing; CD manual</td>
+<td>Delivery</td>
+<td>No production yet</td>
+<td>Manual, error-prone deploys</td>
+<td>First customer pilot</td>
+<td>ch. 12</td>
+</tr>
+<tr>
+<td>TD-21</td>
+<td>No alert rules, no central logs, no OTel context</td>
+<td>Ops</td>
+<td>Observability built for development</td>
+<td>Slow detection in production</td>
+<td>Before pilot</td>
+<td>ch. 14</td>
+</tr>
+<tr>
+<td>TD-22</td>
+<td>No retention or backup</td>
+<td>Data</td>
+<td>—</td>
+<td>Unbounded growth; data-loss risk</td>
+<td>Before pilot</td>
+<td>ch. 08, 16</td>
+</tr>
+<tr>
+<td>TD-23</td>
+<td>APIRule <code>v1beta1</code> with <code>noop</code></td>
+<td>Platform</td>
+<td>Kyma access never granted; app-level auth</td>
+<td>Migration needed anyway</td>
+<td>First Kyma deploy</td>
+<td>ch. 11</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="18-2-shortcuts-and-temporary-decisions-made-consciously">18.2 Shortcuts and temporary decisions (made consciously)</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Why it was acceptable</th>
+<th>Exit criterion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Single worker replica</td>
+<td>Volume is low; events are durable in Redis</td>
+<td>Queue backlog SLO</td>
+</tr>
+<tr>
+<td>Kyma profile without Postgres</td>
+<td>Public demo profile; avoids storing customer data</td>
+<td>Any real customer pilot</td>
+</tr>
+<tr>
+<td>Escalation thresholds as hypotheses</td>
+<td>Better to ship a transparent rule than no gate</td>
+<td>Calibration dataset</td>
+</tr>
+<tr>
+<td>Demo-mode connectors</td>
+<td>Real tenants unavailable for most vendors</td>
+<td>Tenant access per connector</td>
+</tr>
+<tr>
+<td>Gate <code>deployed_model_evaluated</code> as WARN, not FAIL</td>
+<td>Evaluating cloud models needs credentials in CI</td>
+<td>Cloud evaluation run</td>
+</tr>
+<tr>
+<td>Web search via a free DuckDuckGo endpoint</td>
+<td>Opt-in, policy-gated</td>
+<td>Enterprise search API if adopted</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="18-3-what-i-would-change-if-i-rebuilt-the-iic-today">18.3 What I would change if I rebuilt the IIC today</h2>
+<ol>
+<li><strong>Start with the incident fingerprint and deduplication.</strong> I built <em>diagnose one incident well</em> first. At scale the real problem is <em>don't diagnose the same failure 500 times</em>. A correlation key (interface + identifier + error code + time window) at intake would shape the queue, the cache, the cost model and the GraphRAG memory from day one.</li>
+<li><strong>Make the escalation signal a first-class, calibrated model from the start.</strong> I added it at DA-44 and moved it before the LLM call at DA-75. Designing the pipeline around <em>&quot;is there enough evidence to spend an LLM call?&quot;</em> from the beginning would have avoided rework, and would have produced a calibration dataset as a by-product of the verification loop.</li>
+<li><strong>Split <code>nodes.py</code> early and enforce layers with a contract.</strong> The pieces are clean (guardrails, evidence, web search, XAI); keeping them in one file was convenience that turned into review cost. I would add an import-linter contract and a type checker in week one.</li>
+<li><strong>Async-first LLM calls with real cancellation.</strong> The thread-pool + watchdog design works, but it cannot cancel a stuck call. An async gateway with cancellable HTTP clients would make timeouts exact and free slots immediately.</li>
+<li><strong>Fewer features, deeper validation.</strong> Several DAs (ontology phases, NER, rollback tables, A/B tables) landed as modules before being wired end to end. With hindsight I would require <em>&quot;exercised on the real path + validated against a real system&quot;</em> as the definition of done, which the audits ended up enforcing after the fact.</li>
+<li><strong>Treat secrets and the master key as external from day one.</strong> An external secret store and KMS-wrapped Fernet keys would have avoided both the history findings and the master-key column.</li>
+<li><strong>OpenTelemetry instead of a tracing SDK alone.</strong> Langfuse is excellent for LLM traces, but OTel context propagation would let IIC traces join CPI/ITSM traces, which is the whole point for integration incidents. Langfuse can ingest OTel.</li>
+<li><strong>Keep what worked:</strong> the deterministic-first pipeline, evidence over self-assessment, the fail-closed sovereignty policy by real origin, the single gateway, documentation tested by gates, and the DA discipline. None of these would change.</li>
+</ol>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="17-finops.html">Previous · 17 — FinOps / Cost Architecture</a><a href="19-risks-and-limitations.html">Next · 19 — Risks &amp; Limitations</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#18-1-debt-register">18.1 Debt register</a></li><li class="h2"><a href="#18-2-shortcuts-and-temporary-decisions-made-consciously">18.2 Shortcuts and temporary decisions (made consciously)</a></li><li class="h2"><a href="#18-3-what-i-would-change-if-i-rebuilt-the-iic-today">18.3 What I would change if I rebuilt the IIC today</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

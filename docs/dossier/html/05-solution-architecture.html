@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 — Solution Architecture · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="05-solution-architecture">05 — Solution Architecture</h1>
+<blockquote>
+<p><strong>Review note.</strong> The layered diagnosis design runs inside the shared core. <a href="referencias.html#docs-repository-ownership-md">Ownership and workspace resolution</a> distinguish IIC product delivery from shared-component releases.</p>
+</blockquote>
+<h2 id="5-1-architectural-style">5.1 Architectural style</h2>
+<p>IIC is a <strong>modular monolith hosting a deterministic agentic pipeline</strong>:</p>
+<ul>
+<li><strong>One deployable image, two runtime roles</strong> (API and RQ worker). There is no network hop between pipeline stages.</li>
+<li><strong>An explicit state machine</strong> (LangGraph <code>StateGraph</code> over a typed <code>CopilotState</code>) instead of an LLM deciding the control flow. The LLM is called inside <strong>one node type</strong> and only when deterministic paths are exhausted.</li>
+<li><strong>Ports and adapters at the volatile edges</strong>: connectors (<code>SAPConnector</code> ABC + registry), LLM providers (<code>BaseChatModel</code> through <a href="referencias.html#packages-core-src-app-llm-factory-py"><code>packages/core/src/app/llm/factory.py</code></a>), embeddings (<code>ollama</code> or <code>fastembed</code>), event transport (webhook, AMQP 1.0).</li>
+<li><strong>Optional infrastructure with explicit degradation</strong>: Redis, PostgreSQL, Neo4j and Langfuse behavior depends on the selected mode. Qdrant is a retrieval/readiness dependency. Covered query failures can return empty context, while readiness reports degradation. Durable review requires PostgreSQL.</li>
+</ul>
+<h3 id="why-this-style-and-not-the-alternatives">Why this style, and not the alternatives</h3>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Alternative</th>
+<th>Why it was not chosen</th>
+<th>Recorded where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Microservices</strong> (one service per stage)</td>
+<td>The stages share one request-scoped state and run sequentially in under a few seconds. Splitting them adds latency, serialisation and distributed failure modes with no independent scaling need. Scale is handled by replicating the whole API behind an HPA</td>
+<td>Dossier analysis; consistent with the single-image Kyma bundle (DA-24)</td>
+</tr>
+<tr>
+<td><strong>Autonomous LLM agent</strong> (the LLM plans which tools and steps to use)</td>
+<td>Routing, rule matching and escalation must be reproducible and auditable (DA-22, DA-44). An LLM planner makes the control flow probabilistic and multiplies cost per incident</td>
+<td>DA-22 (&quot;no LLM in classification&quot;), DA-3 (guardrails in code)</td>
+</tr>
+<tr>
+<td><strong>Pure workflow / rules engine, no AI</strong></td>
+<td>Covers known errors only. Free-text incidents and unseen combinations need language understanding. The hybrid keeps rules <strong>first</strong> and uses the LLM for the long tail</td>
+<td>DA-33 (rule engine as pre-filter)</td>
+</tr>
+<tr>
+<td><strong>SaaS AIOps or SAP AI Core-native</strong></td>
+<td>Excludes ECC on-premise and teams without a BTP AI budget, and ties the solution to one vendor</td>
+<td><code>README.md</code>, <a href="referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-2-architecture-principles">5.2 Architecture principles</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Principle</th>
+<th>Meaning in the code</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1</td>
+<td><strong>Deterministic first, probabilistic last</strong></td>
+<td>Supervisor, rules, escalation and evidence are plain code; the LLM handles only what remains</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-supervisor-py"><code>packages/core/src/app/agent/supervisor.py::classify_domain</code></a>, <a href="referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py::match_known_error</code></a>; invariants 2, 6</td>
+</tr>
+<tr>
+<td>P2</td>
+<td><strong>Evidence over self-assessment</strong></td>
+<td>Confidence is bounded by observed evidence; the LLM's self-reported confidence is never used for trust or escalation</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_assemble_evidence</code></a>; DA-15/16, invariant 4</td>
+</tr>
+<tr>
+<td>P3</td>
+<td><strong>Fail-closed for security, fail-soft for availability</strong></td>
+<td>Policy, capability registry, sovereignty and auth deny by default. Infrastructure outages degrade the feature, not the request</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-mcp-policy-py"><code>packages/core/src/app/mcp/policy.py</code></a>, <a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::PolicyViolationError</code></a> vs DA-21/65</td>
+</tr>
+<tr>
+<td>P4</td>
+<td><strong>A single choke point for every LLM call</strong></td>
+<td>Every inference goes through <code>invoke_via_gateway</code> (policy, budget, circuit, metering, audit)</td>
+<td>✅ invariant 3</td>
+</tr>
+<tr>
+<td>P5</td>
+<td><strong>SAP is one connector among equals</strong></td>
+<td>Domain = configuration (YAML skills), not hardcoded SAP branches</td>
+<td>✅ <a href="referencias.html#packages-core-data-skills-diagnose-incident-yaml"><code>packages/core/data/skills/diagnose_incident.yaml</code></a>; DA-22/59/63</td>
+</tr>
+<tr>
+<td>P6</td>
+<td><strong>Capability by real origin, not label</strong></td>
+<td>Routing and sovereignty use the provider's real URL</td>
+<td>✅ DA-43/45, invariant 9</td>
+</tr>
+<tr>
+<td>P7</td>
+<td><strong>Clone and run</strong></td>
+<td>Works with Python + Qdrant only; everything else is opt-in</td>
+<td>✅ <code>README.md</code> Quickstart; NFR-16</td>
+</tr>
+<tr>
+<td>P8</td>
+<td><strong>Documentation is tested</strong></td>
+<td>Quality gates fail the build when docs, DAs, env vars or diagrams drift from the code</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-evaluation-gates-py"><code>packages/core/src/app/evaluation/gates.py</code></a>; DA-51</td>
+</tr>
+<tr>
+<td>P9</td>
+<td><strong>Distinguish transport failure from application error</strong></td>
+<td>Fallback only on transport failure; bugs and invalid output always propagate</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-llm-factory-py"><code>packages/core/src/app/llm/factory.py::TRANSPORT_FAILURE_EXCEPTIONS</code></a>, <a href="referencias.html#packages-core-src-app-llm-failures-py"><code>packages/core/src/app/llm/failures.py::classify_failure</code></a>; DA-20/68</td>
+</tr>
+<tr>
+<td>P10</td>
+<td><strong>Recommend, don't act</strong></td>
+<td>No write tools; any future write tool needs a registry entry, a risk level and approval</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-mcp-policy-py"><code>packages/core/src/app/mcp/policy.py</code></a>; DA-27</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-3-building-blocks">5.3 Building blocks</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Responsibility</th>
+<th>Key modules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Channel adapters</strong></td>
+<td>Translate REST, CloudEvents, AMQP 1.0, MCP and A2A into one <code>IncidentRequest</code></td>
+<td><a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a>, <a href="referencias.html#packages-core-src-app-events"><code>packages/core/src/app/events/</code></a>, <a href="referencias.html#packages-core-src-app-mcp-server-py"><code>packages/core/src/app/mcp/server.py</code></a>, <a href="referencias.html#packages-core-src-app-a2a"><code>packages/core/src/app/a2a/</code></a></td>
+</tr>
+<tr>
+<td><strong>Orchestrator</strong></td>
+<td>Admission control, timeout, graph execution, response assembly, persistence</td>
+<td><a href="referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py::run_diagnosis</code></a></td>
+</tr>
+<tr>
+<td><strong>Domain router</strong></td>
+<td>Deterministic domain classification from the skill registry</td>
+<td><a href="referencias.html#packages-core-src-app-agent-supervisor-py"><code>packages/core/src/app/agent/supervisor.py</code></a>, <a href="referencias.html#packages-core-src-app-mcp-skill-registry-py"><code>packages/core/src/app/mcp/skill_registry.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Fact layer</strong></td>
+<td>Read-only connectors with circuit breaker, token cache, identifier validation</td>
+<td><a href="referencias.html#packages-core-src-app-connectors"><code>packages/core/src/app/connectors/</code></a></td>
+</tr>
+<tr>
+<td><strong>Knowledge layer</strong></td>
+<td>Hybrid retrieval, reranking, reference fallback, ingestion, GraphRAG, taxonomy</td>
+<td><a href="referencias.html#packages-core-src-app-rag"><code>packages/core/src/app/rag/</code></a>, <a href="referencias.html#packages-core-src-app-ontology"><code>packages/core/src/app/ontology/</code></a></td>
+</tr>
+<tr>
+<td><strong>Reasoning layer</strong></td>
+<td>Rule engine, ReAct diagnosis, personas, versioned prompt</td>
+<td><a href="referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py</code></a>, <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py</code></a>, <a href="referencias.html#packages-core-src-app-agent-prompts-py"><code>packages/core/src/app/agent/prompts.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Trust layer</strong></td>
+<td>Guardrails, evidence assembly, two confidences, escalation, HITL, XAI explanation</td>
+<td><a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py</code></a>, <a href="referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py</code></a></td>
+</tr>
+<tr>
+<td><strong>AI control plane</strong></td>
+<td>Sensitivity, sovereignty, policy engine, budget, failover, metering</td>
+<td><a href="referencias.html#packages-core-src-app-llm"><code>packages/core/src/app/llm/</code></a></td>
+</tr>
+<tr>
+<td><strong>Governance &amp; admin</strong></td>
+<td>Model/credential registry, systems catalogue, users, web-search sources, knowledge versions, compliance export</td>
+<td><a href="referencias.html#packages-core-src-app-admin"><code>packages/core/src/app/admin/</code></a></td>
+</tr>
+<tr>
+<td><strong>Observability</strong></td>
+<td>Langfuse spans, Prometheus metrics, Grafana dashboards, reports</td>
+<td><a href="referencias.html#packages-core-src-app-metrics-py"><code>packages/core/src/app/metrics.py</code></a>, <a href="referencias.html#deploy-grafana"><code>deploy/grafana/</code></a>, <a href="referencias.html#scripts-generate-reports-py"><code>scripts/generate_reports.py</code></a></td>
+</tr>
+<tr>
+<td><strong>Contract monitoring</strong></td>
+<td>OData <code>$metadata</code> drift detection</td>
+<td><a href="referencias.html#packages-core-src-app-contracts"><code>packages/core/src/app/contracts/</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-4-quality-attribute-scenarios">5.4 Quality-attribute scenarios</h2>
+<p>Written in the ATAM form <em>source → stimulus → response → measure</em>. &quot;Measure&quot; cites the test or evidence that demonstrates it.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>QA</th>
+<th>Stimulus</th>
+<th>Expected response</th>
+<th>Measure / evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Availability</td>
+<td>Qdrant goes down during a diagnosis</td>
+<td>Retrieval returns <code>[]</code>, rules still answer, the response is produced in degraded mode</td>
+<td><a href="referencias.html#tests-test-da65-rag-degradation-py"><code>tests/test_da65_rag_degradation.py</code></a></td>
+</tr>
+<tr>
+<td>Availability</td>
+<td>Local Ollama unreachable, data <code>public</code></td>
+<td>Circuit opens, next eligible provider answers</td>
+<td><a href="referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py::test_public_data_falls_back_to_cloud_on_transport_failure</code></a></td>
+</tr>
+<tr>
+<td>Security / sovereignty</td>
+<td>Ollama down, data from a real connector (<code>confidential</code>), only cloud configured</td>
+<td>Request fails with <code>PolicyViolationError</code>; nothing is sent to the cloud</td>
+<td><a href="referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py::test_confidential_data_with_only_cloud_configured_raises_policy_violation</code></a></td>
+</tr>
+<tr>
+<td>Integrity of answers</td>
+<td>LLM cites a document it never received</td>
+<td><code>matched_source</code> nulled, confidence capped at 0.3, escalation <code>abstained</code></td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc02_fonte_inventada_pelo_llm_e_descartada</code></a></td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>Known IDoc 51 error</td>
+<td>Diagnosis returned with zero LLM calls</td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc01_idoc_51_resolvido_pelo_rule_engine</code></a></td>
+</tr>
+<tr>
+<td>Reliability (events)</td>
+<td>The same CloudEvent is delivered twice</td>
+<td>One diagnosis</td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc07_webhook_cloudevents</code></a>, <a href="referencias.html#tests-test-idempotency-py"><code>tests/test_idempotency.py</code></a></td>
+</tr>
+<tr>
+<td>Overload</td>
+<td>More than 4 concurrent diagnoses per process</td>
+<td>Extra requests rejected with 503 + <code>Retry-After</code> instead of piling up</td>
+<td><a href="referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py</code></a> (<code>_graph_invoke_semaphore</code>), <a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a></td>
+</tr>
+<tr>
+<td>Scalability</td>
+<td>CPU above 70 %</td>
+<td>HPA adds replicas; state is shared through Redis</td>
+<td>📏 k3d: 1→2 replicas at 398 %/70 %</td>
+</tr>
+<tr>
+<td>Maintainability</td>
+<td>A developer changes prompt text</td>
+<td>Gate <code>prompt_digest_measured</code> fails until promptfoo is re-baselined</td>
+<td>DA-53, invariant 20</td>
+</tr>
+<tr>
+<td>Extensibility</td>
+<td>A new connector is added</td>
+<td>Gate <code>connector_reachable</code> fails until all 9 surfaces are wired</td>
+<td>DA-59, invariant 23</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-5-capability-switches-feature-flags">5.5 Capability switches (feature flags)</h2>
+<p>Default values come from <a href="referencias.html#packages-core-src-app-config-py"><code>packages/core/src/app/config.py</code></a>. &quot;Kyma&quot; is <a href="referencias.html#deploy-kyma-configmap-yaml"><code>deploy/kyma/configmap.yaml</code></a>.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Default</th>
+<th>Kyma</th>
+<th>Effect</th>
+<th>Maturity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RULE_ENGINE_ENABLED</code></td>
+<td><code>true</code></td>
+<td>—</td>
+<td>Deterministic pre-filter</td>
+<td>Implemented; validate per deployment</td>
+</tr>
+<tr>
+<td><code>LLM_PROVIDER</code> / <code>LLM_FALLBACK_PROVIDER</code></td>
+<td><code>ollama</code> / empty</td>
+<td><code>openai</code> / <code>azure_openai</code></td>
+<td>Primary and fallback inference</td>
+<td>Implemented; validate per deployment</td>
+</tr>
+<tr>
+<td><code>SENSITIVITY_DEFAULT</code></td>
+<td><code>confidential</code></td>
+<td>(default)</td>
+<td>Untagged text treated as confidential</td>
+<td>Implemented; validate per deployment</td>
+</tr>
+<tr>
+<td><code>DATA_SOVEREIGNTY_MODE</code></td>
+<td><code>strict</code></td>
+<td><code>cloud_with_dlp</code></td>
+<td>Whether redacted confidential data may reach allowlisted cloud</td>
+<td>Implemented; validate per deployment</td>
+</tr>
+<tr>
+<td><code>REFERENCE_LIBRARY_FALLBACK_ENABLED</code></td>
+<td><code>true</code></td>
+<td><code>false</code></td>
+<td>Third-party manuals as floor tier (licensing)</td>
+<td>Ready; threshold needs re-measurement</td>
+</tr>
+<tr>
+<td><code>EMBEDDING_BACKEND</code></td>
+<td><code>ollama</code></td>
+<td><code>fastembed</code></td>
+<td>768-d <code>nomic-embed-text</code> vs 384-d <code>bge-small-en-v1.5</code> (needs re-ingest)</td>
+<td>Ready; identity guard (DA-45)</td>
+</tr>
+<tr>
+<td><code>WEB_SEARCH_ENABLED</code> / <code>WEB_SEARCH_POLICY</code></td>
+<td><code>false</code> / <code>approved</code></td>
+<td><code>true</code> / <code>public_only</code></td>
+<td>ReAct web tool: <code>approved</code> = approved sites only; <code>public_only</code> = only when no confidential data is in the state</td>
+<td>Opt-in</td>
+</tr>
+<tr>
+<td><code>GRAPH_RAG_ENABLED</code></td>
+<td><code>false</code></td>
+<td><code>false</code></td>
+<td>Neo4j history in and out</td>
+<td>Opt-in; CI smoke only</td>
+</tr>
+<tr>
+<td><code>CHECKPOINTING_ENABLED</code></td>
+<td><code>false</code></td>
+<td>—</td>
+<td>Durable graph state, real HITL pause</td>
+<td>Opt-in</td>
+</tr>
+<tr>
+<td><code>ONTOLOGY_ENRICHMENT_ENABLED</code></td>
+<td><code>false</code></td>
+<td>—</td>
+<td>Adds enrichment before the report</td>
+<td>Opt-in; verify the target taxonomy and environment</td>
+</tr>
+<tr>
+<td><code>LLM_REGISTRY_DB</code></td>
+<td><code>false</code></td>
+<td>—</td>
+<td>Models and credentials from Postgres instead of <code>.env</code></td>
+<td>Opt-in (requires DB)</td>
+</tr>
+<tr>
+<td><code>REQUIRE_AUTH</code></td>
+<td><code>false</code></td>
+<td><code>true</code></td>
+<td>Refuse to start without explicit keys (no ephemeral keys)</td>
+<td>Must be <code>true</code> outside dev</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-6-cross-cutting-concerns-map">5.6 Cross-cutting concerns map</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Where it is handled</th>
+<th>DA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Authentication</td>
+<td><a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py::verify_session_or_api_key</code></a>, <a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py::verify_event_mesh_api_key</code></a>, <a href="referencias.html#packages-core-src-app-admin-security-py"><code>packages/core/src/app/admin/security.py::verify_admin_key</code></a>, <a href="referencias.html#packages-core-src-app-auth-py"><code>packages/core/src/app/auth.py</code></a></td>
+<td>18, 54</td>
+</tr>
+<tr>
+<td>Brute force and revocation</td>
+<td><a href="referencias.html#packages-core-src-app-auth-guard-py"><code>packages/core/src/app/auth_guard.py</code></a> (Redis-backed failure counters, session revocation)</td>
+<td>54, 55</td>
+</tr>
+<tr>
+<td>Rate limiting</td>
+<td><code>slowapi</code> with identity-based keys (<a href="referencias.html#packages-core-src-app-rate-limit-py"><code>packages/core/src/app/rate_limit.py</code></a>): 10/min on diagnosis surfaces, 5/min on auth endpoints</td>
+<td>P1.3 review</td>
+</tr>
+<tr>
+<td>Input hardening</td>
+<td>Pydantic limits, <code>sanitize_untrusted_input</code>, identifier charset validation</td>
+<td>30, 52</td>
+</tr>
+<tr>
+<td>PII</td>
+<td><a href="referencias.html#packages-core-src-app-redaction-py"><code>packages/core/src/app/redaction.py</code></a></td>
+<td>30, 80</td>
+</tr>
+<tr>
+<td>Secrets at rest</td>
+<td><a href="referencias.html#packages-core-src-app-admin-crypto-py"><code>packages/core/src/app/admin/crypto.py</code></a> (Fernet)</td>
+<td>47, 60</td>
+</tr>
+<tr>
+<td>Resilience</td>
+<td><a href="referencias.html#packages-core-src-app-circuit-breaker-py"><code>packages/core/src/app/circuit_breaker.py</code></a> (Redis or memory), failure taxonomy, hybrid fallback</td>
+<td>20, 41, 68</td>
+</tr>
+<tr>
+<td>Observability</td>
+<td>Langfuse spans (<code>observe_span</code>), Prometheus, Grafana, <code>trace_id</code> in the response</td>
+<td>70</td>
+</tr>
+<tr>
+<td>Internationalisation</td>
+<td><a href="referencias.html#packages-core-src-app-i18n"><code>packages/core/src/app/i18n/</code></a>, <code>IncidentRequest.locale</code></td>
+<td>73, 74</td>
+</tr>
+<tr>
+<td>Explainability</td>
+<td><code>explanation</code> field (XAI), <code>ai_warning</code></td>
+<td>76, 83</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="04-architecture-vision.html">Previous · 04 — Architecture Vision</a><a href="06-software-architecture.html">Next · 06 — Software Architecture</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#5-1-architectural-style">5.1 Architectural style</a></li><li class="h3"><a href="#why-this-style-and-not-the-alternatives">Why this style, and not the alternatives</a></li><li class="h2"><a href="#5-2-architecture-principles">5.2 Architecture principles</a></li><li class="h2"><a href="#5-3-building-blocks">5.3 Building blocks</a></li><li class="h2"><a href="#5-4-quality-attribute-scenarios">5.4 Quality-attribute scenarios</a></li><li class="h2"><a href="#5-5-capability-switches-feature-flags">5.5 Capability switches (feature flags)</a></li><li class="h2"><a href="#5-6-cross-cutting-concerns-map">5.6 Cross-cutting concerns map</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

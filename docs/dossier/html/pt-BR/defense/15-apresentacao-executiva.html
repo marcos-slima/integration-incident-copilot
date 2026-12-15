@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apresentação Executiva — Roteiro de 10–15 Minutos · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/15-executive-presentation.html">English</a></div><article><h1 id="apresentacao-executiva-roteiro-de-10-15-minutos">Apresentação Executiva — Roteiro de 10–15 Minutos</h1>
+<p>Doze slides, cerca de um minuto cada, mais três minutos para perguntas. Cada slide traz a <strong>mensagem</strong> (a frase que precisa ficar), o <strong>conteúdo</strong> e as <strong>notas do apresentador</strong>. Os diagramas reaproveitam as visões Mermaid do dossiê. Uma versão em slides (em inglês) foi publicada como deck; este roteiro serve para apresentar em português.</p>
+<hr />
+<h2 id="1-problema-1-min">1. Problema (1 min)</h2>
+<p><strong>Mensagem:</strong> incidentes de integração são os chamados mais caros, porque ninguém é dono do espaço entre os sistemas.</p>
+<p><strong>Conteúdo:</strong></p>
+<ul>
+<li>Uma falha, três donos: emissor, middleware, receptor.</li>
+<li>Evidência espalhada: monitor de mensagens, chamado no ITSM, logs, wiki, a memória de um sênior.</li>
+<li>Os mesmos erros rediagnosticados: credenciais expiradas, IDoc 51, esgotamento de pool, mudança de contrato.</li>
+</ul>
+<p><strong>Notas:</strong> abra com um caso concreto. &quot;Um pedido do Salesforce não chega ao S/4. Chamado no ServiceNow, log no CPI, timeout no OData. Quem olha primeiro, e onde?&quot;</p>
+<h2 id="2-oportunidade-1-min">2. Oportunidade (1 min)</h2>
+<p><strong>Mensagem:</strong> a IA pode encurtar o diagnóstico, mas só se for confiável, governada e acessível fora do SAP AI Core.</p>
+<p><strong>Conteúdo:</strong> a IA nativa SAP pressupõe BTP + AI Core + HANA Cloud. Chatbots genéricos não têm fatos do sistema nem controle de dados.</p>
+<p><strong>Notas:</strong> no Brasil, muitos clientes ainda estão em ECC on-premise ou sem orçamento de BTP para IA; é exatamente esse o público.</p>
+<h2 id="3-solucao-1-min">3. Solução (1 min)</h2>
+<p><strong>Mensagem:</strong> o IIC devolve causa raiz, próximos passos e a evidência por trás deles, dizendo quanto confiar em cada fonte.</p>
+<p><strong>Conteúdo:</strong> cinco canais de entrada (UI, REST, eventos, MCP, A2A) → fatos + conhecimento + regras + IA limitada → resposta com fontes, níveis de confiança e duas confianças.</p>
+<p><strong>Notas:</strong> mostre o print do IDoc 51 do README: respondido por uma regra, zero chamadas ao LLM.</p>
+<h2 id="4-arquitetura-1-5-min">4. Arquitetura (1,5 min)</h2>
+<p><strong>Mensagem:</strong> um pipeline determinístico com a IA confinada a um único passo.</p>
+<p><strong>Conteúdo:</strong> diagrama do cap. 01: supervisor → conector → RAG híbrido → regras → (checagem de evidência) → LLM via gateway → guardrails → relatório. Uma imagem, pronta para o Kyma.</p>
+<p><strong>Notas:</strong> &quot;Tudo o que precisa ser idêntico a cada repetição é código. O LLM escreve a explicação.&quot;</p>
+<h2 id="5-arquitetura-de-ia-1-5-min">5. Arquitetura de IA (1,5 min)</h2>
+<p><strong>Mensagem:</strong> evidência em vez de autoavaliação.</p>
+<p><strong>Conteúdo:</strong></p>
+<ul>
+<li>Regras primeiro (28).</li>
+<li>Evidência fraca → pessoa <strong>antes</strong> de qualquer chamada ao LLM.</li>
+<li>RAG híbrido + reranker multilíngue; contexto top-1.</li>
+<li>Confiança limitada pela evidência; fontes inventadas descartadas.</li>
+<li>Modelo escolhido no pipeline real (17/17); falha reproduzível num caso crítico desclassifica o modelo.</li>
+</ul>
+<p><strong>Notas:</strong> conte a história do qwen3.6 em duas frases: rejeitado uma vez, adotado depois que o pipeline evoluiu. O mesmo método nas duas vezes.</p>
+<h2 id="6-arquitetura-de-integracao-1-min">6. Arquitetura de integração (1 min)</h2>
+<p><strong>Mensagem:</strong> multi-fornecedor por desenho, nativo SAP onde importa.</p>
+<p><strong>Conteúdo:</strong> 10 conectores (CPI, RFC, PO, CAP, SFSF, APIM, Ariba, ServiceNow, Salesforce, Workday); CloudEvents + AMQP 1.0 para o SAP Event Mesh; consumidores idempotentes; detecção de drift de contrato OData; A2A + MCP para agentes no estilo do Joule.</p>
+<h2 id="7-seguranca-1-min">7. Segurança (1 min)</h2>
+<p><strong>Mensagem:</strong> confidencial por padrão; o dado só vai para onde a política permite, decidido pelo endpoint real.</p>
+<p><strong>Conteúdo:</strong> soberania pela origem real, fail-closed; redação de dados pessoais antes de prompts e traces; criptografia em repouso; ferramentas somente leitura; credencial por superfície.</p>
+<p><strong>Notas:</strong> mostre o <code>GET /llm/policy</code>: &quot;a política é auditável por uma API&quot;. Para público brasileiro, ligue isso à LGPD: dado pessoal não vai para prompt nem para trace.</p>
+<h2 id="8-devops-1-min">8. DevOps (1 min)</h2>
+<p><strong>Mensagem:</strong> a qualidade é imposta por máquinas.</p>
+<p><strong>Conteúdo:</strong> cerca de 1,94 mil testes, 84 % de cobertura; 24 quality gates que transformam afirmações da documentação e das medições em falhas de build; Qdrant, Neo4j e Postgres reais no CI; pacote Kubernetes validado no k3d.</p>
+<h2 id="9-valor-de-negocio-1-min">9. Valor de negócio (1 min)</h2>
+<p><strong>Mensagem:</strong> diagnóstico mais rápido de erros recorrentes, adoção governada de IA, conhecimento retido, mensurável desde o primeiro dia.</p>
+<p><strong>Conteúdo:</strong> KPIs já instrumentados: latência, deflexão, taxa de respostas fundamentadas, acurácia verificada, custo por incidente. Plano de piloto: 4–6 semanas de linha de base, depois comparação.</p>
+<p><strong>Notas:</strong> seja explícito: &quot;Os mecanismos estão comprovados; o valor de negócio precisa de um piloto. É assim que mediríamos.&quot;</p>
+<h2 id="10-decisoes-de-arquitetura-1-min">10. Decisões de arquitetura (1 min)</h2>
+<p><strong>Mensagem:</strong> toda escolha importante é uma decisão registrada e revisitável.</p>
+<p><strong>Conteúdo:</strong> ~90 DAs → 21 ADRs; três exemplos:</p>
+<ul>
+<li>Threshold movido para depois do reranker.</li>
+<li>Soberania passou do rótulo do provider para a origem real.</li>
+<li>Revisão humana movida para antes da chamada ao LLM.</li>
+</ul>
+<h2 id="11-limitacoes-1-min">11. Limitações (1 min)</h2>
+<p><strong>Mensagem:</strong> isto é o que ainda não está comprovado, e o plano.</p>
+<p><strong>Conteúdo:</strong> ainda não roda no Kyma; modelo de produção não avaliado; sem backups nem alertas; 6 de 10 conectores sem validação em ambiente real; segredos no histórico purgeados em 2026-10-21 (refs de PR residuais aceites); sem teste de carga.</p>
+<p><strong>Notas:</strong> dizer isso você mesmo é o momento de credibilidade da apresentação.</p>
+<h2 id="12-evolucao-1-min">12. Evolução (1 min)</h2>
+<p><strong>Mensagem:</strong> de copiloto de diagnóstico a plataforma de agentes para operação de integração, governada em cada passo.</p>
+<p><strong>Conteúdo:</strong> Curto prazo: Kyma, avaliação, prontidão operacional. Médio prazo: deduplicação de incidentes, escalonamento calibrado, memória de causas verificadas, Cloud ALM como fonte, registro no Joule/Agent Hub. Alvo: remediação governada com aprovação, sinais preditivos.</p>
+<hr />
+<h2 id="frase-de-encerramento">Frase de encerramento</h2>
+<blockquote>
+<p>&quot;O IIC não pede que você confie na IA. Ele mostra a evidência, diz quanto confiar nela, e chama uma pessoa quando a evidência não basta.&quot;</p>
+</blockquote>
+<h2 id="perguntas-provaveis-no-momento-de-q-a">Perguntas prováveis no momento de Q&amp;A</h2>
+<p>P1.3 (valor) · P2.2 (por que essa arquitetura) · P5.4 (alucinação) · P7.1 (proteção de dados) · P11.6 (escala) · P11.8 (o que você mudaria).</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="14-avaliacao-maturidade.html">Anterior · Avaliação de Maturidade da Arquitetura</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>Nesta página</h2><ul><li class="h2"><a href="#1-problema-1-min">1. Problema (1 min)</a></li><li class="h2"><a href="#2-oportunidade-1-min">2. Oportunidade (1 min)</a></li><li class="h2"><a href="#3-solucao-1-min">3. Solução (1 min)</a></li><li class="h2"><a href="#4-arquitetura-1-5-min">4. Arquitetura (1,5 min)</a></li><li class="h2"><a href="#5-arquitetura-de-ia-1-5-min">5. Arquitetura de IA (1,5 min)</a></li><li class="h2"><a href="#6-arquitetura-de-integracao-1-min">6. Arquitetura de integração (1 min)</a></li><li class="h2"><a href="#7-seguranca-1-min">7. Segurança (1 min)</a></li><li class="h2"><a href="#8-devops-1-min">8. DevOps (1 min)</a></li><li class="h2"><a href="#9-valor-de-negocio-1-min">9. Valor de negócio (1 min)</a></li><li class="h2"><a href="#10-decisoes-de-arquitetura-1-min">10. Decisões de arquitetura (1 min)</a></li><li class="h2"><a href="#11-limitacoes-1-min">11. Limitações (1 min)</a></li><li class="h2"><a href="#12-evolucao-1-min">12. Evolução (1 min)</a></li><li class="h2"><a href="#frase-de-encerramento">Frase de encerramento</a></li><li class="h2"><a href="#perguntas-provaveis-no-momento-de-q-a">Perguntas prováveis no momento de Q&amp;A</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IIC — Architecture &amp; Engineering Dossier · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="iic-architecture-engineering-dossier">IIC — Architecture &amp; Engineering Dossier</h1>
+<blockquote>
+<p><strong>Purpose.</strong> Make the architecture of the Integration Incident Copilot (IIC) <strong>explicit, traceable and defensible</strong>. The dossier answers <em>what was built</em> and, more importantly, <em>why it was built this way</em>. Every relevant claim points to code, configuration, a test, a measurement or a recorded decision (DA).</p>
+</blockquote>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Product</td>
+<td>Integration Incident Copilot (<a href="referencias.html#pyproject-toml"><code>pyproject.toml</code></a> → <code>integration-incident-copilot</code> v1.4.0, MIT)</td>
+</tr>
+<tr>
+<td>Evidence baseline</td>
+<td>Reviewed local branch <code>feat/dfe-runtime-existing-kb</code> at <code>e57e42f8c654d25b28ae18cd4aa9a8a1672dc42b</code>, including relevant local edits. October R5 and earlier measurements keep their historical baseline.</td>
+</tr>
+<tr>
+<td>Author / architect</td>
+<td>Marcos Silva Lima</td>
+</tr>
+<tr>
+<td>Language</td>
+<td>English (product language). The Portuguese decision log <a href="referencias.html#docs-decisoes-de-arquitetura-md"><code>docs/DECISOES_DE_ARQUITETURA.md</code></a> remains the primary source of DA prose</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>21 chapters, 21 thematic ADRs, an EN/PT-BR defense guide and EN/PT-BR presentation sources.</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="index.html">Open the local HTML index</a> · <a href="REVISAO.html">Review register</a></p>
+<h2 id="reading-guide">Reading guide</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Chapter</th>
+<th>Answers</th>
+<th>Audience</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01</td>
+<td><a href="01-executive-summary.html">Executive Summary</a></td>
+<td>What is IIC, why it matters, where it stands</td>
+<td>CxO, recruiters, clients</td>
+</tr>
+<tr>
+<td>02</td>
+<td><a href="02-business-context.html">Business Context</a></td>
+<td>Who uses it, for what, how value is measured</td>
+<td>CxO, EA, clients</td>
+</tr>
+<tr>
+<td>03</td>
+<td><a href="03-problem-and-requirements.html">Problem &amp; Requirements</a></td>
+<td>Problem, use cases, functional and non-functional requirements</td>
+<td>EA, SA</td>
+</tr>
+<tr>
+<td>04</td>
+<td><a href="04-architecture-vision.html">Architecture Vision</a></td>
+<td>Context, C4 (L1–L3 + code map), runtime, deployment, data flow</td>
+<td>All architects</td>
+</tr>
+<tr>
+<td>05</td>
+<td><a href="05-solution-architecture.html">Solution Architecture</a></td>
+<td>Style, principles, building blocks, quality scenarios, feature flags</td>
+<td>SA, EA</td>
+</tr>
+<tr>
+<td>06</td>
+<td><a href="06-software-architecture.html">Software Architecture</a></td>
+<td>Components, source tree, patterns, why the code is shaped like this</td>
+<td>Software architects, developers</td>
+</tr>
+<tr>
+<td>07</td>
+<td><a href="07-integration-architecture.html">Integration Architecture</a></td>
+<td>Inbound/outbound interfaces, resilience patterns, SAP positioning</td>
+<td>Integration architects</td>
+</tr>
+<tr>
+<td>08</td>
+<td><a href="08-data-architecture.html">Data Architecture</a></td>
+<td>Datastores, schemas, vector/graph stores, protection, retention</td>
+<td>Data/cloud architects</td>
+</tr>
+<tr>
+<td>09</td>
+<td><a href="09-ai-architecture.html">AI Architecture</a></td>
+<td>LLM, RAG, agents, guardrails, evaluation, deterministic vs probabilistic</td>
+<td>AI architects</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="10-security-architecture.html">Security Architecture</a></td>
+<td>Threat model, identity, authorization, secrets, open findings</td>
+<td>Security architects</td>
+</tr>
+<tr>
+<td>11</td>
+<td><a href="11-cloud-and-infrastructure.html">Cloud &amp; Infrastructure</a></td>
+<td>Environments, compute, networking, managed services, IaC status</td>
+<td>Cloud/platform architects</td>
+</tr>
+<tr>
+<td>12</td>
+<td><a href="12-devops-and-cicd.html">DevOps &amp; CI/CD</a></td>
+<td>Source control, pipelines, quality gates, release, deploy, rollback</td>
+<td>DevOps/platform engineers</td>
+</tr>
+<tr>
+<td>13</td>
+<td><a href="13-testing-strategy.html">Testing Strategy</a></td>
+<td>Test pyramid, test types, AI evaluation, gaps</td>
+<td>Developers, QA, AI architects</td>
+</tr>
+<tr>
+<td>14</td>
+<td><a href="14-observability-and-operations.html">Observability &amp; Operations</a></td>
+<td>Logs, metrics, traces, dashboards, SLOs, alerts, runbooks</td>
+<td>SRE / operations</td>
+</tr>
+<tr>
+<td>15</td>
+<td><a href="15-performance-and-scalability.html">Performance &amp; Scalability</a></td>
+<td>Latency budget, bottlenecks, 10×/100×/1000×</td>
+<td>Architects, CTO</td>
+</tr>
+<tr>
+<td>16</td>
+<td><a href="16-resilience.html">Resilience</a></td>
+<td>Failure modes, degradation, SPOFs, DR</td>
+<td>Architects, SRE</td>
+</tr>
+<tr>
+<td>17</td>
+<td><a href="17-finops.html">FinOps</a></td>
+<td>Cost model, controls, local vs cloud vs AI Core</td>
+<td>CIO, FinOps</td>
+</tr>
+<tr>
+<td>18</td>
+<td><a href="18-technical-debt.html">Technical Debt</a></td>
+<td>Debt register, shortcuts, &quot;what I would change&quot;</td>
+<td>All</td>
+</tr>
+<tr>
+<td>19</td>
+<td><a href="19-risks-and-limitations.html">Risks &amp; Limitations</a></td>
+<td>Risk register, dependencies, model/infra limits</td>
+<td>CxO, EA</td>
+</tr>
+<tr>
+<td>20</td>
+<td><a href="20-evolution-roadmap.html">Evolution Roadmap</a></td>
+<td>Near/mid/target, candidate evolutions</td>
+<td>CxO, EA</td>
+</tr>
+<tr>
+<td>21</td>
+<td><a href="21-traceability-matrix.html">Traceability Matrix</a></td>
+<td>Requirement → decision → code → test → runtime</td>
+<td>All</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="architecture-decision-records">Architecture Decision Records</h2>
+<p>The 21 thematic ADRs are in <a href="adr/README.html"><code>adr/</code></a>. They consolidate the DA log, and the catalogue includes a DA → ADR map.</p>
+<h2 id="architect-interview-architecture-defense-guide">Architect Interview &amp; Architecture Defense Guide</h2>
+<p><a href="defense/README.html"><code>defense/</code></a> contains the question bank (Levels 1–10, with short and deep answers, rationale, trade-offs, alternatives, evidence and follow-ups), the Architecture Defense Matrix, the Red Team review, the Maturity Assessment and the executive presentation talk track. A Portuguese (pt-BR) version for interviews in Brazil is in <a href="pt-BR/defense/README.html"><code>pt-BR/defense/</code></a>.</p>
+<h2 id="executive-presentation-deck-sources">Executive presentation (deck sources)</h2>
+<p><a href="presentation/README.html"><code>presentation/</code></a> holds the versioned sources of the slide decks (EN and pt-BR). The local HTML edition renders both decks in the order recorded by their manifests.</p>
+<h2 id="evidence-conventions">Evidence conventions</h2>
+<p>The dossier applies the <strong>Architecture as Evidence</strong> chain:</p>
+<p><code>Business Requirement → Decision (DA) → Component → Technology → Configuration → Code → Test → Deployment → Runtime evidence</code></p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Meaning</th>
+<th>Typical source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>✅ <strong>Verified</strong></td>
+<td>Read in the code at the baseline commit</td>
+<td><code>path/file.py::symbol</code></td>
+</tr>
+<tr>
+<td>📏 <strong>Measured</strong></td>
+<td>Produced by a test, benchmark or real run, with a dated source</td>
+<td><code>tests/…</code>, <code>data/eval/…</code>, <a href="referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a></td>
+</tr>
+<tr>
+<td>📄 <strong>Documented</strong></td>
+<td>Stated in a recorded decision or document, not re-measured here</td>
+<td><code>DA-nn</code>, <code>docs/…</code></td>
+</tr>
+<tr>
+<td>⚠️ <strong>Gap</strong></td>
+<td>Not implemented, not validated against a real system, or only an assumption</td>
+<td>named explicitly</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rules followed while writing:</p>
+<ol>
+<li><strong>The code wins.</strong> When a document and the code differ, the code was used and the divergence is flagged.</li>
+<li><strong>Evidence scope.</strong> Describe implementation and configuration from the source, tests at the level exercised, and real-environment results only for the operation documented. List optional features and note when their verification remains pending.</li>
+<li><strong>DA numbers are the decision IDs.</strong> The 21 thematic ADRs consolidate the DAs; they do not replace them.</li>
+</ol>
+<h2 id="where-the-primary-evidence-lives">Where the primary evidence lives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Evidence</th>
+<th>Location</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decision log (prose, PT)</td>
+<td><a href="referencias.html#docs-decisoes-de-arquitetura-md"><code>docs/DECISOES_DE_ARQUITETURA.md</code></a>, index in <a href="referencias.html#claude-md"><code>CLAUDE.md</code></a></td>
+</tr>
+<tr>
+<td>Current technical view</td>
+<td><a href="referencias.html#docs-architecture-md"><code>docs/ARCHITECTURE.md</code></a> (PT, source), <a href="referencias.html#docs-en-architecture-md"><code>docs/en/ARCHITECTURE.md</code></a> (EN, translated at <code>812800c</code>)</td>
+</tr>
+<tr>
+<td>Use cases with measured numbers</td>
+<td><a href="referencias.html#docs-casos-de-uso-md"><code>docs/CASOS_DE_USO.md</code></a>, backed by <a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py</code></a></td>
+</tr>
+<tr>
+<td>Quality gates</td>
+<td><a href="referencias.html#scripts-quality-gate-py"><code>scripts/quality_gate.py</code></a>, <a href="referencias.html#packages-core-src-app-evaluation-gates-py"><code>packages/core/src/app/evaluation/gates.py</code></a>, <a href="referencias.html#docs-quality-gates-md"><code>docs/QUALITY_GATES.md</code></a></td>
+</tr>
+<tr>
+<td>Kubernetes run</td>
+<td><a href="referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a></td>
+</tr>
+<tr>
+<td>Independent audits</td>
+<td><code>~/Documents/Integration-incident-copilot-Claude-Documents/AUDITORIA_TECNICA_IIC_2026-10-2*_R*.md</code> (R1–R5)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The <a href="referencias.html#docs-repository-ownership-md">ownership matrix</a> explains the split between IIC, Copilot Platform and FISC. The IIC compatibility checkout still resolves shared packages through local workspaces. See <a href="referencias.html#docs-ci-produtos-md">CI by product</a>.</p>
+</article></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#reading-guide">Reading guide</a></li><li class="h2"><a href="#architecture-decision-records">Architecture Decision Records</a></li><li class="h2"><a href="#architect-interview-architecture-defense-guide">Architect Interview &amp; Architecture Defense Guide</a></li><li class="h2"><a href="#executive-presentation-deck-sources">Executive presentation (deck sources)</a></li><li class="h2"><a href="#evidence-conventions">Evidence conventions</a></li><li class="h2"><a href="#where-the-primary-evidence-lives">Where the primary evidence lives</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

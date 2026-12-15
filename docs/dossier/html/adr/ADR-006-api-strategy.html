@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-006 — API Strategy: Five Surfaces, One Pipeline, One Contract · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-006-api-strategy-five-surfaces-one-pipeline-one-contract">ADR-006 — API Strategy: Five Surfaces, One Pipeline, One Contract</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-14, DA-18, DA-19, DA-23, DA-43, DA-54, DA-73</td>
+<td>ADR-003, ADR-005, ADR-011, ADR-014</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>IIC's consumers are humans (UI), machines (scripts, ITSM), event brokers and other AI agents. Agents are converging on <strong>MCP</strong> (tools for a model) and <strong>A2A</strong> (agent-to-agent task delegation). Every additional surface risks duplicated logic, divergent behaviour and a larger attack surface.</p>
+<h2 id="decision">Decision</h2>
+<p>Use REST, CloudEvents, MCP and A2A adapters over the same diagnosis pipeline. Synchronous REST returns <code>DiagnosisResponse</code>; MCP wraps the result; A2A serializes a task; async REST and webhook acknowledge acceptance. REST and MCP share <code>X-API-Key</code>. A2A, events and admin have dedicated keys. A valid user session is accepted by the REST handlers that declare that dependency.</p>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Five thin surfaces over one pipeline, a key per surface</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>REST only; agents integrate via REST</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>C</td>
+<td>GraphQL</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>D</td>
+<td>MCP authentication via the SDK's OAuth2 <code>TokenVerifier</code></td>
+<td>Rejected in DA-19: keep one authentication mechanism across HTTP surfaces</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Session cookie accepted on all surfaces</td>
+<td>Rejected in DA-54: machine surfaces keep dedicated keys</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Reach into agent ecosystems (Joule-class, ITSM copilots) · Behavioural consistency · Blast radius of a leaked credential · Implementation cost per surface · Discoverability (OpenAPI, agent card).</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>MCP and A2A are the protocols through which agent platforms discover and call specialists. Exposing them costs a thin adapter each, because the pipeline is shared (&quot;zero duplicated logic for the third time&quot; — DA-19).</li>
+<li><strong>Credential isolation</strong> limits blast radius: a webhook secret stored in an external monitor cannot open <code>/diagnose</code>, A2A or admin (DA-23); a browser cookie cannot open machine surfaces (DA-54).</li>
+<li>GraphQL adds nothing for a single-operation, request/response domain.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Native reach into agent ecosystems</td>
+<td>Five surfaces to secure and test (RBAC matrix, DA-91)</td>
+</tr>
+<tr>
+<td>Consistent behaviour</td>
+<td>MCP uses the same key as REST (no MCP-specific scopes yet)</td>
+</tr>
+<tr>
+<td>Small blast radius per key</td>
+<td>Key management overhead (4 keys + session secret)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>The RBAC and per-transport suites verify the protected routes in their fixtures.</li>
+<li><code>GET /llm/policy</code> exposes the effective AI policy as an API, for auditors.</li>
+<li>A2A non-blocking mode returns <code>working</code>; the client polls with <code>tasks/get</code> (Redis task store across replicas).</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>Protocol churn: the MCP SDK v2 renamed <code>FastMCP</code> → <code>MCPServer</code>; the current core declares <code>mcp&gt;=2.0,&lt;3</code>, addressing the historical v1 floor; retest on upgrades (IIC-AUD-307).</li>
+<li>A2A specification still evolving (0.3).</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a> (REST, events, review/verify, <code>/llm/policy</code>), <a href="../referencias.html#packages-core-src-app-mcp-server-py"><code>packages/core/src/app/mcp/server.py</code></a>, <a href="../referencias.html#packages-core-src-app-a2a-server-py"><code>packages/core/src/app/a2a/server.py</code></a>, <a href="../referencias.html#packages-core-src-app-a2a-agent-card-py"><code>packages/core/src/app/a2a/agent_card.py</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-api-errors-py"><code>packages/core/src/app/api_errors.py</code></a> (stable error codes)</li>
+<li>✅ <a href="../referencias.html#tests-test-rbac-comprehensive-py"><code>tests/test_rbac_comprehensive.py</code></a>, <a href="../referencias.html#tests-test-mcp-py"><code>tests/test_mcp.py</code></a>, <a href="../referencias.html#tests-test-a2a-py"><code>tests/test_a2a.py</code></a>, <a href="../referencias.html#tests-test-api-py"><code>tests/test_api.py</code></a></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Enterprise IdP integration (IAS/Entra) → OAuth2/OIDC on machine surfaces with scopes; MCP authorization per the MCP spec's enterprise auth.</li>
+<li>A2A/MCP reach 1.0 with breaking changes → version the endpoints.</li>
+<li>Write tools are introduced → per-tool scopes on MCP keys (ADR-011).</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-005-messaging.html">Previous · ADR-005 — Messaging: CloudEvents 1.0 over Webhook and AMQP 1.0, Redis/RQ Queue, Idempotent Consumers</a><a href="ADR-007-ai-model.html">Next · ADR-007 — AI Model: Local-First Open-Weight LLM behind a Provider-Agnostic Gateway, Selected on the Real Pipeline</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

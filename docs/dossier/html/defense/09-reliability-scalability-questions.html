@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 9 — Reliability &amp; Scalability Questions · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/09-perguntas-confiabilidade-escalabilidade.html">Português (Brasil)</a></div><article><h1 id="level-9-reliability-scalability-questions">Level 9 — Reliability &amp; Scalability Questions</h1>
+<h2 id="q9-1-what-is-your-biggest-spof">Q9.1 — What is your biggest SPOF?</h2>
+<p><strong>Short answer.</strong> In the local profile, the single inference host. In Kyma, the single worker replica and the single external Redis. Mitigations exist (policy-respecting cloud fallback, Redis-optional fallbacks), but the real fixes are a second inference node or a managed endpoint, worker autoscaling, and managed Redis with a replica. Organisationally, the biggest SPOF is me; the evidence-based documentation and gates are the bus-factor mitigation.</p>
+<p><strong>Evidence.</strong> ch. 16 §16.4.</p>
+<hr />
+<h2 id="q9-2-how-does-the-solution-recover-from-failure">Q9.2 — How does the solution recover from failure?</h2>
+<p><strong>Short answer.</strong> By class:</p>
+<ul>
+<li>Transient LLM or connector failures: circuit breakers with cooldown, backoff, and failover to eligible providers.</li>
+<li>Crashed pods: restart, with readiness keeping them out of rotation.</li>
+<li>Failed events: released idempotency claim, RQ retries 3×, then the DLQ; AMQP redelivery, then the broker DMQ.</li>
+<li>State: Qdrant's curated tier rebuilds from Git; Postgres needs backups, which don't exist yet.</li>
+</ul>
+<hr />
+<h2 id="q9-3-what-happens-when-the-database-is-unavailable">Q9.3 — What happens when the database is unavailable?</h2>
+<p><strong>Short answer.</strong> The diagnosis still returns. Persistence is best-effort, so that incident is just not recorded. Admin and registry features are unavailable. If the managed registry (<code>LLM_REGISTRY_DB</code>) is the source of model configuration, the policy fails closed rather than guessing.</p>
+<hr />
+<h2 id="q9-4-what-happens-when-the-ai-service-is-unavailable">Q9.4 — What happens when the AI service is unavailable?</h2>
+<p><strong>Short answer.</strong> The circuit opens after 3 transport failures in 30 s, then backoff and the next eligible provider. If none is eligible for that data's sensitivity, there's an explicit error. Rule-engine answers are unaffected. Non-retryable classes (context limit, budget exhausted, validation) stop immediately instead of burning retries.</p>
+<hr />
+<h2 id="q9-5-what-happens-with-10-the-volume">Q9.5 — What happens with 10× the volume?</h2>
+<p><strong>Short answer.</strong> At 10k incidents a day, peaks around 70 per minute and about half needing the LLM, the <strong>local inference host saturates first</strong> (about 11 LLM diagnoses per minute per 4 slots at ~22 s each), followed by the single worker. The architecture already provides HPA to 6 pods, queue-based levelling and cloud fallback for public data. To handle it: autoscale workers on queue depth, add inference capacity (a second node or an allowlisted cloud endpoint for confidential data), and set SLOs.</p>
+<p><strong>Evidence.</strong> ch. 15 §15.2–§15.4 (derived, assumptions stated).</p>
+<hr />
+<h2 id="q9-6-and-100-1-000">Q9.6 — And 100×? 1,000×?</h2>
+<p><strong>Short answer.</strong></p>
+<ul>
+<li><strong>100×:</strong> the problem becomes LLM capacity and cost (~150M tokens/day). The answer is <strong>dedupe alert storms before diagnosis</strong> (fingerprint = interface + identifier + error code + time window; diagnose once per cluster, fan out the answer), plus a dedicated inference tier (vLLM), the reranker as a service, partitioned <code>incidents</code>, and a semantic cache.</li>
+<li><strong>1,000×:</strong> a million diagnoses a day is noise, not diagnosis. The architecture moves to a correlation tier over the event broker, partitioned per system and tenant, with IIC diagnosing <strong>distinct problems</strong>, not events.</li>
+</ul>
+<p><strong>Self-critique.</strong> These are derived figures. There's no recorded load test yet, and that's the first thing I'd run.</p>
+<hr />
+<h2 id="q9-7-your-architecture-doesn-t-scale-prove-me-wrong">Q9.7 — Your architecture doesn't scale. Prove me wrong.</h2>
+<p>See <strong>Q11.6</strong> in the red-team questions.</p>
+<hr />
+<h2 id="q9-8-what-are-rto-and-rpo">Q9.8 — What are RTO and RPO?</h2>
+<p><strong>Short answer.</strong> Not defined yet, and there are no backups, which I state as a gap. Proposal for a pilot: curated knowledge RPO 0 (it's in Git), RTO under 30 minutes via re-ingest; operational records (Postgres) RPO 1 h with PITR, RTO under 4 h; Redis treated as ephemeral.</p>
+<p><strong>Evidence.</strong> ch. 16 §16.5.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="08-devops-questions.html">Previous · Level 8 — DevOps Questions</a><a href="10-cost-questions.html">Next · Cost Questions</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#q9-1-what-is-your-biggest-spof">Q9.1 — What is your biggest SPOF?</a></li><li class="h2"><a href="#q9-2-how-does-the-solution-recover-from-failure">Q9.2 — How does the solution recover from failure?</a></li><li class="h2"><a href="#q9-3-what-happens-when-the-database-is-unavailable">Q9.3 — What happens when the database is unavailable?</a></li><li class="h2"><a href="#q9-4-what-happens-when-the-ai-service-is-unavailable">Q9.4 — What happens when the AI service is unavailable?</a></li><li class="h2"><a href="#q9-5-what-happens-with-10-the-volume">Q9.5 — What happens with 10× the volume?</a></li><li class="h2"><a href="#q9-6-and-100-1-000">Q9.6 — And 100×? 1,000×?</a></li><li class="h2"><a href="#q9-7-your-architecture-doesn-t-scale-prove-me-wrong">Q9.7 — Your architecture doesn&#x27;t scale. Prove me wrong.</a></li><li class="h2"><a href="#q9-8-what-are-rto-and-rpo">Q9.8 — What are RTO and RPO?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

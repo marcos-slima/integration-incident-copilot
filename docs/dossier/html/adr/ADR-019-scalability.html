@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-019 — Scalability: Stateless API Replicas, Shared State in Redis, Bulkheads, Queue-Based Load Levelling · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-019-scalability-stateless-api-replicas-shared-state-in-redis-bulkheads-queue-based-load-levelling">ADR-019 — Scalability: Stateless API Replicas, Shared State in Redis, Bulkheads, Queue-Based Load Levelling</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-24 (HPA), DA-41, P1.1–P1.3 review (idempotency, A2A task store, rate-limit identity), DA-23 update (async)</td>
+<td>ADR-005, ADR-017, ADR-020</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>Event bursts (cascading integration failures) multiply concurrent LLM calls. Several state holders were in memory per process: circuit breaker, idempotency set, A2A task store, rate-limit buckets. With more than one replica they behaved inconsistently: each pod had its own open/closed circuit and duplicate events were processed twice. The synchronous rate limit (10/min) would reject most of a burst.</p>
+<h2 id="decision">Decision</h2>
+<ul>
+<li><strong>API pods are stateless</strong> and scale with an HPA (2–6, CPU 70 %).</li>
+<li><strong>Cross-replica state lives in Redis</strong> with namespaced keys (<code>cb:</code>, <code>events:seen:</code>, <code>a2a:task:</code>, <code>rq:</code>) and an <strong>in-memory fallback</strong> for single-replica/dev use.</li>
+<li><strong>Bulkhead per process:</strong> 4 concurrent graph invocations; excess → 503 + <code>Retry-After</code>.</li>
+<li><strong>Bursts go through the queue</strong> (async API, events → RQ workers).</li>
+<li><strong>Request rate limits</strong> use a valid A2A key, valid REST key or client IP. SlowAPI request buckets are per process. Authentication-failure counters can use Redis.</li>
+</ul>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Stateless replicas + Redis shared state + bulkhead + queue</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Vertical scaling of a single instance</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Sticky sessions to keep in-memory state</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Database (Postgres) for shared coordination state</td>
+<td>Dossier analysis</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Unlimited concurrency with request queuing in uvicorn</td>
+<td>Previous behaviour; piled up slow LLM calls</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Correctness across replicas · Behaviour under bursts · Simplicity · Dependency on optional infrastructure · Cost per replica.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>Redis provides atomic primitives (<code>SET NX EX</code>, hashes with TTL) with sub-millisecond latency, and it is already the queue backend.</li>
+<li>A bounded bulkhead with an explicit 503 is better than unbounded queuing of 20–60 s LLM calls; clients can retry or use the async path.</li>
+<li>In-memory fallbacks keep &quot;clone and run&quot; true, and a warning appears when replicas &gt; 1 without Redis.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Consistent behaviour across pods</td>
+<td>Redis becomes required for multi-replica correctness</td>
+</tr>
+<tr>
+<td>Predictable latency under load</td>
+<td>Explicit rejections (503) the client must handle</td>
+</tr>
+<tr>
+<td>Burst absorption</td>
+<td>Async results require polling</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>Throughput is ultimately bounded by <strong>LLM provider capacity</strong> and <strong>worker count</strong> (one worker today).</li>
+<li>Per-diagnosis budget stays in memory, which is valid because one diagnosis runs on one replica (TD-06).</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>No recorded load test; the 10×/100×/1,000× analysis is derived, not measured (chapter 15).</li>
+<li>Each replica pays ~1.5 GiB for in-pod models.</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#deploy-kyma-hpa-yaml"><code>deploy/kyma/hpa.yaml</code></a>, <a href="../referencias.html#packages-core-src-app-circuit-breaker-py"><code>packages/core/src/app/circuit_breaker.py</code></a>, <a href="../referencias.html#packages-core-src-app-events-idempotency-py"><code>packages/core/src/app/events/idempotency.py</code></a>, <a href="../referencias.html#packages-core-src-app-a2a-task-store-py"><code>packages/core/src/app/a2a/task_store.py</code></a>, <a href="../referencias.html#packages-core-src-app-rate-limit-py"><code>packages/core/src/app/rate_limit.py</code></a>, <a href="../referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py</code></a> (<code>_graph_invoke_semaphore</code>)</li>
+<li>✅ <a href="../referencias.html#tests-test-a2a-task-store-py"><code>tests/test_a2a_task_store.py</code></a>, <a href="../referencias.html#tests-test-idempotency-py"><code>tests/test_idempotency.py</code></a></li>
+<li>📏 k3d: HPA 1→2 replicas under load (398 %/70 % CPU)</li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Sustained load beyond ~10× baseline → worker autoscaling on queue depth (KEDA), a dedicated inference tier, and <strong>incident deduplication before diagnosis</strong>.</li>
+<li>Reranker CPU becomes the bottleneck → extract it as a shared (GPU) service.</li>
+<li>Multi-region requirement → per-region Redis and queue; global dedup strategy.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-018-testing.html">Previous · ADR-018 — Testing: Real Graph with Substituted Edges, Real Services in CI, AI Quality Evaluated Separately</a><a href="ADR-020-resilience.html">Next · ADR-020 — Resilience: Fail-Soft for Availability, Fail-Closed for Security, Typed Failure Handling</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

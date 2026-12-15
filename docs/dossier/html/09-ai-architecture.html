@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 — AI / Copilot / Agent Architecture · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="09-ai-copilot-agent-architecture">09 — AI / Copilot / Agent Architecture</h1>
+<blockquote>
+<p><strong>Review note.</strong> The retriever uses the reranker sigmoid for admission when available, with dense cosine as fallback. The separate reference lookup trigger still examines dense scores in the curated tier; sigmoid scores do not calibrate diagnostic correctness. GraphRAG, ontology enrichment and checkpointing are independent opt-in capabilities. <a href="referencias.html#packages-core-src-app-rag-retriever-py">Retriever</a> · <a href="referencias.html#packages-core-src-app-agent-graph-py">Graph</a>.</p>
+</blockquote>
+<blockquote>
+<p><strong>Thesis.</strong> In IIC the LLM is a <strong>bounded component inside a deterministic system</strong>. It writes the explanation; code decides routing, rule matching, admissible evidence, how confident the answer may be, whether to escalate, and where data may go.</p>
+</blockquote>
+<h2 id="9-1-deterministic-vs-probabilistic-map">9.1 Deterministic vs probabilistic map</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Nature</th>
+<th>Decided by</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Input validation, sensitivity classification</td>
+<td>Deterministic</td>
+<td>Pydantic limits, <code>classify_sensitivity</code> (client can only <strong>raise</strong> sensitivity)</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::classify_sensitivity</code></a></td>
+</tr>
+<tr>
+<td>Domain routing</td>
+<td>Deterministic</td>
+<td><code>classify_domain</code> over the YAML skill index</td>
+<td>✅ invariant 6</td>
+</tr>
+<tr>
+<td>Fact gathering</td>
+<td>Deterministic</td>
+<td>Connector <code>fetch()</code></td>
+<td>✅ <a href="referencias.html#packages-core-src-app-connectors"><code>packages/core/src/app/connectors/</code></a></td>
+</tr>
+<tr>
+<td>Retrieval</td>
+<td>Deterministic, model-based (fixed embeddings and reranker, no sampling)</td>
+<td>Hybrid search + cross-encoder + score-based admission</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py</code></a></td>
+</tr>
+<tr>
+<td>Known-error diagnosis</td>
+<td>Deterministic</td>
+<td>Rule engine (28 rules)</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py</code></a></td>
+</tr>
+<tr>
+<td>Escalation / HITL gate</td>
+<td>Deterministic</td>
+<td><code>compute_escalation_signal</code> (reason codes)</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py</code></a></td>
+</tr>
+<tr>
+<td>Provider selection</td>
+<td>Deterministic</td>
+<td>Policy engine: eligibility → scoring</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-llm-routing-py"><code>packages/core/src/app/llm/routing.py::evaluate_routing</code></a></td>
+</tr>
+<tr>
+<td><strong>Root-cause narrative, next steps, cited source</strong></td>
+<td><strong>Probabilistic</strong></td>
+<td>LLM (ReAct, structured output)</td>
+<td><a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_run_diagnosis_agent</code></a></td>
+</tr>
+<tr>
+<td><strong>Web search decision</strong> (if enabled)</td>
+<td><strong>Probabilistic</strong></td>
+<td>LLM tool call, inside a fail-closed policy</td>
+<td><a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_web_search_allowed</code></a></td>
+</tr>
+<tr>
+<td>Confidence bounding, source check</td>
+<td>Deterministic</td>
+<td>Guardrails</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_apply_confidence_guardrails</code></a></td>
+</tr>
+<tr>
+<td>Evidence list, trust levels</td>
+<td>Deterministic</td>
+<td><code>_assemble_evidence</code> (never LLM self-assessment)</td>
+<td>✅ invariant 4</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-2-end-to-end-ai-flow-inside-a-specialist-node">9.2 End-to-end AI flow inside a specialist node</h2>
+<figure class="diagram"><a href="assets/09-ai-architecture-1.svg"><img src="assets/09-ai-architecture-1.svg" alt="09 — AI / Copilot / Agent Architecture · 1"></a><figcaption><a href="assets/09-ai-architecture-1.svg">Open diagram · SVG</a></figcaption></figure><h2 id="9-3-models">9.3 Models</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Model</th>
+<th>Where it runs</th>
+<th>Why this model</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Diagnosis LLM (canonical, local)</td>
+<td><code>qwen3.6:35b-a3b</code> (MoE, 35B total / ~3B active, 128k context)</td>
+<td>Ollama on the host (GMKtec EVO-X2, 128 GB unified RAM)</td>
+<td>17/17 on the real-pipeline promptfoo suite (2026-10-13); fits in memory next to the embedding and reranker models. The previous canonical, <code>qwen3-coder-next</code> (51 GB), tied on quality but caused OOM during evaluation</td>
+<td>📏 <a href="referencias.html#data-eval-promptfoo-baseline-json"><code>data/eval/promptfoo_baseline.json</code></a>; DA-92, DA-12</td>
+</tr>
+<tr>
+<td>Diagnosis LLM (Kyma profile)</td>
+<td><code>gpt-4o-mini</code> primary, Azure OpenAI fallback</td>
+<td>Cloud, under sovereignty policy</td>
+<td>Managed capacity in the BTP deployment</td>
+<td><a href="referencias.html#deploy-kyma-configmap-yaml"><code>deploy/kyma/configmap.yaml</code></a>; ⚠️ <strong>not evaluated</strong>: gate <code>deployed_model_evaluated</code> WARNs</td>
+</tr>
+<tr>
+<td>Embeddings (local)</td>
+<td><code>nomic-embed-text</code> (768-d)</td>
+<td>Ollama</td>
+<td>Local, multilingual enough for PT/EN technical text</td>
+<td><a href="referencias.html#packages-core-src-app-config-py"><code>packages/core/src/app/config.py</code></a></td>
+</tr>
+<tr>
+<td>Embeddings (CI / Kyma)</td>
+<td><code>BAAI/bge-small-en-v1.5</code> (384-d) via fastembed</td>
+<td>In-process</td>
+<td>No Ollama in CI or Kyma</td>
+<td>DA-38</td>
+</tr>
+<tr>
+<td>Sparse</td>
+<td><code>Qdrant/bm25</code></td>
+<td>In-process</td>
+<td>Exact tokens: error codes, transactions, status numbers</td>
+<td><a href="referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py</code></a> (<code>SPARSE_MODEL_NAME</code>)</td>
+</tr>
+<tr>
+<td>Reranker</td>
+<td><code>cross-encoder/mmarco-mMiniLMv2-L12-H384-v1</code></td>
+<td>In-process CPU</td>
+<td>Multilingual (queries are mostly Portuguese; the old <code>ms-marco</code> baseline is English-only). DA-29 (13 cases): Hit@1 0.85→0.92 over the baseline. <strong>Re-run 2026-10-18 on 90 queries:</strong> Hit@1 0.978 vs baseline 0.967 vs <code>bge-reranker-base</code> 0.989, with <strong>no difference statistically significant</strong> (McNemar p ≥ 0.625) because the 15-document corpus sits near the ceiling. Kept for multilingual fit and latency (2.0 s vs 7.4 s for bge on a full-corpus rerank)</td>
+<td>📏 <a href="referencias.html#docs-reranker-benchmark-md"><code>docs/RERANKER_BENCHMARK.md</code></a>, <a href="referencias.html#data-eval-reranker-benchmark-results-json"><code>data/eval/reranker_benchmark_results.json</code></a>, gate <code>reranker_invariant</code>; DA-29, invariant 1</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model selection method.</strong> Models are compared on the <strong>real pipeline</strong> (connector + RAG + guardrails), not in isolation. Reproducible failure on the critical case disqualifies a candidate regardless of its average score. That rule removed <code>qwen3:30b-a3b</code> (DA-4) and, in an earlier round, <code>qwen3.6:35b-a3b</code> itself, which failed the critical case 3/3 with invalid JSON (DA-8). The re-evaluation on 2026-10-13 passed it 17/17 after the prompt and structured-output path had evolved. The decision log keeps the full history on purpose: model choice is revisited with the same method, not fixed forever.</p>
+<p><strong>Determinism.</strong> <code>temperature=0.0</code> plus <code>seed=42</code>. Temperature alone is not deterministic on Ollama (DA-2). The seed is sent only to origins that accept it (<a href="referencias.html#packages-core-src-app-llm-capabilities-py"><code>packages/core/src/app/llm/capabilities.py::should_send_seed</code></a>, invariant 10).</p>
+<h2 id="9-4-prompting-and-context-engineering">9.4 Prompting and context engineering</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Element</th>
+<th>Implementation</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Template + persona</strong></td>
+<td><code>DIAGNOSIS_TEMPLATE</code> with <code>{persona}</code>; personas <code>SAP_SPECIALIST_PERSONA</code>, <code>ENTERPRISE_SPECIALIST_PERSONA</code>, <code>GENERIC_INTEGRATION_PERSONA</code> chosen by <code>persona_for(agent_domain)</code></td>
+<td>Domain expertise without separate prompts to maintain</td>
+</tr>
+<tr>
+<td><strong>Versioned prompt</strong></td>
+<td><code>PromptSpec</code> (version <code>1.0.0</code> + SHA digest over template, slots, schema fingerprint, locale); provenance in the response and DB</td>
+<td>Any text change is detected; gate <code>prompt_digest_measured</code> forces a promptfoo re-baseline (DA-53, invariant 20)</td>
+</tr>
+<tr>
+<td><strong>Output language</strong></td>
+<td><code>OUTPUT_LANGUAGE_INSTRUCTIONS</code> by <code>locale</code> (pt-BR default, en)</td>
+<td>DA-74</td>
+</tr>
+<tr>
+<td><strong>Structured output</strong></td>
+<td><code>DiagnosisModel</code> (Pydantic) via <code>response_format</code>. Field descriptions are deliberate: they are the only semantic guidance the model receives through tool-calling</td>
+<td><a href="referencias.html#packages-core-src-app-agent-state-py"><code>packages/core/src/app/agent/state.py::DiagnosisModel</code></a></td>
+</tr>
+<tr>
+<td><strong>Top-1 context</strong></td>
+<td>Only the best admitted chunk goes into the prompt</td>
+<td>Prevents blending of contradictory playbooks (DA-1)</td>
+</tr>
+<tr>
+<td><strong>Connector facts first-class</strong></td>
+<td>The connector message is included and also joins the rule-engine text</td>
+<td>Facts beat recollection</td>
+</tr>
+<tr>
+<td><strong>Smart truncation</strong></td>
+<td>Exception lines (<code>Caused by</code>, <code>HTTP 4xx/5xx</code>, <code>MAPPING_FAIL</code>, <code>SAP Fault</code>…) kept before truncating logs</td>
+<td><a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_smart_truncate</code></a></td>
+</tr>
+<tr>
+<td><strong>Untrusted blocks</strong></td>
+<td>RAG chunks, connector data, web results sanitised, redacted, size-limited and delimited as <em>data, not instructions</em></td>
+<td>DA-71</td>
+</tr>
+<tr>
+<td><strong>Graph history</strong> (opt-in)</td>
+<td>Three trust labels in the prompt: <em>VERIFIED</em> &gt; <em>confirmed automatically</em> &gt; <em>UNCONFIRMED HYPOTHESIS</em></td>
+<td><a href="referencias.html#packages-core-src-app-rag-graph-store-py"><code>packages/core/src/app/rag/graph_store.py::format_graph_context_for_prompt</code></a>; DA-28</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-5-rag-design">9.5 RAG design</h2>
+<figure class="diagram"><a href="assets/09-ai-architecture-2.svg"><img src="assets/09-ai-architecture-2.svg" alt="09 — AI / Copilot / Agent Architecture · 2"></a><figcaption><a href="assets/09-ai-architecture-2.svg">Open diagram · SVG</a></figcaption></figure><p>Key engineering decisions, each a fix of a real defect:</p>
+<ol>
+<li><strong>Threshold after the reranker, not before</strong> (DA-25). Previously a document with strong BM25 but moderate cosine (e.g. 0.47) never reached the cross-encoder.</li>
+<li><strong>Sigmoid transformation</strong> of cross-encoder logits (DA-42). Clamping to [0,1] threw away all negative-score information. The raw logit is kept for audit; the transformed score is used for admission. This does not establish statistical calibration.</li>
+<li><strong>Two-tier corpus.</strong> A curated tier (playbooks written for incidents) and a floor tier (generic manuals) carry different evidential weight, so escalation uses separate thresholds per tier (DA-44).</li>
+<li><strong>Reference fallback threshold measured, not guessed.</strong> 0.665 sits between the measured true-query minimum (0.672) and false-query maximum (0.658). The old value of 0.85, justified by a corpus that never existed, rejected 20/20 true queries. Valid only for <code>nomic-embed-text</code> ⚠️.</li>
+<li><strong>Graceful degradation.</strong> Qdrant down → <code>[]</code> → rules still answer (DA-65).</li>
+</ol>
+<p><strong>Why RAG, and why not fine-tuning</strong></p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>RAG (chosen)</th>
+<th>Fine-tuning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Knowledge freshness</td>
+<td>Edit a playbook, re-ingest (idempotent)</td>
+<td>Retrain per change</td>
+</tr>
+<tr>
+<td>Traceability</td>
+<td>Every answer cites a retrievable source, verified by the guardrail</td>
+<td>Knowledge is opaque inside the weights; cannot cite</td>
+</tr>
+<tr>
+<td>Data volume</td>
+<td>Works with 15 curated playbooks</td>
+<td>Needs thousands of labelled incident/diagnosis pairs that do not exist</td>
+</tr>
+<tr>
+<td>Sovereignty and cost</td>
+<td>Base models swappable; no training infrastructure</td>
+<td>GPU training, re-done for every base-model change</td>
+</tr>
+<tr>
+<td>Hallucination control</td>
+<td>Abstention when the cited source was not retrieved</td>
+<td>No structural check possible</td>
+</tr>
+</tbody>
+</table></div>
+<p>Fine-tuning would make sense <strong>later</strong> for <em>style and format adherence</em> of a small local model, using verified diagnoses (<code>diagnosis_correct=true</code>) as training data. It would complement RAG, not replace it.</p>
+<h2 id="9-6-agents-tools-and-orchestration">9.6 Agents, tools and orchestration</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Design</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Topology</td>
+<td><strong>Supervisor + 3 specialists</strong> (sap, saas, generic), routed by code</td>
+<td>Multi-agent where it adds value (domain expertise), deterministic where it must be auditable (routing) — DA-22</td>
+</tr>
+<tr>
+<td>Specialist internals</td>
+<td><code>create_react_agent</code> with <code>response_format=DiagnosisModel</code> and <code>recursion_limit=8</code></td>
+<td>Bounded autonomy: the LLM may decide to search, but cannot loop indefinitely</td>
+</tr>
+<tr>
+<td>Tools inside the graph</td>
+<td>Only <code>web_search_tool</code>, and only when <code>_web_search_allowed</code> (switch + policy + approved source per <code>interface_type</code>)</td>
+<td>Least capability; web egress is a data-leak vector</td>
+</tr>
+<tr>
+<td>Tools exposed outward</td>
+<td>MCP <code>diagnose_incident</code>, <code>list_connectors</code>, read-only, enforced by <code>enforce()</code> against YAML capability contracts</td>
+<td>Fail-closed capability registry ready for future write tools (DA-27/63)</td>
+</tr>
+<tr>
+<td>Agent-to-agent</td>
+<td>A2A 0.3 server (<code>message/send</code>, <code>tasks/get</code>), agent card</td>
+<td>IIC as a specialist callee for orchestrator agents (DA-14)</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>No conversational memory. Request state lives in <code>CopilotState</code>; durable state via checkpoints (opt-in); long-term operational memory via GraphRAG verified causes (opt-in)</td>
+<td>A diagnosis is a transaction, not a chat. Long-term memory must hold <strong>verified</strong> facts only</td>
+</tr>
+<tr>
+<td>Human-in-the-loop</td>
+<td>Escalation pre-check <strong>before</strong> the LLM call; <code>interrupt()</code> with <code>PostgresSaver</code>; resume via <code>POST /incidents/{id}/review</code> (approve / edit / reject)</td>
+<td>No paid inference on cases the evidence cannot support; human accountability (DA-75)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Why an agent at all, and not a fixed workflow?</strong> The outer workflow <em>is</em> fixed: that is the LangGraph graph. Agency is confined to the one step where it pays off, deciding whether external context (approved web sources) is needed to explain an unfamiliar error. Remove that tool and the node becomes a single structured LLM call, which is exactly what happens when no approved source exists.</p>
+<h2 id="9-7-guardrails-and-hallucination-mitigation">9.7 Guardrails and hallucination mitigation</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Guardrail</th>
+<th>Mechanism</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G1</td>
+<td>Rules before LLM</td>
+<td>Known errors never reach the model</td>
+<td>DA-33</td>
+</tr>
+<tr>
+<td>G2</td>
+<td>Evidence ceiling</td>
+<td><code>model_confidence ≤ evidence_strength + 0.25</code></td>
+<td><code>EVIDENCE_CONFIDENCE_MARGIN</code></td>
+</tr>
+<tr>
+<td>G3</td>
+<td>Fallback-data cap</td>
+<td>Unrecognised identifier → cap 0.4 + visible prefix</td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc02_identificador_desconhecido_limita_a_confianca</code></a></td>
+</tr>
+<tr>
+<td>G4</td>
+<td>No-context cap</td>
+<td>No document, connector or rule → cap 0.3, <code>matched_source=None</code></td>
+<td>UC-03</td>
+</tr>
+<tr>
+<td>G5</td>
+<td>Cited-source verification</td>
+<td>LLM cites a source not retrieved → nulled, cap 0.3, <code>abstained</code></td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc02_fonte_inventada_pelo_llm_e_descartada</code></a></td>
+</tr>
+<tr>
+<td>G6</td>
+<td>Two confidences</td>
+<td><code>model_confidence</code> (what the model said, capped) vs <code>diagnosis_confidence = evidence_strength × model_confidence</code> (computed)</td>
+<td><a href="referencias.html#packages-core-src-app-models-models-py"><code>packages/core/src/app/models/models.py::DiagnosisResponse</code></a></td>
+</tr>
+<tr>
+<td>G7</td>
+<td>Escalation reasons</td>
+<td><code>grounded</code>, <code>no_context</code>, <code>abstained</code>, <code>floor_tier_weak</code>, <code>curated_tier_weak</code></td>
+<td><a href="referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py::Reason</code></a></td>
+</tr>
+<tr>
+<td>G8</td>
+<td>HITL gate</td>
+<td>Weak evidence → human, not LLM</td>
+<td>DA-75</td>
+</tr>
+<tr>
+<td>G9</td>
+<td>Structured-output fallback chain</td>
+<td>Schema → schema-less retry → regex JSON → <code>_fallback_diagnosis</code></td>
+<td><a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_fallback_diagnosis</code></a></td>
+</tr>
+<tr>
+<td>G10</td>
+<td>AI disclosure</td>
+<td>Mandatory <code>ai_warning</code>; XAI <code>explanation</code> with highlighted chunks</td>
+<td>DA-76/83</td>
+</tr>
+</tbody>
+</table></div>
+<p>Confidence values are <strong>heuristics, not calibrated probabilities</strong>, and the documentation says so. <code>evidence_strength</code> is a heuristic derived from available evidence. The escalation thresholds (0.45 curated, 0.62 floor) are explicit starting hypotheses awaiting calibration on the full corpus. ⚠️</p>
+<h2 id="9-8-ai-security">9.8 AI security</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Controls</th>
+<th>Residual risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Prompt injection</strong> (direct or indirect via logs, payloads, RAG chunks, connector data, web)</td>
+<td><code>sanitize_untrusted_input</code>: Unicode normalisation in two passes, pattern neutralisation (<code>[CONTEUDO_REMOVIDO_INJECTION]</code>), invisible-character removal, PII redaction; untrusted blocks delimited; no write tools; capability registry fail-closed</td>
+<td>Pattern-based defence is not complete; impact is limited by read-only tools and guardrails</td>
+</tr>
+<tr>
+<td><strong>Data leakage to providers</strong></td>
+<td>Confidential by default; real connector data ⇒ confidential; egress decided on the provider's real origin; <code>strict</code> vs <code>cloud_with_dlp</code>; <code>PolicyViolationError</code> instead of silent fallback</td>
+<td><code>cloud_with_dlp</code> relies on regex redaction quality; NER (DA-80) is not yet in the data path (IIC-AUD-206)</td>
+</tr>
+<tr>
+<td><strong>Leakage through telemetry</strong></td>
+<td>Langfuse <code>mask=redact_pii_deep</code>; redacting checkpointer; redacted <code>incidents.description</code>; CloudEvents payload never logged</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Leakage through web search</strong></td>
+<td>Off by default; <code>approved</code> sites per interface; <code>public_only</code> blocks when confidential data is present; query sanitised</td>
+<td>Approved-site list governance</td>
+</tr>
+<tr>
+<td><strong>Tool abuse</strong></td>
+<td>MCP tools read-only; <code>enforce()</code> denies unregistered tools; risk level, scopes, approval flag per skill</td>
+<td>Scopes are not yet granular per API key</td>
+</tr>
+<tr>
+<td><strong>Cost abuse</strong></td>
+<td>Per-diagnosis budget (USD 1.00 default, 25 % reserve), rate limits, admission control</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-9-availability-of-the-ai-layer">9.9 Availability of the AI layer</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LLM provider unreachable</td>
+<td>Typed failure → circuit opens (3 failures / 30 s) → backoff → next <strong>eligible</strong> provider (DA-20/68)</td>
+</tr>
+<tr>
+<td>No eligible provider for the data's sensitivity</td>
+<td><code>PolicyViolationError</code>, explicit error to the caller; nothing is sent</td>
+</tr>
+<tr>
+<td>Context too large / output limit / budget exhausted / validation error</td>
+<td>Non-retryable classes: stop and report, no blind retries (DA-68)</td>
+</tr>
+<tr>
+<td>LLM returns unparseable output</td>
+<td>Fallback chain (G9); the response is still produced, with low confidence</td>
+</tr>
+<tr>
+<td>Known error while the LLM is down</td>
+<td>Rule engine answers normally</td>
+</tr>
+<tr>
+<td>Qdrant down</td>
+<td>Rules + connector facts; the LLM gets no chunk, so caps apply</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-10-ai-evaluation">9.10 AI evaluation</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Method</th>
+<th>Data</th>
+<th>Where it runs</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>End-to-end diagnosis quality</td>
+<td>promptfoo on the real pipeline (17 cases, including guardrail cases: unknown identifier, wrong-cause traps)</td>
+<td><code>promptfooconfig.yaml</code>, <a href="referencias.html#data-eval-promptfoo-baseline-json"><code>data/eval/promptfoo_baseline.json</code></a></td>
+<td>Manual (needs a model); CI job is <code>workflow_dispatch</code></td>
+<td>📏 17/17 for <code>qwen3.6:35b-a3b</code> (2026-10-13); Kyma model not evaluated ⚠️</td>
+</tr>
+<tr>
+<td>Retrieval quality</td>
+<td>Hit@1 / Recall@5 / MRR@5 / nDCG@5</td>
+<td><a href="referencias.html#data-eval-rag-eval-dataset-json"><code>data/eval/rag_eval_dataset.json</code></a> (110 items)</td>
+<td>CI job <code>rag-quality</code> against real Qdrant with fastembed</td>
+<td>✅ CI</td>
+</tr>
+<tr>
+<td>Reranker selection</td>
+<td>4-model benchmark on the full corpus, then a statistical invariant check (McNemar + 95 % CI) on every gate run</td>
+<td>13 in-scope cases at decision time; 90 on 2026-10-18</td>
+<td><a href="referencias.html#scripts-benchmark-rerankers-py"><code>scripts/benchmark_rerankers.py</code></a>, gate <code>reranker_invariant</code></td>
+<td>📏 At n=90 no candidate is significantly better; the benchmark no longer discriminates. ⚠️ Needs a harder corpus</td>
+</tr>
+<tr>
+<td>Pipeline behaviour</td>
+<td>Use-case tests with stubbed Qdrant and LLM; the stub fails if called when it must not be</td>
+<td><a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py</code></a></td>
+<td>CI</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Guardrails / evidence</td>
+<td>Unit tests on caps, abstention, evidence</td>
+<td><a href="referencias.html#tests-test-evidence-py"><code>tests/test_evidence.py</code></a>, <a href="referencias.html#tests-test-escalation-py"><code>tests/test_escalation.py</code></a></td>
+<td>CI</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Injection / web safety</td>
+<td>Injection and web-search guardrail tests</td>
+<td><a href="referencias.html#tests-test-web-search-injection-py"><code>tests/test_web_search_injection.py</code></a>, <a href="referencias.html#tests-test-web-search-tool-guardrails-py"><code>tests/test_web_search_tool_guardrails.py</code></a></td>
+<td>CI</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Online feedback</td>
+<td><code>/incidents/{id}/verify</code> → <code>diagnosis_correct</code>; Langfuse scores</td>
+<td>Production</td>
+<td>—</td>
+<td>⚠️ No production data yet</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-11-inference-cost">9.11 Inference cost</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Lever</th>
+<th>Implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Avoid the call</td>
+<td>Rule engine; HITL pre-check skips LLM calls on weak evidence</td>
+</tr>
+<tr>
+<td>Cheap model by default</td>
+<td>Local Ollama: zero marginal token cost (hardware amortised; see the TCO document)</td>
+</tr>
+<tr>
+<td>Small prompt</td>
+<td>Top-1 chunk, smart truncation</td>
+</tr>
+<tr>
+<td>Budget before the call</td>
+<td>Token estimate (<code>cl100k_base</code>, fallback <code>len//4</code>) × registry price, checked before invocation; per-diagnosis budget (DA-67)</td>
+</tr>
+<tr>
+<td>Real metering after the call</td>
+<td><code>usage_metadata</code> persisted (<code>llm_usage</code>, <code>llm_budget_ledger</code> with deviation ratio) (DA-48)</td>
+</tr>
+<tr>
+<td>Cost-aware routing</td>
+<td>Scoring phase of the policy engine weighs cost and latency <strong>after</strong> hard constraints (DA-66/72)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-12-the-questions-an-ai-architect-will-ask">9.12 The questions an AI architect will ask</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Why use AI at all?</td>
+<td>Integration incidents arrive as free text with logs. Known patterns are handled by rules; the long tail needs language understanding to connect symptoms, facts and playbooks</td>
+</tr>
+<tr>
+<td>Why not a deterministic solution?</td>
+<td>It is deterministic wherever possible (routing, rules, evidence, escalation, policy). AI covers only what rules cannot enumerate</td>
+</tr>
+<tr>
+<td>Why RAG?</td>
+<td>Freshness, citations and the ability to <em>verify</em> the cited source; see 9.5</td>
+</tr>
+<tr>
+<td>Why not fine-tuning?</td>
+<td>No labelled dataset, no traceability, retraining cost; a possible complement later, see 9.5</td>
+</tr>
+<tr>
+<td>Why this model?</td>
+<td>Best real-pipeline result that fits local hardware next to the embedder and reranker; method in 9.3</td>
+</tr>
+<tr>
+<td>How does the model receive context?</td>
+<td>Persona + incident + connector facts + top-1 admitted chunk (+ verified graph history), all sanitised and redacted</td>
+</tr>
+<tr>
+<td>How is the answer validated?</td>
+<td>Structured schema; cited-source check; evidence-bounded confidence; escalation signal; human review on weak evidence</td>
+</tr>
+<tr>
+<td>What happens when the AI is wrong?</td>
+<td>Confidence is capped by evidence, so a wrong answer is usually low-confidence. Weak cases go to a human; verification records correctness; nothing is executed automatically</td>
+</tr>
+<tr>
+<td>What happens when the model is unavailable?</td>
+<td>Policy-respecting failover; explicit error if nothing eligible exists; rules keep working</td>
+</tr>
+<tr>
+<td>Which part is deterministic?</td>
+<td>Everything except the narrative and the web-search decision; see 9.1</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="08-data-architecture.html">Previous · 08 — Data Architecture</a><a href="10-security-architecture.html">Next · 10 — Security Architecture</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#9-1-deterministic-vs-probabilistic-map">9.1 Deterministic vs probabilistic map</a></li><li class="h2"><a href="#9-2-end-to-end-ai-flow-inside-a-specialist-node">9.2 End-to-end AI flow inside a specialist node</a></li><li class="h2"><a href="#9-3-models">9.3 Models</a></li><li class="h2"><a href="#9-4-prompting-and-context-engineering">9.4 Prompting and context engineering</a></li><li class="h2"><a href="#9-5-rag-design">9.5 RAG design</a></li><li class="h2"><a href="#9-6-agents-tools-and-orchestration">9.6 Agents, tools and orchestration</a></li><li class="h2"><a href="#9-7-guardrails-and-hallucination-mitigation">9.7 Guardrails and hallucination mitigation</a></li><li class="h2"><a href="#9-8-ai-security">9.8 AI security</a></li><li class="h2"><a href="#9-9-availability-of-the-ai-layer">9.9 Availability of the AI layer</a></li><li class="h2"><a href="#9-10-ai-evaluation">9.10 AI evaluation</a></li><li class="h2"><a href="#9-11-inference-cost">9.11 Inference cost</a></li><li class="h2"><a href="#9-12-the-questions-an-ai-architect-will-ask">9.12 The questions an AI architect will ask</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19 — Risks &amp; Limitations · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="19-risks-limitations">19 — Risks &amp; Limitations</h1>
+<h2 id="19-1-risk-register">19.1 Risk register</h2>
+<p>Scale: Likelihood (L) and Impact (I) from 1 (low) to 3 (high); score = L × I.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Risk</th>
+<th>L</th>
+<th>I</th>
+<th>Score</th>
+<th>Mitigation in place</th>
+<th>Further action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R-01</td>
+<td>Wrong diagnosis acted on by an analyst</td>
+<td>2</td>
+<td>3</td>
+<td>6</td>
+<td>Evidence-bounded confidence, cited-source check, HITL on weak evidence, AI warning, no auto-execution</td>
+<td>Calibrate thresholds; measure verified accuracy in a pilot</td>
+</tr>
+<tr>
+<td>R-02</td>
+<td>Confidential data reaches a non-approved provider</td>
+<td>1</td>
+<td>3</td>
+<td>3</td>
+<td>Fail-closed sovereignty by real origin; redaction; web egress policy</td>
+<td>Wire NER (TD-10); periodic policy tests against the deployed config</td>
+</tr>
+<tr>
+<td>R-03</td>
+<td>Indirect prompt injection via logs, payloads or documents</td>
+<td>2</td>
+<td>2</td>
+<td>4</td>
+<td>Sanitisation, delimiting, read-only tools, guardrails</td>
+<td>Red-team corpus in CI; output-side checks</td>
+</tr>
+<tr>
+<td>R-04</td>
+<td>Production model (cloud) quality unknown</td>
+<td>3</td>
+<td>2</td>
+<td>6</td>
+<td>Gate WARN makes it visible</td>
+<td>Evaluate the Kyma model before go-live</td>
+</tr>
+<tr>
+<td>R-05</td>
+<td>Connector behaviour differs in real tenants</td>
+<td>3</td>
+<td>2</td>
+<td>6</td>
+<td>Mocks mirror documented APIs; 4 real validations</td>
+<td>Tenant validation per connector</td>
+</tr>
+<tr>
+<td>R-06</td>
+<td>Kyma platform issues (APIRule, Istio, egress)</td>
+<td>2</td>
+<td>2</td>
+<td>4</td>
+<td>k3d validation of the same bundle</td>
+<td>First real Kyma deploy with a checklist</td>
+</tr>
+<tr>
+<td>R-07</td>
+<td>Credential exposure (history, master-key column)</td>
+<td>2</td>
+<td>3</td>
+<td>6</td>
+<td>History purged 2026-10-21; gitleaks tree + full history; Fernet at rest</td>
+<td>Rotation; GitHub Support purge of residual PR refs; external KMS (TD-14/17)</td>
+</tr>
+<tr>
+<td>R-08</td>
+<td>Cost overrun on cloud LLM</td>
+<td>1</td>
+<td>2</td>
+<td>2</td>
+<td>Budget per diagnosis, rule/HITL deflection, metering</td>
+<td>Real prices in the registry; monthly alert</td>
+</tr>
+<tr>
+<td>R-09</td>
+<td>Knowledge base too small or stale</td>
+<td>3</td>
+<td>2</td>
+<td>6</td>
+<td>Curated playbooks; verification loop</td>
+<td>Content ownership; feed verified causes back into the corpus</td>
+</tr>
+<tr>
+<td>R-10</td>
+<td>Dependency churn (LangGraph, MCP SDK v2, qpid-proton build)</td>
+<td>2</td>
+<td>2</td>
+<td>4</td>
+<td>Lock file, tests</td>
+<td>Tighter floors (TD-16), Renovate/Dependabot</td>
+</tr>
+<tr>
+<td>R-11</td>
+<td>Single maintainer (bus factor 1)</td>
+<td>3</td>
+<td>2</td>
+<td>6</td>
+<td>Evidence-based docs, invariants, gates, AGENTS playbook</td>
+<td>Second maintainer / partner</td>
+</tr>
+<tr>
+<td>R-12</td>
+<td>Licensing of the third-party reference library</td>
+<td>2</td>
+<td>2</td>
+<td>4</td>
+<td>Disabled in the Kyma profile; not in Git</td>
+<td>Licence review per customer</td>
+</tr>
+<tr>
+<td>R-13</td>
+<td>Over-trust in AI by users</td>
+<td>2</td>
+<td>3</td>
+<td>6</td>
+<td>Two explicit confidences, trust levels, AI warning, XAI explanation</td>
+<td>Training; UX that requires confirmation for low-confidence answers</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="19-2-dependencies">19.2 Dependencies</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dependency</th>
+<th>Criticality</th>
+<th>Exit option</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LangGraph / LangChain</td>
+<td>High (orchestration and model interface)</td>
+<td>Graph is small; nodes are plain functions; portable to another orchestrator in days</td>
+</tr>
+<tr>
+<td>Qdrant</td>
+<td>High (retrieval)</td>
+<td>pgvector + separate BM25; OpenSearch</td>
+</tr>
+<tr>
+<td>Ollama / OpenAI / Azure OpenAI</td>
+<td>High (inference)</td>
+<td>Provider-agnostic gateway; any OpenAI-compatible endpoint, including SAP Generative AI Hub, can be an origin</td>
+</tr>
+<tr>
+<td>sentence-transformers / torch CPU</td>
+<td>Medium (reranker)</td>
+<td>Reranker as a remote service</td>
+</tr>
+<tr>
+<td>Redis + RQ</td>
+<td>Medium (scale-out state, async)</td>
+<td>Any broker; AEM for events</td>
+</tr>
+<tr>
+<td>Neo4j, rdflib</td>
+<td>Low (opt-in)</td>
+<td>Disable</td>
+</tr>
+<tr>
+<td>Langfuse</td>
+<td>Low (observability)</td>
+<td>OTel backends</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="19-3-model-limitations">19.3 Model limitations</h2>
+<ul>
+<li>LLM output is probabilistic; with <code>temperature=0</code> + <code>seed=42</code> it is reproducible <em>per provider build</em>, not across providers or model versions.</li>
+<li>Confidence values are heuristics, not calibrated probabilities.</li>
+<li>The local model was selected on 17 cases. That is a regression suite, not a statistically powered benchmark.</li>
+<li>Mixed-language input (PT/EN) relies on multilingual embeddings, reranker and model; the evaluation set is mostly PT.</li>
+<li>The rule engine catches only patterns it knows; negation handling is lexical.</li>
+</ul>
+<h2 id="19-4-infrastructure-limitations">19.4 Infrastructure limitations</h2>
+<ul>
+<li>Local inference is a single workstation-class node.</li>
+<li>Kyma has not been exercised; no database in that profile.</li>
+<li>No backup/DR, alerting, or central logging.</li>
+<li>One worker; async throughput is capped.</li>
+</ul>
+<h2 id="19-5-scope-limitations-by-design">19.5 Scope limitations (by design)</h2>
+<ul>
+<li><strong>No automated remediation.</strong> IIC recommends; humans act.</li>
+<li><strong>No detection.</strong> IIC diagnoses incidents raised by others (monitors, ITSM, people). Detection is the job of tools such as Cloud ALM and the CPI monitor.</li>
+<li><strong>No conversational memory.</strong> Each diagnosis is a transaction.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="18-technical-debt.html">Previous · 18 — Technical Debt</a><a href="20-evolution-roadmap.html">Next · 20 — Architecture Evolution Roadmap</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#19-1-risk-register">19.1 Risk register</a></li><li class="h2"><a href="#19-2-dependencies">19.2 Dependencies</a></li><li class="h2"><a href="#19-3-model-limitations">19.3 Model limitations</a></li><li class="h2"><a href="#19-4-infrastructure-limitations">19.4 Infrastructure limitations</a></li><li class="h2"><a href="#19-5-scope-limitations-by-design">19.5 Scope limitations (by design)</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

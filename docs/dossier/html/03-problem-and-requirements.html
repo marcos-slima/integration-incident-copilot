@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 — Problem &amp; Requirements · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="03-problem-requirements">03 — Problem &amp; Requirements</h1>
+<h2 id="3-1-problem-statement">3.1 Problem statement</h2>
+<blockquote>
+<p><em>An integration incident arrives with a vague description (&quot;IDoc stuck&quot;, &quot;sync to SAP failed&quot;). The analyst has to work out which system holds the facts, fetch them, recall or search for the known fix, and decide whether the explanation can be trusted. All of this happens across vendors, under time pressure, often with production data that must not leave the company.</em></p>
+</blockquote>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Situation before IIC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Process</strong></td>
+<td>Manual triage: read the ticket, log on to the message monitor (CPI, PO, WE02/BD87), search wiki or chat history, ask a senior colleague, apply a fix by trial and error</td>
+</tr>
+<tr>
+<td><strong>Impact</strong></td>
+<td>Long MTTR for errors that have known fixes; seniors pulled into routine work; knowledge lost with staff turnover; repeated incidents treated as new</td>
+</tr>
+<tr>
+<td><strong>Existing AI options</strong></td>
+<td>SAP-native AI assumes BTP + SAP AI Core (cost, licensing, an S/4/cloud prerequisite). Generic chat assistants have no access to system facts and no data-egress control</td>
+</tr>
+<tr>
+<td><strong>Limits of generic LLM use</strong></td>
+<td>Hallucinated root causes stated with high confidence; no traceability of sources; production payloads sent to public endpoints</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="main-pains-architectural-response">Main pains → architectural response</h3>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Pain</th>
+<th>Response</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Facts are scattered across systems</td>
+<td>Connector per system, <code>fetch(identifier) → ConnectorResult</code></td>
+<td>✅ <a href="referencias.html#packages-core-src-app-connectors-base-py"><code>packages/core/src/app/connectors/base.py::ConnectorResult</code></a>; DA-59</td>
+</tr>
+<tr>
+<td>Known errors are re-diagnosed</td>
+<td>Deterministic rule engine before the LLM</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py::match_known_error</code></a>; DA-33</td>
+</tr>
+<tr>
+<td>LLM answers cannot be trusted</td>
+<td>Evidence layer, confidence caps, abstention, HITL</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_apply_confidence_guardrails</code></a>; DA-15/25/44/75</td>
+</tr>
+<tr>
+<td>Production data must not leak</td>
+<td>Confidential-by-default sovereignty policy, judged on the real origin</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::classify_sensitivity</code></a>; DA-39/43</td>
+</tr>
+<tr>
+<td>Knowledge is tribal</td>
+<td>Curated RAG corpus, verification loop, SKOS taxonomy</td>
+<td>✅ <a href="referencias.html#data-sample-docs"><code>data/sample_docs/</code></a>, <a href="referencias.html#packages-core-src-app-rag-graph-store-py"><code>packages/core/src/app/rag/graph_store.py::verify_incident</code></a>, <a href="referencias.html#packages-core-src-app-ontology-error-codes-ttl"><code>packages/core/src/app/ontology/error_codes.ttl</code></a></td>
+</tr>
+<tr>
+<td>Breakage is discovered late</td>
+<td>OData contract drift detection</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-contracts-diff-py"><code>packages/core/src/app/contracts/diff.py::diff_contracts</code></a>; DA-52</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-2-use-cases">3.2 Use cases</h2>
+<p>UC-01 to UC-09 come from <a href="referencias.html#docs-casos-de-uso-md"><code>docs/CASOS_DE_USO.md</code></a>. Their numbers come from <a href="referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py</code></a>, which runs the <strong>real graph</strong> with only Qdrant and the LLM replaced. UC-10 to UC-12 were added for this dossier, derived from the code.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>UC</th>
+<th>Actor · Trigger</th>
+<th>Preconditions</th>
+<th>Flow (summary)</th>
+<th>Key decision</th>
+<th>Result</th>
+<th>Exceptions</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>UC-01</strong> IDoc status 51 via RFC</td>
+<td>Analyst · &quot;IDoc stuck&quot;</td>
+<td>RFC connector (demo or real)</td>
+<td>supervisor <code>sap</code> → RFC fetch → rule <code>sap_idoc_status_51</code> matches → early return</td>
+<td>Rule before LLM; text = description + connector message</td>
+<td><code>matched_source=rule_engine:…</code>, <code>llm_provider_used=rule_engine</code>, confidence 0.9, prompt fields <code>null</code></td>
+<td>Real <code>BAPI_IDOC_STATUS</code> never executed against SAP ⚠️</td>
+<td><code>test_uc01_idoc_51_resolvido_pelo_rule_engine</code></td>
+</tr>
+<tr>
+<td><strong>UC-02</strong> ServiceNow incident</td>
+<td>ITSM ticket · analyst</td>
+<td>ServiceNow connector</td>
+<td>supervisor <code>saas</code> → fetch → no rule → LLM via gateway → guardrails</td>
+<td>Cited source must have been retrieved</td>
+<td><code>matched_source=servicenow_itsm_alert.md</code>, model 0.8, diagnosis ≈ 0.70, <code>grounded</code></td>
+<td>Unknown id → cap 0.4; invented source → nulled, cap 0.3, <code>abstained</code></td>
+<td><code>test_uc02_*</code> (3)</td>
+</tr>
+<tr>
+<td><strong>UC-03</strong> Free text, no context</td>
+<td>Analyst</td>
+<td>None</td>
+<td>supervisor <code>generic</code> → nothing admitted → LLM → cap 0.3</td>
+<td>Say &quot;I don't know&quot; rather than invent</td>
+<td><code>diagnosis_confidence=0.0</code>, <code>no_context</code></td>
+<td>Web search fail-closed without an approved source</td>
+<td><code>test_uc03_*</code> (2)</td>
+</tr>
+<tr>
+<td><strong>UC-04</strong> Rule catalogue</td>
+<td>Any</td>
+<td><code>rule_engine_enabled=true</code> (default)</td>
+<td>Bounded-window regex + negation check</td>
+<td>A generic 401 ≠ expired token</td>
+<td>Deterministic, zero-cost answer</td>
+<td>Negated text → no match</td>
+<td><code>test_uc04_catalogo_e_negacao</code></td>
+</tr>
+<tr>
+<td><strong>UC-05</strong> Weak evidence → reference library</td>
+<td>Any</td>
+<td>Curated hits below threshold</td>
+<td>Query <code>sap_reference_library</code> at 0.665 → reranker pool</td>
+<td>Fallback can be switched off for licensing reasons</td>
+<td>Floor-tier evidence, escalation-aware</td>
+<td>Missing collection degrades silently; threshold not re-measured ⚠️</td>
+<td><code>test_uc05_fallback_da_reference_library</code></td>
+</tr>
+<tr>
+<td><strong>UC-06</strong> Local LLM down</td>
+<td>System</td>
+<td>Fallback provider configured</td>
+<td>Transport failure → circuit opens → next eligible provider</td>
+<td>Confidential data never falls back to a non-allowlisted cloud</td>
+<td>Diagnosis continues, or <code>PolicyViolationError</code></td>
+<td>Application errors are not masked by fallback</td>
+<td><a href="referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py</code></a> (4)</td>
+</tr>
+<tr>
+<td><strong>UC-07</strong> Event Mesh event</td>
+<td>Monitor / broker</td>
+<td>Event key; Redis for durability</td>
+<td>CloudEvents 1.0 → 202 → RQ job (retry 3×) → pipeline</td>
+<td>Dedup on <code>(source, id)</code></td>
+<td>Duplicate suppression within the configured idempotency boundary</td>
+<td>422 on an invalid envelope; real broker untested ⚠️</td>
+<td><code>test_uc07_webhook_cloudevents</code></td>
+</tr>
+<tr>
+<td><strong>UC-08</strong> GraphRAG history</td>
+<td>System</td>
+<td><code>GRAPH_RAG_ENABLED=true</code>, Neo4j</td>
+<td><code>graph_enrich</code> before diagnosis, <code>graph_write</code> after</td>
+<td>Only human-verified causes return as fact</td>
+<td>History in the prompt with 3 trust levels</td>
+<td>Neo4j down → skipped (DA-21)</td>
+<td><code>test_uc08_graphrag_muda_o_grafo</code>, <a href="referencias.html#tests-test-graph-store-py"><code>tests/test_graph_store.py</code></a></td>
+</tr>
+<tr>
+<td><strong>UC-09</strong> OData breaking drift</td>
+<td>Observation CLI</td>
+<td>OData URL, Postgres</td>
+<td><code>$metadata</code> → normalise → diff → classify</td>
+<td>Only <code>breaking</code> opens an incident; <code>unverified</code> never does</td>
+<td>Incident before consumers break</td>
+<td>SAP down → <code>unverified</code>, baseline untouched</td>
+<td><a href="referencias.html#tests-test-contracts-e2e-py"><code>tests/test_contracts_e2e.py</code></a></td>
+</tr>
+<tr>
+<td><strong>UC-10</strong> Human review of weak evidence</td>
+<td>Reviewer</td>
+<td>Escalation signal true; checkpointing for a real pause</td>
+<td>Graph pauses <strong>before</strong> the LLM call (<code>interrupt</code>) → <code>POST /incidents/{id}/review</code> → <code>Command(resume)</code></td>
+<td>No paid LLM call on weak evidence</td>
+<td>Approved, edited or rejected diagnosis with reviewer fields</td>
+<td>Without checkpointing: pending report with <code>hitl_request</code></td>
+<td><a href="referencias.html#tests-test-hitl-py"><code>tests/test_hitl.py</code></a></td>
+</tr>
+<tr>
+<td><strong>UC-11</strong> Verify real root cause</td>
+<td>L3 expert</td>
+<td>Existing incident ID or eligible Langfuse trace</td>
+<td>Verify route attempts configured SQL, Neo4j and Langfuse effects</td>
+<td>Explicit verification and verdict have distinct semantics</td>
+<td>Confirmation or feedback reflected in eligible stores</td>
+<td>404 on missing enabled graph record; 400 when no destination records an effect</td>
+<td><a href="referencias.html#tests-test-api-py"><code>tests/test_api.py</code></a>, <a href="referencias.html#tests-test-graph-store-py"><code>tests/test_graph_store.py</code></a></td>
+</tr>
+<tr>
+<td><strong>UC-12</strong> Agent invocation</td>
+<td>MCP/A2A client</td>
+<td>Key; capability registered</td>
+<td>MCP <code>diagnose_incident</code> → <code>enforce()</code> → pipeline; A2A <code>message/send</code>, <code>tasks/get</code></td>
+<td>Unregistered tools denied (fail-closed)</td>
+<td>Same <code>DiagnosisResponse</code> contract</td>
+<td>Unknown JSON-RPC method → −32601</td>
+<td><a href="referencias.html#tests-test-mcp-py"><code>tests/test_mcp.py</code></a>, <a href="referencias.html#tests-test-mcp-policy-py"><code>tests/test_mcp_policy.py</code></a>, <a href="referencias.html#tests-test-a2a-py"><code>tests/test_a2a.py</code></a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-3-functional-requirements">3.3 Functional requirements</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Status</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-01</td>
+<td>Accept incidents with description, logs, payload, interface type, identifier, sensitivity, locale</td>
+<td>✅ Implemented</td>
+<td><a href="referencias.html#packages-core-src-app-models-models-py"><code>packages/core/src/app/models/models.py::IncidentRequest</code></a> (bounded field lengths)</td>
+</tr>
+<tr>
+<td>FR-02</td>
+<td>Classify the incident domain without an LLM</td>
+<td>✅</td>
+<td><a href="referencias.html#packages-core-src-app-agent-supervisor-py"><code>packages/core/src/app/agent/supervisor.py::classify_domain</code></a>; DA-22/63</td>
+</tr>
+<tr>
+<td>FR-03</td>
+<td>Fetch facts from 10 systems (odata, rfc, servicenow, salesforce, workday, ariba, successfactors, cap, apim, po)</td>
+<td>✅ code; partial live validation</td>
+<td><a href="referencias.html#packages-core-src-app-connectors-init-py"><code>packages/core/src/app/connectors/__init__.py::get_connector</code></a></td>
+</tr>
+<tr>
+<td>FR-04</td>
+<td>Retrieve knowledge with hybrid search and a reranker, with reference fallback</td>
+<td>✅</td>
+<td><a href="referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py::retrieve</code></a>; DA-17/25/29</td>
+</tr>
+<tr>
+<td>FR-05</td>
+<td>Answer known errors deterministically</td>
+<td>✅</td>
+<td><a href="referencias.html#packages-core-src-app-agent-rules-py"><code>packages/core/src/app/agent/rules.py::match_known_error</code></a>; DA-33/61</td>
+</tr>
+<tr>
+<td>FR-06</td>
+<td>Produce a diagnosis (cause, steps, matched source) using a domain persona</td>
+<td>✅</td>
+<td><a href="referencias.html#packages-core-src-app-agent-prompts-py"><code>packages/core/src/app/agent/prompts.py::persona_for</code></a>, <a href="referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_run_diagnosis_agent</code></a></td>
+</tr>
+<tr>
+<td>FR-07</td>
+<td>Return evidence with a trust level and two confidences</td>
+<td>✅</td>
+<td><a href="referencias.html#packages-core-src-app-models-models-py"><code>packages/core/src/app/models/models.py::DiagnosisResponse</code></a>, <a href="referencias.html#packages-core-src-app-models-models-py"><code>packages/core/src/app/models/models.py::Evidence</code></a></td>
+</tr>
+<tr>
+<td>FR-08</td>
+<td>Emit a deterministic escalation signal and support human review</td>
+<td>✅ (interrupt needs <code>CHECKPOINTING_ENABLED</code>)</td>
+<td><a href="referencias.html#packages-core-src-app-agent-escalation-py"><code>packages/core/src/app/agent/escalation.py::compute_escalation_signal</code></a>; DA-44/75</td>
+</tr>
+<tr>
+<td>FR-09</td>
+<td>Persist incidents with provenance (model, prompt version and digest, cost, latency)</td>
+<td>✅ (requires <code>DATABASE_URL</code>)</td>
+<td><a href="referencias.html#packages-core-src-app-services-incident-recorder-py"><code>packages/core/src/app/services/incident_recorder.py::record_incident</code></a>; DA-53</td>
+</tr>
+<tr>
+<td>FR-10</td>
+<td>Expose REST sync/async, CloudEvents webhook, AMQP 1.0, MCP, A2A</td>
+<td>✅</td>
+<td><a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a>, <a href="referencias.html#packages-core-src-app-events"><code>packages/core/src/app/events/</code></a>, <a href="referencias.html#packages-core-src-app-mcp-server-py"><code>packages/core/src/app/mcp/server.py</code></a>, <a href="referencias.html#packages-core-src-app-a2a-server-py"><code>packages/core/src/app/a2a/server.py</code></a></td>
+</tr>
+<tr>
+<td>FR-11</td>
+<td>Verify diagnoses and feed verified causes back</td>
+<td>✅</td>
+<td><code>POST /incidents/{id}/verify</code>; DA-28/50</td>
+</tr>
+<tr>
+<td>FR-12</td>
+<td>Detect OData contract drift and open incidents on breaking change</td>
+<td>✅</td>
+<td><a href="referencias.html#packages-core-src-app-contracts"><code>packages/core/src/app/contracts/</code></a>; DA-52</td>
+</tr>
+<tr>
+<td>FR-13</td>
+<td>Administer models, credentials, systems, users, web-search sources, knowledge versions</td>
+<td>✅</td>
+<td><a href="referencias.html#packages-core-src-app-admin-routes-py"><code>packages/core/src/app/admin/routes.py</code></a>; DA-46/47/49/55/57/86</td>
+</tr>
+<tr>
+<td>FR-14</td>
+<td>Answer in the requested language (pt-BR, en)</td>
+<td>✅</td>
+<td><code>IncidentRequest.locale</code>; DA-73/74</td>
+</tr>
+<tr>
+<td>FR-15</td>
+<td>Export compliance reports (PDF/XLSX)</td>
+<td>✅</td>
+<td><a href="referencias.html#packages-core-src-app-admin-reports-py"><code>packages/core/src/app/admin/reports.py</code></a>; DA-89</td>
+</tr>
+<tr>
+<td>FR-16</td>
+<td>Ontology-aware retrieval and enrichment</td>
+<td>⚠️ Experimental; 301/302/305 fixed in <code>c641d23</code>, 304 open</td>
+<td>DA-61/62; audit R5</td>
+</tr>
+<tr>
+<td>FR-17</td>
+<td>Remediate incidents automatically</td>
+<td>❌ Out of scope by design</td>
+<td>No write tools; fail-closed registry prepared (DA-27)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-4-non-functional-requirements">3.4 Non-functional requirements</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Quality</th>
+<th>Requirement</th>
+<th>Mechanism</th>
+<th>Evidence</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NFR-01</td>
+<td>Availability</td>
+<td>Diagnosis continues when Qdrant, Neo4j or the LLM degrade</td>
+<td>Graceful degradation; hybrid fallback; circuit breakers</td>
+<td>DA-20/21/41/65; <a href="referencias.html#tests-test-da65-rag-degradation-py"><code>tests/test_da65_rag_degradation.py</code></a></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-02</td>
+<td>Readiness</td>
+<td>Pods take traffic only when their dependencies are ready</td>
+<td><code>/health</code> liveness, <code>/ready</code> readiness probing configured services</td>
+<td><a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py</code></a> (<code>/ready</code>), <a href="referencias.html#deploy-kyma-deployment-yaml"><code>deploy/kyma/deployment.yaml</code></a></td>
+<td>✅ 📏 k3d</td>
+</tr>
+<tr>
+<td>NFR-03</td>
+<td>Performance</td>
+<td>Known errors answered without LLM latency</td>
+<td>Rule engine short-circuit</td>
+<td>UC-01/04</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-04</td>
+<td>Performance</td>
+<td>Bounded LLM time</td>
+<td><code>diagnosis_timeout_seconds=180</code>, ReAct recursion limit 8</td>
+<td><a href="referencias.html#packages-core-src-app-config-py"><code>packages/core/src/app/config.py</code></a></td>
+<td>✅ (no SLO measured ⚠️)</td>
+</tr>
+<tr>
+<td>NFR-05</td>
+<td>Scalability</td>
+<td>Horizontal scaling of the stateless API</td>
+<td>HPA 2–6 pods; Redis coordination for circuit, idempotency and A2A tasks; API limits remain per process</td>
+<td><a href="referencias.html#deploy-kyma-hpa-yaml"><code>deploy/kyma/hpa.yaml</code></a>; DA-41</td>
+<td>✅ 📏 HPA 1→2 on k3d</td>
+</tr>
+<tr>
+<td>NFR-06</td>
+<td>Concurrency control</td>
+<td>Protect the process from overload</td>
+<td>Semaphore(4) + ThreadPoolExecutor(4), 503 + <code>Retry-After</code></td>
+<td><a href="referencias.html#packages-core-src-app-agent-graph-py"><code>packages/core/src/app/agent/graph.py</code></a> (<code>_graph_invoke_semaphore</code>)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-07</td>
+<td>Security</td>
+<td>Every surface authenticated, keys per surface</td>
+<td>4 distinct keys + session cookie; brute-force guard</td>
+<td>DA-18/54; <a href="referencias.html#packages-core-src-app-auth-guard-py"><code>packages/core/src/app/auth_guard.py</code></a></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-08</td>
+<td>Data protection</td>
+<td>Confidential data never reaches non-allowlisted cloud origins</td>
+<td>Fail-closed sovereignty by origin</td>
+<td>DA-39/43; <a href="referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py</code></a></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-09</td>
+<td>Data protection</td>
+<td>PII never in prompts, traces or checkpoints</td>
+<td>Regex redaction; Langfuse mask; redacting checkpointer. The NER validator (DA-80) exists but is <strong>not wired</strong> into the data path, and spaCy is not in the lock (IIC-AUD-206)</td>
+<td>DA-30/69</td>
+<td>✅ regex; ⚠️ NER</td>
+</tr>
+<tr>
+<td>NFR-10</td>
+<td>Data protection</td>
+<td>Sensitive data encrypted at rest</td>
+<td>Fernet for credentials and <code>evidence_json</code></td>
+<td>DA-47/60</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-11</td>
+<td>Auditability</td>
+<td>Every answer traceable to sources, model and prompt</td>
+<td>Evidence list, <code>prompt_digest</code>, <code>trace_id</code>, routing decision</td>
+<td>DA-25/53/66</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-12</td>
+<td>Determinism</td>
+<td>Same input → same deterministic decisions</td>
+<td>Rules, supervisor, escalation are code; <code>seed=42</code>, <code>temperature=0</code></td>
+<td>DA-2/22/44</td>
+<td>✅ (LLM text remains probabilistic)</td>
+</tr>
+<tr>
+<td>NFR-13</td>
+<td>Observability</td>
+<td>Traces, metrics, dashboards</td>
+<td>Langfuse spans; Prometheus metrics; 3 Grafana dashboards</td>
+<td>DA-70; <a href="referencias.html#deploy-grafana"><code>deploy/grafana/</code></a></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-14</td>
+<td>Maintainability</td>
+<td>Documentation cannot silently drift from code</td>
+<td>Quality gates in the test suite; generated diagrams</td>
+<td>DA-51; <a href="referencias.html#tests-test-diagramas-py"><code>tests/test_diagramas.py</code></a></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-15</td>
+<td>Extensibility</td>
+<td>Add a connector or skill without touching the core</td>
+<td>Registry + 9-surface checklist; YAML skills</td>
+<td>DA-59/63</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-16</td>
+<td>Portability</td>
+<td>Runs locally with no external infrastructure</td>
+<td>Lazy imports, optional services, in-memory fallbacks</td>
+<td>&quot;clone and run&quot; (<code>README.md</code> Quickstart)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-17</td>
+<td>Cost</td>
+<td>Budget per diagnosis, real metering</td>
+<td>Token budget (<code>diagnosis_budget_usd=1.00</code>), usage metadata</td>
+<td>DA-48/67</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>NFR-18</td>
+<td>Compliance</td>
+<td>Map to ISO 27001 / SOC 2 controls</td>
+<td>GRC mapping, checklist, audit guide</td>
+<td>DA-90; <code>docs/GRM_*.md</code></td>
+<td>📄 Documented (not certified)</td>
+</tr>
+<tr>
+<td>NFR-19</td>
+<td>Multi-tenancy</td>
+<td>Tenant isolation</td>
+<td><code>tenant_id</code> columns on incidents and credentials</td>
+<td>migrations 022/023/027</td>
+<td>✅ <code>tenant_id</code> persisted in <code>incidents.tenant_id</code> (IIC-AUD-208); ⚠️ row-level isolation still pending (DA-79)</td>
+</tr>
+<tr>
+<td>NFR-20</td>
+<td>Disaster recovery</td>
+<td>RTO/RPO defined</td>
+<td>—</td>
+<td>—</td>
+<td>⚠️ Gap: no backup/DR design yet</td>
+</tr>
+</tbody>
+</table></div>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="02-business-context.html">Previous · 02 — Business Context</a><a href="04-architecture-vision.html">Next · 04 — Architecture Vision</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#3-1-problem-statement">3.1 Problem statement</a></li><li class="h3"><a href="#main-pains-architectural-response">Main pains → architectural response</a></li><li class="h2"><a href="#3-2-use-cases">3.2 Use cases</a></li><li class="h2"><a href="#3-3-functional-requirements">3.3 Functional requirements</a></li><li class="h2"><a href="#3-4-non-functional-requirements">3.4 Non-functional requirements</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

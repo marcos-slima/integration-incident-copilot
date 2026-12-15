@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nível 6 — Perguntas de Dados · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/06-data-questions.html">English</a></div><article><h1 id="nivel-6-perguntas-de-dados">Nível 6 — Perguntas de Dados</h1>
+<h2 id="p6-1-por-que-esse-banco-de-dados">P6.1 — Por que esse banco de dados?</h2>
+<p><strong>Resposta curta.</strong> PostgreSQL. O registro de modelos e o ledger de orçamento precisam de transações ACID, e o histórico de contratos precisa de garantia append-only <strong>imposta pelo banco</strong> (um trigger). Os dashboards do Grafana são SQL sobre as mesmas tabelas, e as 45 consultas são validadas no CI contra um banco recém-migrado. Ele também é opcional: sem <code>DATABASE_URL</code>, o IIC roda e simplesmente não registra.</p>
+<p><strong>Trade-offs.</strong> A correlação entre incidentes, sistemas e contratos é lógica, não imposta por chave estrangeira, para que um incidente possa ser registrado mesmo com o catálogo incompleto.</p>
+<p><strong>Evidência.</strong> ADR-004; migration 011; CI <code>migrations_and_dashboards</code>.</p>
+<hr />
+<h2 id="p6-2-por-que-nao-usar-o-postgresql-tambem-para-vetores-pgvector">P6.2 — Por que não usar o PostgreSQL também para vetores (pgvector)?</h2>
+<p><strong>Resposta curta.</strong> Foi a alternativa mais próxima. Escolhi o Qdrant porque ele funde vetores densos e esparsos (BM25) no servidor, numa só consulta, e códigos de erro exatos precisam do lado esparso. Com pgvector eu precisaria de uma estratégia léxica separada e amarraria a disponibilidade da recuperação ao banco de registros. Se consolidar bancos virasse prioridade, eu revisitaria, com <code>tsvector</code> para a parte léxica.</p>
+<p><strong>Evidência.</strong> ADR-009 (tabela de critérios).</p>
+<hr />
+<h2 id="p6-3-por-que-armazenamento-vetorial">P6.3 — Por que armazenamento vetorial?</h2>
+<p><strong>Resposta curta.</strong> Incidentes são descritos em linguagem natural, em português e inglês, com paráfrases (&quot;SM59 não conecta&quot; ≈ &quot;RFC connection refused&quot;). Vetores densos capturam o sentido, o BM25 captura os códigos, e o reranker julga o par. Só busca por palavra-chave perde paráfrases; só vetores borram códigos.</p>
+<hr />
+<h2 id="p6-4-qual-e-a-estrategia-de-retencao">P6.4 — Qual é a estratégia de retenção?</h2>
+<p><strong>Resposta curta.</strong> Parcial, e eu aponto isso como lacuna:</p>
+<ul>
+<li>Chaves de idempotência e tarefas A2A: 24 h.</li>
+<li>Feedback da ontologia: 7 dias.</li>
+<li>Hipóteses não verificadas do GraphRAG: podadas; as verificadas nunca são apagadas.</li>
+<li>Tabelas de <code>incidents</code> e de consumo: hoje <strong>sem limite</strong>.</li>
+</ul>
+<p>Para um piloto, eu definiria 13 meses online e depois arquivamento ou exclusão por job, mais backups com PITR. No Brasil isso também precisa conversar com a política de retenção exigida pela LGPD.</p>
+<p><strong>Evidência.</strong> cap. 08 §8.6; TD-22.</p>
+<hr />
+<h2 id="p6-5-como-a-camada-de-dados-escala">P6.5 — Como a camada de dados escala?</h2>
+<p><strong>Resposta curta.</strong> O Qdrant escala com shards e réplicas; a base curada é pequena e a camada de referência tem ~29 mil trechos. No Postgres é um insert por diagnóstico, então em volume se particiona <code>incidents</code> por mês. O Redis guarda chaves de coordenação de vida curta. O problema real de escala em 100× não é armazenamento: é <strong>deduplicar tempestades de alertas antes de diagnosticar</strong>.</p>
+<p><strong>Evidência.</strong> cap. 15 §15.4.</p>
+<hr />
+<h2 id="p6-6-como-voce-protege-os-dados-armazenados">P6.6 — Como você protege os dados armazenados?</h2>
+<p><strong>Resposta curta.</strong></p>
+<ul>
+<li>Descrições são redigidas antes de persistir.</li>
+<li>A evidência (<code>evidence_json</code>) e as credenciais de LLM são cifradas com Fernet.</li>
+<li>A aplicação se recusa a subir com banco configurado e sem chave mestra.</li>
+<li>O Grafana lê por um papel somente leitura.</li>
+<li>Os checkpoints são redigidos antes do <code>put</code>.</li>
+</ul>
+<p><strong>Autocrítica:</strong> a chave mestra deveria vir de um KMS externo, e existe uma coluna <code>llm_credentials_master_key</code> em <code>llm_runtime_config</code> que precisa ser removida (TD-14).</p>
+<p><strong>Evidência.</strong> ADR-013; <a href="../../referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py::_ensure_evidence_key_configured</code></a>.</p>
+<hr />
+<h2 id="p6-7-o-que-acontece-se-voce-trocar-o-modelo-de-embedding">P6.7 — O que acontece se você trocar o modelo de embedding?</h2>
+<p><strong>Resposta curta.</strong> Mudam a dimensão dos vetores e a escala dos scores (768-d no <code>nomic-embed-text</code> × 384-d no <code>bge-small</code>). Uma guarda de identidade de embedding e um manifesto de índice detectam a divergência, em vez de devolver vizinhos errados; aí se reindexa, o que é idempotente graças aos IDs determinísticos. Thresholds medidos para um modelo (por exemplo 0,665) precisam ser medidos de novo, dependência que eu deixo explícita.</p>
+<p><strong>Evidência.</strong> <a href="../../referencias.html#packages-core-src-app-rag-embedding-guard-py"><code>packages/core/src/app/rag/embedding_guard.py</code></a>; DA-45; TD-08.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="05-perguntas-ia.html">Anterior · Nível 5 — Perguntas de IA</a><a href="07-perguntas-seguranca.html">Próximo · Nível 7 — Perguntas de Segurança</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>Nesta página</h2><ul><li class="h2"><a href="#p6-1-por-que-esse-banco-de-dados">P6.1 — Por que esse banco de dados?</a></li><li class="h2"><a href="#p6-2-por-que-nao-usar-o-postgresql-tambem-para-vetores-pgvector">P6.2 — Por que não usar o PostgreSQL também para vetores (pgvector)?</a></li><li class="h2"><a href="#p6-3-por-que-armazenamento-vetorial">P6.3 — Por que armazenamento vetorial?</a></li><li class="h2"><a href="#p6-4-qual-e-a-estrategia-de-retencao">P6.4 — Qual é a estratégia de retenção?</a></li><li class="h2"><a href="#p6-5-como-a-camada-de-dados-escala">P6.5 — Como a camada de dados escala?</a></li><li class="h2"><a href="#p6-6-como-voce-protege-os-dados-armazenados">P6.6 — Como você protege os dados armazenados?</a></li><li class="h2"><a href="#p6-7-o-que-acontece-se-voce-trocar-o-modelo-de-embedding">P6.7 — O que acontece se você trocar o modelo de embedding?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,5 +1,7 @@
 # 05 — Solution Architecture
 
+> **Review note.** The layered diagnosis design runs inside the shared core. [Ownership and workspace resolution](../REPOSITORY_OWNERSHIP.md) distinguish IIC product delivery from shared-component releases.
+
 ## 5.1 Architectural style
 
 IIC is a **modular monolith hosting a deterministic agentic pipeline**:
@@ -7,7 +9,7 @@ IIC is a **modular monolith hosting a deterministic agentic pipeline**:
 - **One deployable image, two runtime roles** (API and RQ worker). There is no network hop between pipeline stages.
 - **An explicit state machine** (LangGraph `StateGraph` over a typed `CopilotState`) instead of an LLM deciding the control flow. The LLM is called inside **one node type** and only when deterministic paths are exhausted.
 - **Ports and adapters at the volatile edges**: connectors (`SAPConnector` ABC + registry), LLM providers (`BaseChatModel` through `packages/core/src/app/llm/factory.py`), embeddings (`ollama` or `fastembed`), event transport (webhook, AMQP 1.0).
-- **Optional infrastructure with graceful fallback**: Qdrant, Redis, Postgres, Neo4j and Langfuse can each be missing without breaking startup. Every one of them is lazily imported and either degrades or switches to an in-memory variant.
+- **Optional infrastructure with explicit degradation**: Redis, PostgreSQL, Neo4j and Langfuse behavior depends on the selected mode. Qdrant is a retrieval/readiness dependency. Covered query failures can return empty context, while readiness reports degradation. Durable review requires PostgreSQL.
 
 ### Why this style, and not the alternatives
 
@@ -72,16 +74,16 @@ Default values come from `packages/core/src/app/config.py`. "Kyma" is `deploy/ky
 
 | Flag | Default | Kyma | Effect | Maturity |
 |---|---|---|---|---|
-| `RULE_ENGINE_ENABLED` | `true` | — | Deterministic pre-filter | Production-ready |
-| `LLM_PROVIDER` / `LLM_FALLBACK_PROVIDER` | `ollama` / empty | `openai` / `azure_openai` | Primary and fallback inference | Production-ready |
-| `SENSITIVITY_DEFAULT` | `confidential` | (default) | Untagged text treated as confidential | Production-ready |
-| `DATA_SOVEREIGNTY_MODE` | `strict` | `cloud_with_dlp` | Whether redacted confidential data may reach allowlisted cloud | Production-ready |
+| `RULE_ENGINE_ENABLED` | `true` | — | Deterministic pre-filter | Implemented; validate per deployment |
+| `LLM_PROVIDER` / `LLM_FALLBACK_PROVIDER` | `ollama` / empty | `openai` / `azure_openai` | Primary and fallback inference | Implemented; validate per deployment |
+| `SENSITIVITY_DEFAULT` | `confidential` | (default) | Untagged text treated as confidential | Implemented; validate per deployment |
+| `DATA_SOVEREIGNTY_MODE` | `strict` | `cloud_with_dlp` | Whether redacted confidential data may reach allowlisted cloud | Implemented; validate per deployment |
 | `REFERENCE_LIBRARY_FALLBACK_ENABLED` | `true` | `false` | Third-party manuals as floor tier (licensing) | Ready; threshold needs re-measurement |
 | `EMBEDDING_BACKEND` | `ollama` | `fastembed` | 768-d `nomic-embed-text` vs 384-d `bge-small-en-v1.5` (needs re-ingest) | Ready; identity guard (DA-45) |
 | `WEB_SEARCH_ENABLED` / `WEB_SEARCH_POLICY` | `false` / `approved` | `true` / `public_only` | ReAct web tool: `approved` = approved sites only; `public_only` = only when no confidential data is in the state | Opt-in |
 | `GRAPH_RAG_ENABLED` | `false` | `false` | Neo4j history in and out | Opt-in; CI smoke only |
 | `CHECKPOINTING_ENABLED` | `false` | — | Durable graph state, real HITL pause | Opt-in |
-| `ONTOLOGY_ENRICHMENT_ENABLED` | `false` | — | SKOS-aware retrieval node | ⚠️ Experimental, defects open (R5) |
+| `ONTOLOGY_ENRICHMENT_ENABLED` | `false` | — | Adds enrichment before the report | Opt-in; verify the target taxonomy and environment |
 | `LLM_REGISTRY_DB` | `false` | — | Models and credentials from Postgres instead of `.env` | Opt-in (requires DB) |
 | `REQUIRE_AUTH` | `false` | `true` | Refuse to start without explicit keys (no ephemeral keys) | Must be `true` outside dev |
 

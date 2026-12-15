@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nível 9 — Perguntas de Confiabilidade e Escalabilidade · IIC</title>
+<link rel="stylesheet" href="../../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../../index.html">Índice</a><a href="../../index.html#capitulos">Capítulos</a><a href="../../index.html#defesa">Defesa</a><a href="../../index.html#apresentacoes">Apresentações</a><a href="../../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../../index.html">Índice</a><span>Defesa PT-BR</span><a href="../../defense/09-reliability-scalability-questions.html">English</a></div><article><h1 id="nivel-9-perguntas-de-confiabilidade-e-escalabilidade">Nível 9 — Perguntas de Confiabilidade e Escalabilidade</h1>
+<h2 id="p9-1-qual-e-o-seu-maior-ponto-unico-de-falha-spof">P9.1 — Qual é o seu maior ponto único de falha (SPOF)?</h2>
+<p><strong>Resposta curta.</strong> No perfil local, o host único de inferência. No Kyma, a réplica única do worker e o Redis externo único. Há mitigações (fallback para nuvem respeitando a política, fallbacks quando o Redis é opcional), mas as correções reais são um segundo nó de inferência ou um endpoint gerenciado, autoescala dos workers, e Redis gerenciado com réplica. Do ponto de vista organizacional, o maior SPOF sou eu; a documentação baseada em evidência e os gates são a mitigação do bus factor.</p>
+<p><strong>Evidência.</strong> cap. 16 §16.4.</p>
+<hr />
+<h2 id="p9-2-como-a-solucao-se-recupera-de-falhas">P9.2 — Como a solução se recupera de falhas?</h2>
+<p><strong>Resposta curta.</strong> Por classe:</p>
+<ul>
+<li>Falhas transitórias de LLM ou conector: circuit breakers com cooldown, backoff e failover para providers elegíveis.</li>
+<li>Pods travados: reinício, com o readiness mantendo-os fora da rotação.</li>
+<li>Eventos que falham: claim de idempotência liberado, RQ tenta 3 vezes e depois vai para a DLQ; no AMQP, reentrega e depois a DMQ do broker.</li>
+<li>Estado: a camada curada do Qdrant se reconstrói a partir do Git; o Postgres precisa de backup, que ainda não existe.</li>
+</ul>
+<hr />
+<h2 id="p9-3-o-que-acontece-quando-o-banco-de-dados-fica-indisponivel">P9.3 — O que acontece quando o banco de dados fica indisponível?</h2>
+<p><strong>Resposta curta.</strong> O diagnóstico continua sendo devolvido. A persistência é best-effort, então aquele incidente simplesmente não é registrado. As funções de admin e de registro ficam indisponíveis. Se o registro gerenciado (<code>LLM_REGISTRY_DB</code>) for a fonte da configuração de modelos, a política falha fechado em vez de adivinhar.</p>
+<hr />
+<h2 id="p9-4-o-que-acontece-quando-o-servico-de-ia-fica-indisponivel">P9.4 — O que acontece quando o serviço de IA fica indisponível?</h2>
+<p><strong>Resposta curta.</strong> O circuito abre depois de 3 falhas de transporte em 30 s, depois vem o backoff e o próximo provider elegível. Se nenhum for elegível para a sensibilidade daquele dado, há um erro explícito. As respostas do rule engine não são afetadas. Classes não reprocessáveis (limite de contexto, orçamento esgotado, validação) param na hora, em vez de queimar tentativas.</p>
+<hr />
+<h2 id="p9-5-o-que-acontece-com-10-o-volume">P9.5 — O que acontece com 10× o volume?</h2>
+<p><strong>Resposta curta.</strong> Com 10 mil incidentes por dia, picos de uns 70 por minuto e cerca de metade precisando do LLM, o <strong>host local de inferência satura primeiro</strong> (cerca de 11 diagnósticos por minuto a cada 4 vagas, a ~22 s cada), seguido do worker único. A arquitetura já oferece HPA até 6 pods, nivelamento por fila e fallback para nuvem para dado público. Para dar conta: autoescalar workers pela profundidade da fila, acrescentar capacidade de inferência (um segundo nó ou um endpoint cloud na allowlist para dado confidencial) e definir SLOs.</p>
+<p><strong>Evidência.</strong> cap. 15 §15.2–§15.4 (valores derivados, premissas explícitas).</p>
+<hr />
+<h2 id="p9-6-e-com-100-e-1-000">P9.6 — E com 100×? E 1.000×?</h2>
+<p><strong>Resposta curta.</strong></p>
+<ul>
+<li><strong>100×:</strong> o problema vira capacidade e custo de LLM (~150 milhões de tokens por dia). A resposta é <strong>deduplicar tempestades de alertas antes de diagnosticar</strong> (impressão digital = interface + identificador + código de erro + janela de tempo; diagnostica uma vez por grupo e distribui a resposta), mais uma camada de inferência dedicada (vLLM), o reranker como serviço, <code>incidents</code> particionada e cache semântico.</li>
+<li><strong>1.000×:</strong> um milhão de diagnósticos por dia é ruído, não diagnóstico. A arquitetura passa a ter uma camada de correlação sobre o broker de eventos, particionada por sistema e por tenant, e o IIC diagnostica <strong>problemas distintos</strong>, não eventos.</li>
+</ul>
+<p><strong>Autocrítica.</strong> São números derivados. Ainda não há teste de carga registrado, e é a primeira coisa que eu rodaria.</p>
+<hr />
+<h2 id="p9-7-sua-arquitetura-nao-escala-prove-que-estou-errado">P9.7 — Sua arquitetura não escala. Prove que estou errado.</h2>
+<p>Ver <strong>P11.6</strong> nas perguntas de desafio.</p>
+<hr />
+<h2 id="p9-8-quais-sao-o-rto-e-o-rpo">P9.8 — Quais são o RTO e o RPO?</h2>
+<p><strong>Resposta curta.</strong> Ainda não estão definidos, e não há backups, o que eu declaro como lacuna. Proposta para um piloto: conhecimento curado com RPO 0 (está no Git) e RTO abaixo de 30 minutos, via reindexação; registros operacionais (Postgres) com RPO de 1 h usando PITR e RTO abaixo de 4 h; Redis tratado como efêmero.</p>
+<p><strong>Evidência.</strong> cap. 16 §16.5.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="08-perguntas-devops.html">Anterior · Nível 8 — Perguntas de DevOps</a><a href="10-perguntas-custo.html">Próximo · Perguntas de Custo</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>Nesta página</h2><ul><li class="h2"><a href="#p9-1-qual-e-o-seu-maior-ponto-unico-de-falha-spof">P9.1 — Qual é o seu maior ponto único de falha (SPOF)?</a></li><li class="h2"><a href="#p9-2-como-a-solucao-se-recupera-de-falhas">P9.2 — Como a solução se recupera de falhas?</a></li><li class="h2"><a href="#p9-3-o-que-acontece-quando-o-banco-de-dados-fica-indisponivel">P9.3 — O que acontece quando o banco de dados fica indisponível?</a></li><li class="h2"><a href="#p9-4-o-que-acontece-quando-o-servico-de-ia-fica-indisponivel">P9.4 — O que acontece quando o serviço de IA fica indisponível?</a></li><li class="h2"><a href="#p9-5-o-que-acontece-com-10-o-volume">P9.5 — O que acontece com 10× o volume?</a></li><li class="h2"><a href="#p9-6-e-com-100-e-1-000">P9.6 — E com 100×? E 1.000×?</a></li><li class="h2"><a href="#p9-7-sua-arquitetura-nao-escala-prove-que-estou-errado">P9.7 — Sua arquitetura não escala. Prove que estou errado.</a></li><li class="h2"><a href="#p9-8-quais-sao-o-rto-e-o-rpo">P9.8 — Quais são o RTO e o RPO?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

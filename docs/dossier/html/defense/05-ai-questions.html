@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 5 — AI Questions · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/05-perguntas-ia.html">Português (Brasil)</a></div><article><h1 id="level-5-ai-questions">Level 5 — AI Questions</h1>
+<h2 id="q5-1-why-this-llm">Q5.1 — Why this LLM?</h2>
+<p><strong>Short answer.</strong> <code>qwen3.6:35b-a3b</code> is an open-weight MoE (35B total, ~3B active, 128k context). It passed 17/17 on my real-pipeline promptfoo suite (2026-10-13), and it fits in local memory next to the embedder and the reranker. The selection rule matters more than the model: candidates are compared on the full pipeline, not in isolation, and a reproducible failure on the critical case disqualifies a model regardless of its average.</p>
+<p><strong>Deep answer: the history I'd tell.</strong></p>
+<ul>
+<li><code>qwen3:30b-a3b</code> lost to <code>qwen2.5-coder:32b</code> because it linked a document when nothing matched (DA-4).</li>
+<li><code>qwen3.6</code> was <strong>rejected</strong> once, failing the critical case 3/3 with invalid JSON (DA-8).</li>
+<li><code>qwen3-coder-next</code> tied 10/10 but at 51 GB caused OOM (DA-12).</li>
+<li>After the prompt and structured-output path evolved, <code>qwen3.6</code> passed 17/17 and became canonical (DA-92).</li>
+</ul>
+<p>The model decision is revisited with the same method, not fixed forever.</p>
+<p><strong>Trade-offs.</strong> Less raw capability than frontier models; 17 cases is a regression suite, not a powered benchmark. The cloud model used in Kyma (<code>gpt-4o-mini</code>/Azure) is <strong>not yet evaluated</strong>, and a gate warns about it.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#data-eval-promptfoo-baseline-json"><code>data/eval/promptfoo_baseline.json</code></a>; ADR-007.</p>
+<hr />
+<h2 id="q5-2-why-rag">Q5.2 — Why RAG?</h2>
+<p><strong>Short answer.</strong> Three reasons:</p>
+<ol>
+<li><strong>Freshness:</strong> edit a playbook, re-ingest, done.</li>
+<li><strong>Traceability:</strong> the answer cites a retrievable source, and I <em>verify</em> that the cited source was actually retrieved.</li>
+<li><strong>Data reality:</strong> 15 curated playbooks are enough for RAG and nowhere near enough for training.</li>
+</ol>
+<p><strong>Deep answer: the RAG design.</strong></p>
+<ul>
+<li>Hybrid dense + BM25, because error codes like &quot;IDoc status 51&quot; need exact tokens.</li>
+<li>A multilingual cross-encoder reranks <strong>all</strong> candidates.</li>
+<li>After reranking, admission uses the reranker sigmoid when available and dense cosine otherwise.</li>
+<li>Top-1 chunk to the prompt.</li>
+<li>Reference-library fallback at a measured threshold.</li>
+</ul>
+<p>Each of those is the fix for a real defect: context blending, a threshold applied before the reranker, clamped logits, and a threshold justified by a corpus that never existed.</p>
+<p><strong>Evidence.</strong> ADR-008; <a href="../referencias.html#packages-core-src-app-rag-retriever-py"><code>packages/core/src/app/rag/retriever.py</code></a>.</p>
+<hr />
+<h2 id="q5-3-why-not-fine-tuning">Q5.3 — Why not fine-tuning?</h2>
+<p><strong>Short answer.</strong> There's no labelled dataset of incident → verified diagnosis yet, fine-tuned knowledge can't be cited or verified, and every base-model change would mean retraining. Fine-tuning becomes useful <strong>later</strong>, for format and style adherence of a small local model, trained on verified diagnoses (<code>diagnosis_correct=true</code>). It would complement RAG, not replace it.</p>
+<p><strong>Evidence.</strong> ch. 09 §9.5.</p>
+<hr />
+<h2 id="q5-4-how-do-you-mitigate-hallucinations">Q5.4 — How do you mitigate hallucinations?</h2>
+<p><strong>Short answer.</strong> In layers, all in code:</p>
+<ol>
+<li>Rules answer known errors without an LLM.</li>
+<li>Weak evidence goes to a human <strong>before</strong> the LLM is called.</li>
+<li>Top-1 context avoids blending.</li>
+<li>Confidence is capped by evidence (<code>≤ evidence + 0.25</code>; 0.4 on fallback data; 0.3 with no context).</li>
+<li>A cited source that wasn't retrieved is nulled, confidence drops to 0.3, and escalation is marked <code>abstained</code>.</li>
+<li>Two confidences are returned: what the model said, and what the pipeline computed.</li>
+</ol>
+<p><strong>Evidence.</strong> <a href="../referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py::test_uc02_fonte_inventada_pelo_llm_e_descartada</code></a>; promptfoo guardrail traps; ch. 09 §9.7.</p>
+<p><strong>Follow-ups.</strong> &quot;Can it still hallucinate?&quot; → yes, inside a grounded document, e.g. a wrong step from the right playbook. That's why answers are recommendations with sources, and why there's a verification loop.</p>
+<hr />
+<h2 id="q5-5-how-do-you-validate-ai-responses">Q5.5 — How do you validate AI responses?</h2>
+<p><strong>Short answer.</strong> Structurally: a Pydantic schema for the structured output, plus a fallback chain if parsing fails. Semantically, with deterministic checks: the cited source must be in the retrieved set, and confidence is bounded. Operationally: an escalation signal from observable facts, human review, and <code>/verify</code> to record whether the diagnosis was correct. Offline: promptfoo on the real pipeline and IR metrics on retrieval.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#packages-core-src-app-agent-state-py"><code>packages/core/src/app/agent/state.py::DiagnosisModel</code></a>; <a href="../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_apply_confidence_guardrails</code></a>; DA-28/50.</p>
+<hr />
+<h2 id="q5-6-what-happens-when-the-ai-is-wrong">Q5.6 — What happens when the AI is wrong?</h2>
+<p><strong>Short answer.</strong> Usually the system has already signalled low confidence, because confidence follows evidence. Nothing is executed automatically; the analyst sees the sources and trust levels, and the AI warning is mandatory. When the analyst verifies, <code>diagnosis_correct=false</code> and the real root cause are recorded, which feeds the accuracy KPI and, with GraphRAG, future prompts as <strong>verified</strong> fact.</p>
+<hr />
+<h2 id="q5-7-how-do-you-prevent-prompt-injection">Q5.7 — How do you prevent prompt injection?</h2>
+<p><strong>Short answer.</strong> Defence in depth:</p>
+<ul>
+<li>Every untrusted input (description, logs, payload, connector data, RAG chunks, web results) is normalised, injection patterns are neutralised, invisible characters stripped, PII redacted, and the block is delimited as data.</li>
+<li>The <strong>structural</strong> defence is stronger: the LLM has no write tools, connectors are called by code rather than by the model, and the only model-callable tool is a policy-gated web search.</li>
+</ul>
+<p>A successful injection can at worst produce a bad recommendation, which the guardrails then cap.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::sanitize_untrusted_input</code></a>; <a href="../referencias.html#tests-test-prompt-injection-py"><code>tests/test_prompt_injection.py</code></a>, <a href="../referencias.html#tests-test-web-search-injection-py"><code>tests/test_web_search_injection.py</code></a>; ADR-011.</p>
+<p><strong>Follow-ups.</strong> &quot;Pattern lists are incomplete.&quot; → agreed; that's why the read-only design is the real control.</p>
+<hr />
+<h2 id="q5-8-what-happens-if-the-llm-is-unavailable">Q5.8 — What happens if the LLM is unavailable?</h2>
+<p><strong>Short answer.</strong> Transport failures open the provider's circuit, back off, and try the next <strong>eligible</strong> provider. Eligibility is decided by data sensitivity and the provider's real origin, so confidential data never falls back to a non-allowlisted cloud; the request fails explicitly instead. Rules keep answering known errors; non-retryable failures (context limit, budget) stop immediately.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py</code></a>; ADR-020; DA-68.</p>
+<hr />
+<h2 id="q5-9-which-part-is-deterministic-which-is-probabilistic">Q5.9 — Which part is deterministic, which is probabilistic?</h2>
+<p><strong>Short answer.</strong> Probabilistic: the narrative (root cause, steps, cited source) and, if enabled, the decision to use web search. Deterministic: everything else, including validation, sensitivity, routing, connectors, retrieval, rules, escalation, provider selection, guardrails, evidence and persistence. Retrieval uses models, but without sampling, so it's reproducible.</p>
+<p><strong>Evidence.</strong> ch. 09 §9.1.</p>
+<hr />
+<h2 id="q5-10-why-an-agent-why-react">Q5.10 — Why an agent? Why ReAct?</h2>
+<p><strong>Short answer.</strong> Agency is confined to one decision: whether external context from an approved web source is needed to explain an unfamiliar error. That's bounded at 8 steps with one tool. Without an approved source, the node becomes a single structured LLM call. Routing is deliberately <strong>not</strong> agentic, because code makes that decision better.</p>
+<p><strong>Evidence.</strong> ADR-010; <a href="../referencias.html#packages-core-src-app-agent-nodes-py"><code>packages/core/src/app/agent/nodes.py::_web_search_allowed</code></a>.</p>
+<hr />
+<h2 id="q5-11-how-do-you-evaluate-the-ai-over-time">Q5.11 — How do you evaluate the AI over time?</h2>
+<p><strong>Short answer.</strong></p>
+<ul>
+<li>Prompt digest gating: any prompt change forces a re-evaluation.</li>
+<li>promptfoo baseline per model.</li>
+<li>RAG IR metrics in CI on a real Qdrant.</li>
+<li>A statistical invariant on the reranker (McNemar). It showed at n=90 that no candidate is significantly better, which tells me the benchmark corpus is too easy and is next to improve.</li>
+<li>Online, the verification loop and Langfuse scores.</li>
+</ul>
+<p><strong>Evidence.</strong> gates <code>prompt_digest_measured</code>, <code>reranker_invariant</code>, <code>deployed_model_evaluated</code>; ADR-018.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="04-integration-questions.html">Previous · Level 4 — Integration Questions</a><a href="06-data-questions.html">Next · Level 6 — Data Questions</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#q5-1-why-this-llm">Q5.1 — Why this LLM?</a></li><li class="h2"><a href="#q5-2-why-rag">Q5.2 — Why RAG?</a></li><li class="h2"><a href="#q5-3-why-not-fine-tuning">Q5.3 — Why not fine-tuning?</a></li><li class="h2"><a href="#q5-4-how-do-you-mitigate-hallucinations">Q5.4 — How do you mitigate hallucinations?</a></li><li class="h2"><a href="#q5-5-how-do-you-validate-ai-responses">Q5.5 — How do you validate AI responses?</a></li><li class="h2"><a href="#q5-6-what-happens-when-the-ai-is-wrong">Q5.6 — What happens when the AI is wrong?</a></li><li class="h2"><a href="#q5-7-how-do-you-prevent-prompt-injection">Q5.7 — How do you prevent prompt injection?</a></li><li class="h2"><a href="#q5-8-what-happens-if-the-llm-is-unavailable">Q5.8 — What happens if the LLM is unavailable?</a></li><li class="h2"><a href="#q5-9-which-part-is-deterministic-which-is-probabilistic">Q5.9 — Which part is deterministic, which is probabilistic?</a></li><li class="h2"><a href="#q5-10-why-an-agent-why-react">Q5.10 — Why an agent? Why ReAct?</a></li><li class="h2"><a href="#q5-11-how-do-you-evaluate-the-ai-over-time">Q5.11 — How do you evaluate the AI over time?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 — Data Architecture · IIC</title>
+<link rel="stylesheet" href="assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="index.html">Índice</a><a href="index.html#capitulos">Capítulos</a><a href="index.html#defesa">Defesa</a><a href="index.html#apresentacoes">Apresentações</a><a href="REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="index.html">Index</a><span>Capítulos</span></div><article><h1 id="08-data-architecture">08 — Data Architecture</h1>
+<blockquote>
+<p><strong>Review note.</strong> DA-86 admin routes record knowledge versions and switch the active SQL flag. The inspected handler does not rebuild Qdrant. DA-82 deployment rollback remains schema-only. A <code>tenant_id</code> field supports correlation and filtering; authenticated tenant isolation remains a separate requirement. <a href="referencias.html#packages-core-src-app-admin-routes-py">Admin implementation</a>.</p>
+</blockquote>
+<p>IIC uses <strong>polyglot persistence</strong>: each store backs one workload, and every store except Qdrant is optional. The data model splits into five domains: <strong>operational records</strong>, <strong>knowledge</strong>, <strong>coordination state</strong>, <strong>governance/registry</strong> and <strong>telemetry</strong>.</p>
+<h2 id="8-1-datastore-overview">8.1 Datastore overview</h2>
+<figure class="diagram"><a href="assets/08-data-architecture-1.svg"><img src="assets/08-data-architecture-1.svg" alt="08 — Data Architecture · 1"></a><figcaption><a href="assets/08-data-architecture-1.svg">Open diagram · SVG</a></figcaption></figure><div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Store</th>
+<th>Workload</th>
+<th>Why this technology</th>
+<th>Why not another</th>
+<th>Scalability characteristics</th>
+<th>Required</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Qdrant</strong></td>
+<td>Hybrid retrieval: dense vectors + sparse BM25 with server-side RRF fusion, payload filters</td>
+<td>Native sparse+dense hybrid in one query; keyword payload indexes; light single binary; same server locally and on K8s</td>
+<td><strong>pgvector:</strong> no native BM25/sparse fusion, so a second engine would be needed for exact error codes (<code>IDoc status 51</code>, <code>HTTP 401</code>). <strong>Elasticsearch/OpenSearch:</strong> heavier to operate for a ~15k–30k-chunk corpus. <strong>Managed vector DBs:</strong> conflict with self-hosted sovereignty</td>
+<td>Horizontal via sharding/replicas; corpus today is small (70 points curated on k3d; ~29k chunks in the reference library)</td>
+<td>Yes (degrades to <code>[]</code>)</td>
+</tr>
+<tr>
+<td><strong>PostgreSQL</strong></td>
+<td>Incident records with provenance, append-only contract baselines, admin registry, budget ledger, metrics tables, checkpoints</td>
+<td>ACID, JSONB, triggers (append-only), mature Alembic migrations, Grafana-native, TimescaleDB-compatible</td>
+<td><strong>MongoDB:</strong> no transactional guarantees across registry tables, weaker fit for triggers and Grafana SQL. <strong>SQLite:</strong> no concurrent multi-pod writes</td>
+<td>Vertical first; read replicas for Grafana; partitioning by <code>created_at</code> when volume requires</td>
+<td>Optional (<code>DATABASE_URL</code>)</td>
+</tr>
+<tr>
+<td><strong>Redis</strong></td>
+<td>RQ queue, distributed circuit breaker, event idempotency, A2A task store, authentication-failure counters and session revocation. HTTP request-rate limiter storage is per process</td>
+<td>Atomic <code>SET NX EX</code>, TTLs, the de-facto RQ backend, sub-millisecond</td>
+<td><strong>RabbitMQ/Kafka for the queue:</strong> heavier, and still require a separate store for CB/dedup. <strong>Postgres advisory locks:</strong> couple coordination to the DB's availability</td>
+<td>Single primary is enough at this scale; Redis Cluster/Sentinel for HA</td>
+<td>Optional; <strong>mandatory for &gt;1 replica</strong></td>
+</tr>
+<tr>
+<td><strong>Neo4j</strong></td>
+<td>Incident ↔ interface ↔ system ↔ root-cause graph; verified causes; SKOS hierarchy</td>
+<td>Path queries (&quot;incidents on the same interface verified as X&quot;) are natural in Cypher</td>
+<td><strong>Relational recursive CTEs:</strong> workable but verbose for multi-hop traversal. <strong>RDF triplestore:</strong> chosen for the taxonomy file (rdflib), not for operational history</td>
+<td>Causal-cluster in Enterprise; community single node here</td>
+<td>Opt-in</td>
+</tr>
+<tr>
+<td><strong>Langfuse</strong></td>
+<td>LLM traces and scores</td>
+<td>Purpose-built LLM observability, masking hook</td>
+<td>Generic APM lacks prompt/score semantics</td>
+<td>External service</td>
+<td>Optional</td>
+</tr>
+<tr>
+<td><strong>Files (Git)</strong></td>
+<td>Curated playbooks, SKOS TTL, skills YAML, eval datasets, coverage YAML</td>
+<td>Reviewable, versioned with the code, testable by gates</td>
+<td>A CMS would break the docs/code coupling enforced by gates</td>
+<td>N/A</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="8-2-logical-model-postgresql">8.2 Logical model — PostgreSQL</h2>
+<p><em>Sources: <a href="referencias.html#packages-core-src-app-services-incident-repository-py"><code>packages/core/src/app/services/incident_repository.py</code></a>, <a href="referencias.html#packages-core-src-app-admin-models-py"><code>packages/core/src/app/admin/models.py</code></a>, <a href="referencias.html#packages-core-src-app-contracts-baseline-py"><code>packages/core/src/app/contracts/baseline.py</code></a>, <code>app/models/*_orm.py</code>, <a href="referencias.html#alembic-versions"><code>alembic/versions/</code></a>.</em></p>
+<figure class="diagram"><a href="assets/08-data-architecture-2.svg"><img src="assets/08-data-architecture-2.svg" alt="08 — Data Architecture · 2"></a><figcaption><a href="assets/08-data-architecture-2.svg">Open diagram · SVG</a></figcaption></figure><p>Relationships are drawn dotted on purpose. <strong>Correlation is logical, not enforced by foreign keys</strong>: <code>system_contracts</code> is append-only with no FK (invariant 16), and incident ↔ system correlation is computed and fails closed on ambiguity (DA-50). Keeping incidents writable even when the catalogue is incomplete was a deliberate trade-off.</p>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Table group</th>
+<th>Tables</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Operational</td>
+<td><code>incidents</code>, <code>system_contracts</code></td>
+<td><code>evidence_strength</code> is FLOAT (migration 002, invariant 22); <code>system_contracts</code> append-only by trigger (migration 011)</td>
+</tr>
+<tr>
+<td>Registry (DA-46/47/72)</td>
+<td><code>llm_models</code>, <code>llm_credentials</code>, <code>llm_runtime_config</code></td>
+<td>Credentials Fernet-encrypted; canonical provider origin (migration 012)</td>
+</tr>
+<tr>
+<td>FinOps (DA-48/67/70)</td>
+<td><code>llm_usage</code>, <code>llm_budget_ledger</code>, <code>llm_requests</code>, <code>llm_tokens</code>, <code>llm_cost</code>, <code>llm_call_latency</code></td>
+<td>Real <code>usage_metadata</code>, not estimates</td>
+</tr>
+<tr>
+<td>Admin (DA-49/55/57/86)</td>
+<td><code>integration_systems</code>, <code>web_users</code>, <code>web_search_sources</code>, <code>knowledge_document_versions</code></td>
+<td>Two-step user activation</td>
+</tr>
+<tr>
+<td>Experiments</td>
+<td><code>prompt_versions</code>, <code>ab_experiments</code></td>
+<td>Prompt provenance and A/B infrastructure</td>
+</tr>
+<tr>
+<td>Deployment (DA-82)</td>
+<td><code>snapshot_table</code>, <code>rollback_log</code></td>
+<td><strong>Schema only</strong>; endpoint removed until a real rollback mechanism exists</td>
+</tr>
+<tr>
+<td>Checkpoints (DA-69)</td>
+<td>LangGraph <code>PostgresSaver</code> tables</td>
+<td>Opt-in; PII redacted before <code>put</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Physical design: 38 indexed columns or explicit indexes across the ORM models; schema evolution through Alembic. Grafana reads through a <strong>read-only role</strong> (migration 013).</p>
+<h2 id="8-3-knowledge-stores">8.3 Knowledge stores</h2>
+<h3 id="qdrant-collections">Qdrant collections</h3>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Collection</th>
+<th>Content</th>
+<th>Search</th>
+<th>Payload indexes</th>
+<th>IDs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sap_incident_docs</code> (curated tier)</td>
+<td>15 playbooks in <a href="referencias.html#data-sample-docs"><code>data/sample_docs/</code></a>, chunked 500/50</td>
+<td>Hybrid dense + BM25 (<code>Qdrant/bm25</code>), RRF, prefetch 20 per leg</td>
+<td><code>source</code>, <code>document_id</code> (keyword)</td>
+<td><code>uuid5(document_id::chunk::i)</code>: idempotent upsert, no delete-before-insert</td>
+</tr>
+<tr>
+<td><code>sap_reference_library</code> (floor tier)</td>
+<td>Third-party SAP manuals (~29k chunks, local only, not versioned)</td>
+<td>Dense only; fallback threshold 0.665</td>
+<td>same</td>
+<td>same</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Embedding identity is part of the data contract.</strong> <code>ollama/nomic-embed-text</code> produces 768 dimensions, <code>fastembed/BAAI/bge-small-en-v1.5</code> produces 384. Changing the backend means re-ingesting. <a href="referencias.html#packages-core-src-app-rag-embedding-guard-py"><code>packages/core/src/app/rag/embedding_guard.py</code></a> and <a href="referencias.html#data-index-manifest-json"><code>data/index_manifest.json</code></a> (<a href="referencias.html#packages-core-src-app-rag-index-manifest-py"><code>packages/core/src/app/rag/index_manifest.py</code></a>) detect a mismatch instead of returning silently wrong neighbours (DA-45). Ingestion state is tracked by content hash, so a renamed file is not re-embedded and an edited one is.</p>
+<h3 id="neo4j-graph-model-opt-in">Neo4j graph model (opt-in)</h3>
+<figure class="diagram"><a href="assets/08-data-architecture-3.svg"><img src="assets/08-data-architecture-3.svg" alt="08 — Data Architecture · 3"></a><figcaption><a href="assets/08-data-architecture-3.svg">Open diagram · SVG</a></figcaption></figure><p>Graph upserts use <code>MERGE</code> to match or create nodes and relationships (<a href="referencias.html#packages-core-src-app-rag-graph-store-py"><code>packages/core/src/app/rag/graph_store.py</code></a>). The <strong>verification edge is written only by an explicit human/system call</strong> (<a href="referencias.html#packages-core-src-app-rag-graph-store-py"><code>packages/core/src/app/rag/graph_store.py::verify_incident</code></a>), never inferred from scores. That separation lets prompts distinguish <em>explicitly verified historical cause</em> from <em>unconfirmed hypothesis</em> (DA-28).</p>
+<h3 id="skos-taxonomy">SKOS taxonomy</h3>
+<p><a href="referencias.html#packages-core-src-app-ontology-error-codes-ttl"><code>packages/core/src/app/ontology/error_codes.ttl</code></a> defines 28 error concepts in categories (authorization, connectivity, message format, …), loaded with rdflib, with a hardcoded fallback (<a href="referencias.html#packages-core-src-app-agent-ontology-loader-py"><code>packages/core/src/app/agent/ontology_loader.py</code></a>). It feeds the rule engine today. Ontology-aware retrieval is experimental (audit R5).</p>
+<h2 id="8-4-coordination-state-redis-keys">8.4 Coordination state — Redis keys</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Prefix</th>
+<th>Purpose</th>
+<th>TTL</th>
+<th>Failure mode if Redis is down</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>events:seen:&lt;key&gt;</code></td>
+<td>Event idempotency (processing lease → done)</td>
+<td>24 h after completion</td>
+<td>Falls back to an in-process claim; a warning when replicas &gt; 1</td>
+</tr>
+<tr>
+<td><code>cb:&lt;namespace&gt;:&lt;key&gt;</code></td>
+<td>Circuit breaker state (<code>llm</code>, <code>conn</code>)</td>
+<td>cooldown × 10</td>
+<td>In-memory breaker per process</td>
+</tr>
+<tr>
+<td><code>a2a:task:&lt;id&gt;</code></td>
+<td>A2A task store</td>
+<td>24 h</td>
+<td>In-memory store (single replica only)</td>
+</tr>
+<tr>
+<td><code>rq:*</code></td>
+<td>Queue, jobs, <code>FailedJobRegistry</code></td>
+<td>RQ defaults</td>
+<td>Async endpoints return 503; webhook uses <code>BackgroundTasks</code> (dev)</td>
+</tr>
+<tr>
+<td>Rate-limit and auth-guard keys</td>
+<td>slowapi buckets, failed-login counters, revoked sessions</td>
+<td>per window</td>
+<td>Per-process counters</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="8-5-data-protection">8.5 Data protection</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Scope</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PII redaction (regex: e-mail, CPF/CNPJ, bearer tokens, passwords in JSON/YAML/ENV/XML, invisible characters)</td>
+<td>Before prompts, Langfuse, Neo4j, <code>incidents.description</code>, checkpoints</td>
+<td>✅ <a href="referencias.html#packages-core-src-app-redaction-py"><code>packages/core/src/app/redaction.py::redact_pii_text</code></a>, <a href="referencias.html#packages-core-src-app-redaction-py"><code>packages/core/src/app/redaction.py::redact_pii_deep</code></a>; DA-30</td>
+</tr>
+<tr>
+<td>NER-based PII detection (spaCy, regex fallback)</td>
+<td>Intended for free text</td>
+<td>⚠️  exists but is not called by the pipeline; spaCy absent from <code>uv.lock</code> (IIC-AUD-206)</td>
+</tr>
+<tr>
+<td>Encryption at rest (Fernet)</td>
+<td><code>incidents.evidence_json</code>, <code>llm_credentials</code></td>
+<td>✅ <a href="referencias.html#packages-core-src-app-admin-crypto-py"><code>packages/core/src/app/admin/crypto.py</code></a>; migration 009; DA-47/60</td>
+</tr>
+<tr>
+<td>Startup enforcement</td>
+<td>With <code>DATABASE_URL</code> set, the app refuses to start without <code>LLM_CREDENTIALS_MASTER_KEY</code></td>
+<td>✅ <a href="referencias.html#packages-core-src-app-main-py"><code>packages/core/src/app/main.py::_ensure_evidence_key_configured</code></a></td>
+</tr>
+<tr>
+<td>Least privilege</td>
+<td>Grafana read-only DB role</td>
+<td>✅ migration 013</td>
+</tr>
+<tr>
+<td>Sensitivity tagging</td>
+<td><code>sensitivity_level</code>, <code>pii_detected</code>, <code>redaction_applied</code> persisted per incident</td>
+<td>✅ <code>incidents</code> columns</td>
+</tr>
+<tr>
+<td>Tenant tagging</td>
+<td><code>tenant_id</code> on incidents and credentials</td>
+<td>⚠️ Columns exist; the API accepts <code>tenant_id</code> but the pipeline ignores it (IIC-AUD-208)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="8-6-retention-archival-and-backup">8.6 Retention, archival and backup</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Retention today</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Event idempotency keys</td>
+<td>24 h</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>A2A tasks</td>
+<td>24 h</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Ontology feedback records</td>
+<td>7 days (<code>FEEDBACK_TTL_DAYS</code>)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Unverified GraphRAG hypotheses</td>
+<td>Pruned by <code>prune_ungrounded_hypotheses</code>; verified incidents never deleted</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>incidents</code>, usage and cost tables</td>
+<td><strong>Unbounded</strong></td>
+<td>⚠️ Gap: needs a retention policy (e.g. 13 months online, then archive) and a deletion job</td>
+</tr>
+<tr>
+<td>Backups (Postgres, Qdrant, Neo4j)</td>
+<td>Not defined; Qdrant can be rebuilt from Git-versioned sources (curated tier)</td>
+<td>⚠️ Gap: no RPO/RTO, no backup automation</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Rebuildability as a partial DR strategy.</strong> The curated knowledge (playbooks, taxonomy, skills) lives in Git, and ingestion is idempotent, so the curated Qdrant collection can be rebuilt from scratch. Only operational history (incidents, verifications, usage) needs a real backup, and none exists yet.</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="07-integration-architecture.html">Previous · 07 — Integration Architecture</a><a href="09-ai-architecture.html">Next · 09 — AI / Copilot / Agent Architecture</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#8-1-datastore-overview">8.1 Datastore overview</a></li><li class="h2"><a href="#8-2-logical-model-postgresql">8.2 Logical model — PostgreSQL</a></li><li class="h2"><a href="#8-3-knowledge-stores">8.3 Knowledge stores</a></li><li class="h3"><a href="#qdrant-collections">Qdrant collections</a></li><li class="h3"><a href="#neo4j-graph-model-opt-in">Neo4j graph model (opt-in)</a></li><li class="h3"><a href="#skos-taxonomy">SKOS taxonomy</a></li><li class="h2"><a href="#8-4-coordination-state-redis-keys">8.4 Coordination state — Redis keys</a></li><li class="h2"><a href="#8-5-data-protection">8.5 Data protection</a></li><li class="h2"><a href="#8-6-retention-archival-and-backup">8.6 Retention, archival and backup</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 1 — Executive Questions · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>Defesa EN</span><a href="../pt-BR/defense/01-perguntas-executivas.html">Português (Brasil)</a></div><article><h1 id="level-1-executive-questions">Level 1 — Executive Questions</h1>
+<h2 id="q1-1-what-is-iic">Q1.1 — What is IIC?</h2>
+<p><strong>Short answer.</strong> IIC, the Integration Incident Copilot, diagnoses enterprise integration incidents across SAP and non-SAP systems. It reads the incident, pulls facts from the source system, searches a curated knowledge base, and returns the probable root cause, concrete next steps and the evidence behind them, each source tagged with how far it can be trusted. Known errors are answered by deterministic rules, with no AI cost. The LLM handles only what rules cannot.</p>
+<p><strong>Deep answer.</strong></p>
+<ul>
+<li>Inputs arrive through five channels: web UI, REST, CloudEvents webhooks, AMQP 1.0 from SAP Event Mesh/Solace, and other AI agents via MCP and A2A.</li>
+<li>Ten connectors (CPI, ECC/S4 via RFC, PO/PI, CAP, SuccessFactors, APIM, Ariba, ServiceNow, Salesforce, Workday) provide facts.</li>
+<li>Hybrid search (dense + BM25) with a multilingual reranker retrieves the best playbook.</li>
+<li>A rule engine answers known errors. If none matches and the evidence is strong enough, an LLM explains; if the evidence is weak, a human reviews <strong>before</strong> any paid inference.</li>
+<li>Every answer carries its sources, trust levels and two confidences, plus model and prompt provenance.</li>
+</ul>
+<p><strong>Rationale.</strong> In integration operations, <em>why</em> matters as much as <em>what</em>. An unexplained AI answer is not actionable, so evidence is part of the product.</p>
+<p><strong>Trade-offs.</strong> It recommends; it does not act. Remediation is deliberately out of scope until governed write tools exist.</p>
+<p><strong>Alternatives / why not.</strong> A chatbot over documentation has no system facts and no trust model. Monitoring tools (Cloud ALM, CPI monitor) detect <em>that</em> something failed, not <em>why</em> or <em>what to do</em>.</p>
+<p><strong>Evidence.</strong> <code>README.md</code>; ch. 01; UC-01…UC-09 in <a href="../referencias.html#docs-casos-de-uso-md"><code>docs/CASOS_DE_USO.md</code></a> backed by <a href="../referencias.html#tests-test-casos-de-uso-py"><code>tests/test_casos_de_uso.py</code></a>.</p>
+<p><strong>Follow-ups.</strong> &quot;Who uses it?&quot; · &quot;How is it different from Joule?&quot; · &quot;Is it in production?&quot;</p>
+<hr />
+<h2 id="q1-2-what-problem-does-it-solve">Q1.2 — What problem does it solve?</h2>
+<p><strong>Short answer.</strong> Integration incidents cross ownership boundaries, so nobody owns the diagnosis. Analysts jump between message monitors, tickets, logs and tribal knowledge, and the same errors keep being re-diagnosed. IIC puts the facts and the known fix in front of the analyst in one answer, and says how much to trust it.</p>
+<p><strong>Deep answer.</strong> Four pains:</p>
+<ol>
+<li>Facts scattered across systems → connectors fetch them automatically.</li>
+<li>Recurring errors re-diagnosed → rule engine and curated playbooks.</li>
+<li>AI answers that cannot be trusted → evidence, confidence caps, human review on weak evidence.</li>
+<li>Production data that must not leave the company → sovereignty policy by real origin, local inference.</li>
+</ol>
+<p><strong>Trade-offs.</strong> Value depends on the quality of the curated knowledge. A thin corpus means more escalations to humans.</p>
+<p><strong>Evidence.</strong> ch. 03 §3.1; ADR-013.</p>
+<p><strong>Follow-ups.</strong> &quot;How do you measure that it works?&quot; (Q1.3, Q11.11)</p>
+<hr />
+<h2 id="q1-3-what-business-value-does-it-generate">Q1.3 — What business value does it generate?</h2>
+<p><strong>Short answer.</strong> Shorter time to diagnosis for recurring integration errors, fewer escalations to seniors, retained knowledge, and AI adoption without a mandatory SAP AI Core budget. I'm careful here: the mechanisms are built and tested, but there is no production pilot yet, so MTTR reduction has <strong>not been measured</strong>.</p>
+<p><strong>Deep answer.</strong></p>
+<ul>
+<li><strong>Measurable by design:</strong> the system already records latency, rule-engine deflection, escalation rate, verified accuracy (<code>diagnosis_correct</code>) and real cost per diagnosis.</li>
+<li><strong>Pilot plan:</strong> baseline MTTR and escalation rate for 4–6 weeks without IIC, then compare on the same incident classes.</li>
+<li><strong>Economic angle:</strong> for landscapes without BTP, the alternative (AI Core + mandatory HANA Cloud) is in the €130k–€270k year-1 range per a third-party aggregator. IIC runs on local hardware or the customer's existing OpenAI/Azure contract.</li>
+</ul>
+<p><strong>Trade-offs.</strong> Without a pilot, value claims are hypotheses. I state that openly.</p>
+<p><strong>Evidence.</strong> ch. 02 §2.6 (KPIs and data sources); <a href="../referencias.html#docs-tco-sap-ai-core-vs-self-hosted-md"><code>docs/TCO_SAP_AI_CORE_VS_SELF_HOSTED.md</code></a> (order of magnitude, single source).</p>
+<p><strong>Follow-ups.</strong> &quot;What KPI would you commit to?&quot; → verified accuracy ≥ 80 % and grounded rate ≥ 70 % as pilot targets (ch. 14 §14.6).</p>
+<hr />
+<h2 id="q1-4-why-does-this-solution-need-ai">Q1.4 — Why does this solution need AI?</h2>
+<p><strong>Short answer.</strong> It needs AI for the long tail, not for everything. Known errors are answered by code. AI is needed when the incident is free text with logs, the pattern is not in the rules, and someone has to connect symptoms, system facts and playbooks into an explanation. That's language understanding, which rules cannot enumerate.</p>
+<p><strong>Deep answer.</strong> The design is &quot;deterministic first, probabilistic last&quot;. Routing, rule matching, evidence, confidence caps, escalation and data policy are all code. The LLM writes the explanation and may decide to consult an approved web source. Even then, its output is checked: a cited source must have been retrieved, and confidence is capped by evidence.</p>
+<p><strong>Alternatives / why not.</strong> Rules only: covers only what is already known. AI everywhere: unpredictable cost and behaviour, hard to audit.</p>
+<p><strong>Evidence.</strong> ch. 09 §9.1 (deterministic vs probabilistic map); ADR-001.</p>
+<p><strong>Follow-ups.</strong> &quot;Why not just a workflow?&quot; (Q11.2) · &quot;What if the AI is wrong?&quot; (Q5.6)</p>
+<hr />
+<h2 id="q1-5-is-it-in-production-who-uses-it">Q1.5 — Is it in production? Who uses it?</h2>
+<p><strong>Short answer.</strong> No, and I'm precise about what is proven. It runs end to end locally and in CI. The Kubernetes bundle was validated on k3d with rollout, probes, auth, rule and LLM diagnoses, and HPA scaling. Four connectors were validated against real tenants. Deployment on SAP BTP Kyma is ready but not applied, because Kyma access was never granted. There are no users in production yet.</p>
+<p><strong>Evidence.</strong> <a href="../referencias.html#docs-evidencia-k3d-2026-10-18-md"><code>docs/EVIDENCIA_K3D_2026-10-18.md</code></a>; ch. 01 &quot;Current state&quot;; ch. 11.</p>
+<p><strong>Follow-ups.</strong> &quot;What's missing for a pilot?&quot; → roadmap near-term list (ch. 20 §20.2): Kyma with Postgres, cloud model evaluation, alerts, backups, findings S1/S2.</p>
+<hr />
+<h2 id="q1-6-how-does-it-relate-to-sap-joule-and-sap-s-ai-strategy">Q1.6 — How does it relate to SAP Joule and SAP's AI strategy?</h2>
+<p><strong>Short answer.</strong> It's complementary. Joule is SAP's general copilot and orchestrator; IIC is a specialist for integration incidents. It already exposes A2A and MCP, the protocols agent ecosystems use, so a Joule-class orchestrator can delegate integration diagnosis to it. It also runs where SAP AI isn't available, such as ECC on-premise.</p>
+<p><strong>Deep answer.</strong> Cloud ALM detects; IIC explains and recommends. Generative AI Hub could be one more LLM origin under the same sovereignty policy. Kyma is the target runtime. Registration in SAP's agent catalogue is a planned step (DA-31).</p>
+<p><strong>Evidence.</strong> ch. 07 §7.4; ADR-006; <a href="../referencias.html#packages-core-src-app-a2a-agent-card-py"><code>packages/core/src/app/a2a/agent_card.py</code></a>.</p>
+<p><strong>Follow-ups.</strong> &quot;Why not build it on AI Core?&quot; (Q2.3)</p>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="02-architecture-questions.html">Next · Level 2 — Solution Architecture Questions</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#q1-1-what-is-iic">Q1.1 — What is IIC?</a></li><li class="h2"><a href="#q1-2-what-problem-does-it-solve">Q1.2 — What problem does it solve?</a></li><li class="h2"><a href="#q1-3-what-business-value-does-it-generate">Q1.3 — What business value does it generate?</a></li><li class="h2"><a href="#q1-4-why-does-this-solution-need-ai">Q1.4 — Why does this solution need AI?</a></li><li class="h2"><a href="#q1-5-is-it-in-production-who-uses-it">Q1.5 — Is it in production? Who uses it?</a></li><li class="h2"><a href="#q1-6-how-does-it-relate-to-sap-joule-and-sap-s-ai-strategy">Q1.6 — How does it relate to SAP Joule and SAP&#x27;s AI strategy?</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

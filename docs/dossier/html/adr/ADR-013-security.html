@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-013 — Security: Confidential by Default, Sovereignty by Real Origin, Fail-Closed Policies, Encryption at Rest · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="adr-013-security-confidential-by-default-sovereignty-by-real-origin-fail-closed-policies-encryption-at-rest">ADR-013 — Security: Confidential by Default, Sovereignty by Real Origin, Fail-Closed Policies, Encryption at Rest</h1>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Consolidates</th>
+<th>Related</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accepted</td>
+<td>DA-26, DA-27, DA-30, DA-39, DA-43, DA-47, DA-60, DA-69 (redacting checkpointer), DA-71</td>
+<td>ADR-006, ADR-011, ADR-014</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="context">Context</h2>
+<p>Integration incidents carry production data: payloads, personal data, credentials in logs. Two gaps were found and closed:</p>
+<ul>
+<li>The original hybrid setup (local primary, cloud fallback) would have sent real production SAP data to a public cloud the moment Ollama went down (DA-26).</li>
+<li>The policy trusted provider <strong>labels</strong>: <code>openai</code> might be OpenAI or a corporate gateway, and an unknown mode <strong>failed open</strong> (DA-43).</li>
+</ul>
+<h2 id="decision">Decision</h2>
+<ol>
+<li><strong>Sensitivity:</strong> untagged text is <code>confidential</code> by default. Real connector data ⇒ confidential. A client may only <strong>raise</strong> sensitivity.</li>
+<li><strong>Sovereignty by real origin:</strong> the gateway resolves the provider's actual URL. Confidential data goes only to local origins, or (in <code>cloud_with_dlp</code>) to explicitly allowlisted origins after redaction. An empty allowlist or an unknown mode <strong>denies</strong>. A deny happens <strong>before</strong> the client is instantiated, and raises <code>PolicyViolationError</code>.</li>
+<li><strong>Deny by default</strong> for capabilities (ADR-011), authentication (ADR-014) and web egress.</li>
+<li><strong>Redaction</strong> before prompts, traces, Neo4j, persisted descriptions and checkpoints.</li>
+<li><strong>Encryption at rest</strong> (Fernet) for credentials and evidence. Startup fails if the master key is missing while a DB is configured.</li>
+</ol>
+<h2 id="alternatives">Alternatives</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Option</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Confidential-by-default, origin-based, fail-closed</td>
+<td>Chosen</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Label-based routing (trust provider name)</td>
+<td>Rejected in DA-43</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Public-by-default with opt-in confidentiality</td>
+<td>Dossier analysis; unsafe default</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Local-only, never cloud</td>
+<td>Too restrictive for customers with contracted Azure OpenAI</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Rely on provider DPAs/contracts only</td>
+<td>Dossier analysis; not a technical control</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="evaluation-criteria">Evaluation Criteria</h2>
+<p>Probability of accidental egress · Auditability of the effective policy · Compatibility with customers' existing cloud contracts · Default safety · Operational clarity of failures.</p>
+<h2 id="selected-option">Selected Option</h2>
+<p><strong>A.</strong></p>
+<h2 id="rationale">Rationale</h2>
+<ul>
+<li>The most dangerous failure in data governance is a <strong>silent</strong> one. Fail-closed turns misconfiguration into a visible error instead of a leak.</li>
+<li>Deciding on the real origin closes the relabelling loophole and lets corporate gateways be allowlisted precisely.</li>
+<li><code>GET /llm/policy</code> makes the effective policy auditable without reading code.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>Gained</th>
+<th>Given up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No silent egress</td>
+<td>Some requests fail when no eligible provider exists</td>
+</tr>
+<tr>
+<td>Precise allowlisting</td>
+<td>Configuration effort (allowlist per deployment)</td>
+</tr>
+<tr>
+<td>Encrypted sensitive data</td>
+<td>Key management responsibility</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>In Kyma (<code>cloud_with_dlp</code> + Azure allowlist), most traffic goes to Azure OpenAI rather than the primary <code>gpt-4o-mini</code>. Model evaluation must target what actually serves.</li>
+<li><code>cloud_with_dlp</code> relies on redaction quality; NER detection is not yet wired (IIC-AUD-206).</li>
+</ul>
+<h2 id="risks">Risks</h2>
+<ul>
+<li>History purged 2026-10-21; residual GitHub-managed <code>refs/pull/*</code> accepted (IIC-AUD-204); <code>llm_credentials_master_key</code> column (TD-14); CVEs closed (IIC-AUD-203).</li>
+<li>Regex redaction can miss unseen PII formats.</li>
+</ul>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>✅ <a href="../referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::classify_sensitivity</code></a>, <a href="../referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::describe_effective_policy</code></a>, <a href="../referencias.html#packages-core-src-app-llm-gateway-py"><code>packages/core/src/app/llm/gateway.py::PolicyViolationError</code></a>, <a href="../referencias.html#packages-core-src-app-llm-routing-py"><code>packages/core/src/app/llm/routing.py::sovereignty_decision</code></a></li>
+<li>✅ <a href="../referencias.html#packages-core-src-app-redaction-py"><code>packages/core/src/app/redaction.py::redact_pii_text</code></a>, <a href="../referencias.html#packages-core-src-app-redaction-py"><code>packages/core/src/app/redaction.py::redact_pii_deep</code></a>, <a href="../referencias.html#packages-core-src-app-admin-crypto-py"><code>packages/core/src/app/admin/crypto.py</code></a></li>
+<li>✅ <a href="../referencias.html#tests-test-llm-gateway-py"><code>tests/test_llm_gateway.py</code></a> (confidential never reaches cloud; policy violation when only cloud), <a href="../referencias.html#tests-test-llm-governance-py"><code>tests/test_llm_governance.py</code></a>, <a href="../referencias.html#tests-test-redaction-py"><code>tests/test_redaction.py</code></a>, <a href="../referencias.html#tests-test-evidence-crypto-py"><code>tests/test_evidence_crypto.py</code></a></li>
+</ul>
+<h2 id="revisit-criteria">Revisit Criteria</h2>
+<ul>
+<li>Customer requires certified DLP → integrate a DLP service and wire NER (or replace regex).</li>
+<li>External KMS available (BTP Credential Store, Vault, cloud KMS) → envelope encryption, drop the master-key column.</li>
+<li>Regulatory scope changes (e.g. EU AI Act obligations for the deployment context) → extend the audit trail and disclosure.</li>
+</ul>
+</article><nav class="pager" aria-label="Navegação entre documentos"><a href="ADR-012-prompt-strategy.html">Previous · ADR-012 — Prompt Strategy: Versioned Prompt Artefact, Persona Template, Structured Output, Guardrails in Code</a><a href="ADR-014-identity.html">Next · ADR-014 — Identity: Credential per Surface, Session Cookies for Humans, No Silent Open Mode</a></nav></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#context">Context</a></li><li class="h2"><a href="#decision">Decision</a></li><li class="h2"><a href="#alternatives">Alternatives</a></li><li class="h2"><a href="#evaluation-criteria">Evaluation Criteria</a></li><li class="h2"><a href="#selected-option">Selected Option</a></li><li class="h2"><a href="#rationale">Rationale</a></li><li class="h2"><a href="#trade-offs">Trade-offs</a></li><li class="h2"><a href="#consequences">Consequences</a></li><li class="h2"><a href="#risks">Risks</a></li><li class="h2"><a href="#evidence">Evidence</a></li><li class="h2"><a href="#revisit-criteria">Revisit Criteria</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

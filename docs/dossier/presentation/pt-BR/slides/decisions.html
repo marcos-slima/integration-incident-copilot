@@ -1,0 +1,16 @@
+<section id="decisions" style="background:#F7F6F2;color:#14213D;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:16px">
+<p style="font-size:28px;letter-spacing:3px;text-transform:uppercase;color:#A84F14;font-weight:600">10 · Decisões de arquitetura</p>
+<h2 style="font-family:'Space Grotesk', Arial, sans-serif;font-size:72px;font-weight:700;line-height:1.1;color:#14213D">Toda escolha importante é registrada e revisitável</h2>
+</div>
+<p style="font-size:32px;line-height:1.4;color:#4A5568">Cerca de 90 registros de decisão, consolidados em 21 ADRs. Três que mudaram o desenho depois de um defeito real:</p>
+<table style="font-family:'IBM Plex Sans', Arial, sans-serif;font-size:28px;color:#14213D">
+<tr style="background:#E4E8F0"><th style="width:22%">Área</th><th style="width:39%">Antes</th><th style="width:39%">Depois</th></tr>
+<tr><td>Recuperação</td><td>Threshold aplicado antes do reranker</td><td>Todo candidato passa pelo rerank; threshold depois</td></tr>
+<tr><td>Política de dados</td><td>Provider escolhido pelo rótulo</td><td>Decidido pelo endpoint real, fail-closed</td></tr>
+<tr><td>Revisão humana</td><td>LLM chamado e resposta descartada</td><td>Pessoa consultada antes de qualquer LLM</td></tr>
+</table>
+<p style="position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#5A6478">Integration Incident Copilot · Apresentação executiva</p>
+<p style="position:absolute;right:128px;bottom:64px;width:200px;font-size:24px;color:#5A6478;text-align:right">11</p>
+<aside>Cada linha é uma decisão que corrigiu um defeito encontrado na prática. Antes da mudança, um documento com boa correspondência por palavra-chave mas score vetorial moderado nunca chegava ao reranker. Um rótulo de provider como “openai” podia esconder outro endpoint, e um modo desconhecido falhava aberto. E o grafo pagava por respostas do LLM que a evidência fraca depois obrigava a descartar. Cada ADR registra as opções, os critérios, o trade-off e quando revisitar.</aside>
+</section>

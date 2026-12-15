@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IIC — Architecture Decision Records (Catalogue) · IIC</title>
+<link rel="stylesheet" href="../assets/dossier.css">
+</head><body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top"><div class="nav-wrap"><a class="brand" href="../index.html">IIC <span>Dossiê</span></a><nav aria-label="Acesso central"><a href="../index.html">Índice</a><a href="../index.html#capitulos">Capítulos</a><a href="../index.html#defesa">Defesa</a><a href="../index.html#apresentacoes">Apresentações</a><a href="../REVISAO.html">Revisão</a></nav></div></header>
+<main id="main" class="layout"><div class="content"><div class="crumb"><a href="../index.html">Index</a><span>ADRs</span></div><article><h1 id="iic-architecture-decision-records-catalogue">IIC — Architecture Decision Records (Catalogue)</h1>
+<p>These 21 ADRs <strong>consolidate</strong> the ~90 decision records (DA-n) kept in <a href="../referencias.html#docs-decisoes-de-arquitetura-md"><code>docs/DECISOES_DE_ARQUITETURA.md</code></a> and indexed in <a href="../referencias.html#claude-md"><code>CLAUDE.md</code></a>. Each DA is the dated, detailed record of one decision as it was made. Each ADR is the defensible, thematic view: the problem, the options, the criteria, why the choice won, what it cost, how it is proven, and when to reconsider. DA numbers are cited as history and evidence; ADRs never contradict the code.</p>
+<h2 id="format">Format</h2>
+<p>Every ADR follows the same structure: <strong>Context · Decision · Alternatives · Evaluation Criteria · Selected Option · Rationale · Trade-offs · Consequences · Risks · Evidence · Revisit Criteria.</strong></p>
+<p>Alternatives are labelled by origin:</p>
+<ul>
+<li><strong>Recorded:</strong> the option is discussed or rejected in a DA.</li>
+<li><strong>Dossier analysis:</strong> the option was not recorded at the time; it is evaluated here so the decision can be defended against it.</li>
+</ul>
+<h2 id="catalogue">Catalogue</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>ADR</th>
+<th>Theme</th>
+<th>Decision in one line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="ADR-001-overall-architecture.html">ADR-001</a></td>
+<td>Overall Architecture</td>
+<td>Modular monolith with a deterministic LangGraph pipeline; LLM confined to one node type</td>
+</tr>
+<tr>
+<td><a href="ADR-002-cloud-architecture.html">ADR-002</a></td>
+<td>Cloud Architecture</td>
+<td>One portable image; SAP BTP Kyma as target; inference outside the pods</td>
+</tr>
+<tr>
+<td><a href="ADR-003-integration-architecture.html">ADR-003</a></td>
+<td>Integration Architecture</td>
+<td>Canonical contract, thin channel adapters, read-only connector registry that never raises</td>
+</tr>
+<tr>
+<td><a href="ADR-004-database.html">ADR-004</a></td>
+<td>Database</td>
+<td>Optional PostgreSQL, best-effort writes, logical fail-closed correlation, encrypted columns</td>
+</tr>
+<tr>
+<td><a href="ADR-005-messaging.html">ADR-005</a></td>
+<td>Messaging</td>
+<td>CloudEvents 1.0 over webhook and AMQP 1.0, RQ/Redis queue, idempotent consumers</td>
+</tr>
+<tr>
+<td><a href="ADR-006-api-strategy.html">ADR-006</a></td>
+<td>API Strategy</td>
+<td>REST, events, MCP, A2A over one pipeline; one credential per surface</td>
+</tr>
+<tr>
+<td><a href="ADR-007-ai-model.html">ADR-007</a></td>
+<td>AI Model</td>
+<td>Local-first open-weight LLM behind a provider-agnostic gateway; selection on the real pipeline</td>
+</tr>
+<tr>
+<td><a href="ADR-008-rag.html">ADR-008</a></td>
+<td>RAG</td>
+<td>Hybrid retrieval + cross-encoder + calibrated post-rerank admission + top-1 context</td>
+</tr>
+<tr>
+<td><a href="ADR-009-vector-store.html">ADR-009</a></td>
+<td>Vector Store</td>
+<td>Qdrant with native dense + sparse fusion</td>
+</tr>
+<tr>
+<td><a href="ADR-010-agent-architecture.html">ADR-010</a></td>
+<td>Agent Architecture</td>
+<td>Deterministic supervisor, persona specialists, bounded ReAct, HITL before the LLM</td>
+</tr>
+<tr>
+<td><a href="ADR-011-tool-architecture.html">ADR-011</a></td>
+<td>Tool Architecture</td>
+<td>Minimal read-only tools, YAML capability contracts, fail-closed enforcement</td>
+</tr>
+<tr>
+<td><a href="ADR-012-prompt-strategy.html">ADR-012</a></td>
+<td>Prompt Strategy</td>
+<td>Versioned, digest-gated prompt; persona template; structured output; guardrails in code</td>
+</tr>
+<tr>
+<td><a href="ADR-013-security.html">ADR-013</a></td>
+<td>Security</td>
+<td>Confidential by default; sovereignty by real origin; fail-closed; encryption at rest</td>
+</tr>
+<tr>
+<td><a href="ADR-014-identity.html">ADR-014</a></td>
+<td>Identity</td>
+<td>Credential per surface; session cookies for humans; no silent open mode</td>
+</tr>
+<tr>
+<td><a href="ADR-015-observability.html">ADR-015</a></td>
+<td>Observability</td>
+<td>SQL records + Prometheus + Langfuse; telemetry never on the critical path</td>
+</tr>
+<tr>
+<td><a href="ADR-016-cicd.html">ADR-016</a></td>
+<td>CI/CD</td>
+<td>GitHub Actions with machine-verified invariants; CD manual until production exists</td>
+</tr>
+<tr>
+<td><a href="ADR-017-deployment.html">ADR-017</a></td>
+<td>Deployment</td>
+<td>One immutable image; Compose profiles; Kustomize base + overlays; k3d validation</td>
+</tr>
+<tr>
+<td><a href="ADR-018-testing.html">ADR-018</a></td>
+<td>Testing</td>
+<td>Real graph with substituted edges; real services in CI; AI quality evaluated separately</td>
+</tr>
+<tr>
+<td><a href="ADR-019-scalability.html">ADR-019</a></td>
+<td>Scalability</td>
+<td>Stateless replicas, Redis-shared state, bulkheads, queue-based load levelling</td>
+</tr>
+<tr>
+<td><a href="ADR-020-resilience.html">ADR-020</a></td>
+<td>Resilience</td>
+<td>Fail-soft availability, fail-closed security, typed failures, transport-only fallback</td>
+</tr>
+<tr>
+<td><a href="ADR-021-cost-optimization.html">ADR-021</a></td>
+<td>Cost Optimization</td>
+<td>Avoid the call, budget before it, meter after it, route by cost within policy</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="how-the-adrs-depend-on-each-other">How the ADRs depend on each other</h2>
+<figure class="diagram"><a href="../assets/adr-README-1.svg"><img src="../assets/adr-README-1.svg" alt="IIC — Architecture Decision Records (Catalogue) · 1"></a><figcaption><a href="../assets/adr-README-1.svg">Open diagram · SVG</a></figcaption></figure><h2 id="da-adr-map">DA → ADR map</h2>
+<div class="table-scroll" role="region" aria-label="Tabela" tabindex="0"><table>
+<thead>
+<tr>
+<th>DA</th>
+<th>Topic</th>
+<th>ADR</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DA-1</td>
+<td>RAG top-1 context</td>
+<td>008, 012, 021</td>
+</tr>
+<tr>
+<td>DA-2</td>
+<td><code>seed=42</code> determinism</td>
+<td>007</td>
+</tr>
+<tr>
+<td>DA-3</td>
+<td>Guardrails in code</td>
+<td>001, 012</td>
+</tr>
+<tr>
+<td>DA-4, DA-8, DA-12, DA-92</td>
+<td>Model comparisons and canonical model</td>
+<td>007</td>
+</tr>
+<tr>
+<td>DA-14</td>
+<td>A2A layer</td>
+<td>006</td>
+</tr>
+<tr>
+<td>DA-15/16/17</td>
+<td>Evidence/Trust layer, <code>is_grounded</code>, reference fallback</td>
+<td>001, 008, 012</td>
+</tr>
+<tr>
+<td>DA-18</td>
+<td>Mandatory auth, generated keys</td>
+<td>006, 014</td>
+</tr>
+<tr>
+<td>DA-19</td>
+<td>MCP server, read-first</td>
+<td>006, 011</td>
+</tr>
+<tr>
+<td>DA-20</td>
+<td>Hybrid inference (transport-only fallback)</td>
+<td>007, 020</td>
+</tr>
+<tr>
+<td>DA-21</td>
+<td>GraphRAG hardening</td>
+<td>020</td>
+</tr>
+<tr>
+<td>DA-22</td>
+<td>Supervisor + specialists</td>
+<td>001, 003, 010</td>
+</tr>
+<tr>
+<td>DA-23</td>
+<td>Event ingestion</td>
+<td>005, 006</td>
+</tr>
+<tr>
+<td>DA-24</td>
+<td>Kyma deployment</td>
+<td>002, 017, 019</td>
+</tr>
+<tr>
+<td>DA-25</td>
+<td>Post-rerank threshold, Evidence v2</td>
+<td>008</td>
+</tr>
+<tr>
+<td>DA-26</td>
+<td>AI Gateway v1</td>
+<td>001, 013, 021</td>
+</tr>
+<tr>
+<td>DA-27</td>
+<td>Capability registry fail-closed</td>
+<td>011, 013</td>
+</tr>
+<tr>
+<td>DA-28</td>
+<td>GraphRAG <code>VERIFIED_AS</code></td>
+<td>008, 010</td>
+</tr>
+<tr>
+<td>DA-29</td>
+<td>Reranker benchmark</td>
+<td>008, 018</td>
+</tr>
+<tr>
+<td>DA-30</td>
+<td>PII redaction, smart truncation</td>
+<td>012, 013</td>
+</tr>
+<tr>
+<td>DA-32, DA-40</td>
+<td>AMQP 1.0 consumer, aiormq → qpid-proton</td>
+<td>005</td>
+</tr>
+<tr>
+<td>DA-33, DA-35</td>
+<td>Rule engine; real readiness</td>
+<td>001, 020, 021</td>
+</tr>
+<tr>
+<td>DA-34, DA-56, DA-59</td>
+<td>Connectors (SFSF, PO/PI, multi-vendor pattern)</td>
+<td>003</td>
+</tr>
+<tr>
+<td>DA-38</td>
+<td>Swappable embedding backend for CI</td>
+<td>008, 016</td>
+</tr>
+<tr>
+<td>DA-39, DA-43</td>
+<td>Sovereignty mode; origin-based policy</td>
+<td>013</td>
+</tr>
+<tr>
+<td>DA-41</td>
+<td>Redis-shared circuit breaker</td>
+<td>019, 020</td>
+</tr>
+<tr>
+<td>DA-42</td>
+<td>Sigmoid calibration</td>
+<td>008</td>
+</tr>
+<tr>
+<td>DA-44</td>
+<td>Deterministic escalation signal</td>
+<td>010, 021</td>
+</tr>
+<tr>
+<td>DA-45</td>
+<td>Provider universality, embedding identity</td>
+<td>002, 007, 008</td>
+</tr>
+<tr>
+<td>DA-46/47/48</td>
+<td>Registry, encrypted credentials, real metering</td>
+<td>004, 013, 021</td>
+</tr>
+<tr>
+<td>DA-49, DA-50</td>
+<td>Systems catalogue, correlation</td>
+<td>004</td>
+</tr>
+<tr>
+<td>DA-51</td>
+<td>Quality gates</td>
+<td>016, 018</td>
+</tr>
+<tr>
+<td>DA-52</td>
+<td>Contract drift</td>
+<td>003, 004</td>
+</tr>
+<tr>
+<td>DA-53</td>
+<td>Versioned prompt</td>
+<td>012</td>
+</tr>
+<tr>
+<td>DA-54, DA-55</td>
+<td>Session login, user lifecycle</td>
+<td>014</td>
+</tr>
+<tr>
+<td>DA-57, DA-71</td>
+<td>Web search sources; sanitised results</td>
+<td>011</td>
+</tr>
+<tr>
+<td>DA-58</td>
+<td>Coverage map</td>
+<td>003</td>
+</tr>
+<tr>
+<td>DA-60</td>
+<td>Encrypted evidence</td>
+<td>004, 013</td>
+</tr>
+<tr>
+<td>DA-61, DA-62</td>
+<td>SKOS taxonomy, Neo4j loader</td>
+<td>008 (knowledge)</td>
+</tr>
+<tr>
+<td>DA-63</td>
+<td>Declarative skills</td>
+<td>010, 011</td>
+</tr>
+<tr>
+<td>DA-65</td>
+<td>RAG graceful degradation</td>
+<td>008, 020</td>
+</tr>
+<tr>
+<td>DA-66, DA-72</td>
+<td>Policy engine; registry routing</td>
+<td>021</td>
+</tr>
+<tr>
+<td>DA-67</td>
+<td>Task budget</td>
+<td>021</td>
+</tr>
+<tr>
+<td>DA-68</td>
+<td>Failure taxonomy</td>
+<td>020</td>
+</tr>
+<tr>
+<td>DA-69</td>
+<td>Checkpointing (redacted)</td>
+<td>010, 013</td>
+</tr>
+<tr>
+<td>DA-70, DA-87</td>
+<td>Metrics/FinOps; domain dashboard</td>
+<td>015</td>
+</tr>
+<tr>
+<td>DA-73, DA-74</td>
+<td>UI and content language</td>
+<td>006, 012</td>
+</tr>
+<tr>
+<td>DA-75</td>
+<td>HITL before the LLM</td>
+<td>010, 021</td>
+</tr>
+<tr>
+<td>DA-76, DA-83</td>
+<td>AI warning; XAI explanation</td>
+<td>012</td>
+</tr>
+<tr>
+<td>DA-80</td>
+<td>NER/DLP (not yet wired)</td>
+<td>013</td>
+</tr>
+<tr>
+<td>DA-82</td>
+<td>Rollback schema (mechanism removed)</td>
+<td>017</td>
+</tr>
+<tr>
+<td>DA-86</td>
+<td>Knowledge document versions</td>
+<td>008</td>
+</tr>
+<tr>
+<td>DA-88</td>
+<td>Load-test harness</td>
+<td>018, 019</td>
+</tr>
+<tr>
+<td>DA-89, DA-90</td>
+<td>Compliance export; GRC mapping</td>
+<td>013</td>
+</tr>
+<tr>
+<td>DA-91</td>
+<td>RBAC tests</td>
+<td>014</td>
+</tr>
+</tbody>
+</table></div>
+</article></div><aside class="toc" aria-label="Sumário desta página"><h2>On this page</h2><ul><li class="h2"><a href="#format">Format</a></li><li class="h2"><a href="#catalogue">Catalogue</a></li><li class="h2"><a href="#how-the-adrs-depend-on-each-other">How the ADRs depend on each other</a></li><li class="h2"><a href="#da-adr-map">DA → ADR map</a></li></ul></aside></main>
+<footer class="footer">Integration Incident Copilot</footer>
+</body></html>

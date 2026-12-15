@@ -103,5 +103,8 @@ docs/secrets-local/
 # A11 (estudo IIC->AMS/DF-e): credenciais locais nunca versionadas
 docs/secrets-local/
 
-# Exportações documentais locais; fontes editáveis são mantidas separadamente.
+# Sessão auxiliar local: nunca publicar.
+/:memory:.ses
+
+# Exportações documentais locais; a fonte editável é mantida separadamente.
 docs/exports/

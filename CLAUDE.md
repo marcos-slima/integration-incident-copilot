@@ -157,15 +157,14 @@ Se o hook rodar ruff e reformatar arquivos → `git add` novamente + re-commit.
 ## Estrutura de pastas relevantes
 
 > **Monorepo (DA-94/DA-95).** `packages/core/src/app/` é o core compartilhado **e** o backend
-> do IIC. O produto **DF-e Copilot** fica em `packages/dfe/` (pacote
-> `dfe_copilot`, shell de UI em `packages/dfe/frontend`, testes e docs
-> próprios) e só toca o core por `app.sdk` (e pelo protocolo
-> `packages/core/src/app/agent/domain_plugins.py::DomainPlugin`). UI: npm workspaces na raiz,
-> com `packages/core-ui` (`@copilot/core-ui`, sem produto), `frontend/` (shell
-> do IIC) e `packages/dfe/frontend` (shell do DF-e). As fronteiras ficam em
-> `architecture/boundaries.toml` e são verificadas pelo gate `import_boundaries`.
-> Não use `npm` dentro de um shell isolado: rode `npm ci` na raiz.
-> Documentação do DF-e: repositório canônico https://github.com/marcos-slima/fiscal-incident-support-copilot.
+> do IIC; `packages/core-ui` (`@copilot/core-ui`) é a UI compartilhada, sem produto, e
+> `frontend/` é o shell do IIC. O produto **DF-e Copilot** viveu como snapshot
+> `packages/dfe/` neste checkout, foi retirado daqui e é canônico em
+> https://github.com/marcos-slima/fiscal-incident-support-copilot; toca o core
+> só por `app.sdk` (e pelo protocolo
+> `packages/core/src/app/agent/domain_plugins.py::DomainPlugin`). As fronteiras
+> locais ficam em `architecture/boundaries.toml` e são verificadas pelo gate
+> `import_boundaries`. Não use `npm` dentro de um shell isolado: rode `npm ci` na raiz.
 
 ```
 packages/core/src/app/

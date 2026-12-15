@@ -3523,10 +3523,11 @@ observabilidade, gates).
 - Com plugin, o nó `domain_tools` roda entre `connector` e `retrieve` (antes
   do RAG, resiliência A7) e escreve `domain_findings`. Falha do plugin vira
   finding de lacuna, nunca exceção no grafo. Sem plugin, o grafo é idêntico.
-- O produto **DF-e Copilot** viveu como snapshot `packages/dfe/` (pacote `dfe_copilot`) neste checkout e agora é canônico no repo FISC (
-  `pyproject.toml` próprio, testes e documentação próprios);
-  sobe com `uvicorn dfe_copilot.main:app`, que liga
-  `DOMAIN_PLUGINS=dfe_copilot.plugin`.
+- O produto **DF-e Copilot** viveu como snapshot `packages/dfe/` (pacote
+  `dfe_copilot`) neste checkout; o snapshot foi retirado e o produto é
+  canônico no repo FISC (https://github.com/marcos-slima/fiscal-incident-support-copilot,
+  `pyproject.toml`, testes e documentação próprios), onde sobe com
+  `uvicorn dfe_copilot.main:app` e liga `DOMAIN_PLUGINS=dfe_copilot.plugin`.
 - **Prompt de domínio (opcional, P8 do DF-e).** Um plugin pode expor
   `prompt` (`DomainPrompt`: `name`, `version`, `persona`). Com ele, o
   especialista usa a persona do plugin e recebe os `domain_findings` como bloco
@@ -3597,26 +3598,28 @@ dois produtos parecerem um só e acoplaria o domínio fiscal à UI do IIC.
   `packages/*/frontend/src`). Chave `core.*` resolve no catálogo do core-ui, e
   catálogo de produto que define `core` reprova.
 
-**Complemento de distribuição (2026-11-13).** O core-ui agora gera ESM,
-declarações e CSS, consumidos pelo índice público. Os dois shells são
-compilados fora do workspace contra seu tarball. Fixtures compartilhadas
-residem em `app.sdk.pytest_plugin`; o produto não lê mais o conftest do core.
-O wheel inclui skills de runtime em `packages/core/src/app/_data/skills`, utilizadas quando não
-há diretório de fontes. A suíte DF-e também roda contra esse wheel instalado
-fora do checkout (prova de isolamento no repositório canônico da plataforma/FISC). O backend foi extraído para `packages/core` como `copilot-core`, preservando
-o namespace `app.*`. IIC e DF-e declaram a dependência por workspace; SDK,
-HTTP e plugin usam contrato 1.0, documentado em
+**Complemento de distribuição (2026-11-13; histórico).** Na topologia do
+monorepo, o core-ui gerava ESM, declarações e CSS consumidos pelo índice
+público; os shells de produto eram compilados fora do workspace contra seu
+tarball. Fixtures compartilhadas residem em `app.sdk.pytest_plugin`; o produto
+não lê mais o conftest do core. O wheel inclui skills de runtime em
+`packages/core/src/app/_data/skills`, utilizadas quando não há diretório de
+fontes. A suíte do produto DF-e rodava contra esse wheel instalado fora do
+checkout (prova de isolamento, hoje no repositório canônico da plataforma/FISC).
+O backend foi extraído para `packages/core` como `copilot-core`, preservando
+o namespace `app.*`. SDK, HTTP e plugin usam contrato 1.0, documentado em
 `packages/core/docs/CONTRACTS.md`, com rejeição de versões incompatíveis.
-Não houve publicação em registro; detalhes no repo canônico FISC.
+Não houve publicação em registro; detalhes e estado atual no repo canônico FISC.
 
-**Execução independente (P2).** O alvo Docker `dfe` instala os wheels de
-core/produto e incorpora o bundle fiscal. A base de runtime é compartilhada,
-sem shell ou exemplos do IIC; o alvo padrão `final` preserva o IIC. O Compose
-DF-e tem rede, volume Qdrant, credenciais e porta próprios. O nome do cookie
-pode ser configurado por instância, preservando o padrão IIC e isolando os
-produtos no mesmo navegador. O workflow específico verifica a distribuição,
-a imagem e o Compose com usuário efêmero e XML sintético. Procedimento e
-limites na documentação do repo canônico FISC.
+**Execução independente (P2; histórica).** Na topologia original, o alvo Docker
+`dfe` instalava os wheels de core/produto e incorporava o bundle fiscal. A base
+de runtime era compartilhada, sem shell ou exemplos do IIC; o alvo padrão
+`final` preserva o IIC. O Compose do produto tinha rede, volume Qdrant,
+credenciais e porta próprios, e o nome do cookie podia ser configurado por
+instância, preservando o padrão IIC e isolando os produtos no mesmo navegador.
+O workflow específico verificava a distribuição, a imagem e o Compose com
+usuário efêmero e XML sintético. Esses alvos, Compose e workflow vivem hoje no
+repo canônico FISC; procedimento e limites na documentação lá.
 Nenhuma publicação ou implantação remota é automática nesta entrega.
 
 **Validação.**

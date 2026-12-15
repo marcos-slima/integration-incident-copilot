@@ -103,13 +103,5 @@ docs/secrets-local/
 # A11 (estudo IIC->AMS/DF-e): credenciais locais nunca versionadas
 docs/secrets-local/
 
-# DA-94: o produto DF-e usa o ambiente da raiz; ambiente/lock proprios sao acidente
-packages/dfe/uv.lock
-packages/dfe/p8_*
-packages/dfe/data/corpus/MOC_7.0_Anexo_I.pdf
-
-# Recursos locais do runtime DF-e reutilizado (sem dados de coleção).
-packages/dfe/.runtime/
-
 # Exportações documentais locais; fontes editáveis são mantidas separadamente.
 docs/exports/

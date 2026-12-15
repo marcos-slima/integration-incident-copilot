@@ -1,7 +1,7 @@
 """DA-94: ponto de extensao de produto de dominio no core.
 
 O core nao conhece nenhum dominio: estes testes usam um plugin falso.
-O plugin real do DF-e e' testado em packages/dfe/tests.
+O plugin real do DF-e e' testado no repo canonico FISC.
 """
 
 from __future__ import annotations
